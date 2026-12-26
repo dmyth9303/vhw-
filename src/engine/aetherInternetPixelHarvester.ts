@@ -992,13 +992,15 @@ function readExistingInternetRecords(publicVaultDir: string): {
  * Packs a set of harvested internet/search records into lossless PNG, 3D PLY,
  * and VPX pixel carriers with bit-exact SHA-256 round-trip proof.
  */
+const SHARED_VAULT_ENCODER = new TextEncoder();
+
 export function writeInternetModalitiesToPixels(params: {
   publicVaultDir: string;
   records: HarvestedInternetRecord[];
   queriesHistory: string[];
 }) {
   const t0 = performance.now();
-  const encoder = new TextEncoder();
+  const encoder = SHARED_VAULT_ENCODER;
   const resolvedVault = path.resolve(params.publicVaultDir);
   fs.mkdirSync(resolvedVault, { recursive: true });
 
@@ -1123,6 +1125,7 @@ export function writeInternetModalitiesToPixels(params: {
   if (manifestOut.startsWith(resolvedVault + path.sep)) {
     fs.writeFileSync(manifestOut, JSON.stringify(statusObj, null, 2), 'utf-8');
   }
+  clearInternetVaultCache(resolvedVault);
 
   return {
     uniqueRecords,
@@ -1232,8 +1235,149 @@ export function extractSearchTopicKeywords(prompt: string): string[] {
   return Array.from(new Set(rawTokens)).slice(0, 10);
 }
 
+interface CachedInternetVaultEntry {
+  sourcePath: string;
+  mtimeMs: number;
+  size: number;
+  sourceCarrier: 'png-pixels' | 'ply-voxels';
+  records: HarvestedInternetRecord[];
+  titleLower: string[];
+  hayLower: string[];
+  titleWordSets: Array<Set<string>>;
+  bodyWordSets: Array<Set<string>>;
+  invertedIndex: Map<string, number[]>;
+  bonusScores: Float32Array;
+}
+
+const SHARED_VAULT_DECODER = new TextDecoder('utf-8', { fatal: false });
+const INTERNET_VAULT_RAM_CACHE = new Map<string, CachedInternetVaultEntry>();
+
+function tokenizeVaultWords(text: string): string[] {
+  const out: string[] = [];
+  const clean = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!clean) return out;
+  const parts = clean.split(' ');
+  for (let i = 0; i < parts.length; i++) {
+    const w = parts[i];
+    if (w.length >= 2) out.push(w);
+  }
+  return out;
+}
+
+export function clearInternetVaultCache(publicVaultDir?: string): void {
+  if (!publicVaultDir) {
+    INTERNET_VAULT_RAM_CACHE.clear();
+    return;
+  }
+  INTERNET_VAULT_RAM_CACHE.delete(path.resolve(publicVaultDir));
+}
+
+function loadOrRefreshVaultCache(resolvedVault: string): CachedInternetVaultEntry | null {
+  const pngPath = path.resolve(resolvedVault, INTERNET_PNG_FILE);
+  const plyPath = path.resolve(resolvedVault, INTERNET_PLY_FILE);
+
+  let targetPath = '';
+  let sourceCarrier: 'png-pixels' | 'ply-voxels' | 'none' = 'none';
+  if (pngPath.startsWith(resolvedVault + path.sep) && fs.existsSync(pngPath)) {
+    targetPath = pngPath;
+    sourceCarrier = 'png-pixels';
+  } else if (plyPath.startsWith(resolvedVault + path.sep) && fs.existsSync(plyPath)) {
+    targetPath = plyPath;
+    sourceCarrier = 'ply-voxels';
+  } else {
+    INTERNET_VAULT_RAM_CACHE.delete(resolvedVault);
+    return null;
+  }
+
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(targetPath);
+  } catch {
+    return null;
+  }
+
+  const existing = INTERNET_VAULT_RAM_CACHE.get(resolvedVault);
+  if (
+    existing &&
+    existing.sourcePath === targetPath &&
+    existing.mtimeMs === stat.mtimeMs &&
+    existing.size === stat.size
+  ) {
+    return existing;
+  }
+
+  let records: HarvestedInternetRecord[] = [];
+  try {
+    const raw = new Uint8Array(fs.readFileSync(targetPath));
+    const decoded =
+      sourceCarrier === 'png-pixels' ? decodePngBytesToFiles(raw) : decodePlyBytesToFiles(raw);
+    const recFile = decoded.files.find((f) => f.path.endsWith('records.json'));
+    if (recFile) {
+      const parsed = JSON.parse(SHARED_VAULT_DECODER.decode(recFile.bytes));
+      if (Array.isArray(parsed)) records = parsed;
+    }
+  } catch {
+    records = [];
+  }
+
+  const n = records.length;
+  const titleLower = new Array<string>(n);
+  const hayLower = new Array<string>(n);
+  const titleWordSets = new Array<Set<string>>(n);
+  const bodyWordSets = new Array<Set<string>>(n);
+  const invertedIndex = new Map<string, number[]>();
+  const bonusScores = new Float32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const rec = records[i];
+    const tLow = (rec.title || '').toLowerCase();
+    const sLow = (rec.summary || '').toLowerCase();
+    titleLower[i] = tLow;
+    hayLower[i] = `${tLow} ${sLow}`;
+    const tWords = new Set(tokenizeVaultWords(tLow));
+    const bWords = new Set(tokenizeVaultWords(sLow));
+    titleWordSets[i] = tWords;
+    bodyWordSets[i] = bWords;
+
+    const seen = new Set<string>();
+    for (const w of tWords) seen.add(w);
+    for (const w of bWords) seen.add(w);
+    for (const w of seen) {
+      let bucket = invertedIndex.get(w);
+      if (!bucket) {
+        bucket = [];
+        invertedIndex.set(w, bucket);
+      }
+      bucket.push(i);
+    }
+
+    let bonus = 0;
+    if (rec.modality === 'encyclopedia' || rec.engine.includes('DuckDuckGo Instant')) bonus += 2.0;
+    else if (rec.modality === 'science-papers') bonus += 1.2;
+    else if (rec.engine.includes('HackerNews')) bonus -= 1.2;
+    bonusScores[i] = bonus;
+  }
+
+  const entry: CachedInternetVaultEntry = {
+    sourcePath: targetPath,
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    sourceCarrier,
+    records,
+    titleLower,
+    hayLower,
+    titleWordSets,
+    bodyWordSets,
+    invertedIndex,
+    bonusScores,
+  };
+  INTERNET_VAULT_RAM_CACHE.set(resolvedVault, entry);
+  return entry;
+}
+
 /**
- * Queries directly inside the pixel-encoded PNG/PLY carrier for fast easy access.
+ * Queries directly inside the pixel-encoded PNG/PLY carrier via an mtime-cached
+ * in-RAM inverted index for sub-millisecond warm lookups (zero repeated PNG decode).
  */
 export function queryInternetPixelVault(
   publicVaultDir: string,
@@ -1248,81 +1392,98 @@ export function queryInternetPixelVault(
 } {
   const t0 = performance.now();
   const resolvedVault = path.resolve(publicVaultDir);
-  const pngPath = path.resolve(resolvedVault, INTERNET_PNG_FILE);
-  const plyPath = path.resolve(resolvedVault, INTERNET_PLY_FILE);
-  const decoder = new TextDecoder('utf-8', { fatal: false });
+  const cached = loadOrRefreshVaultCache(resolvedVault);
 
-  let records: HarvestedInternetRecord[] = [];
-  let sourceCarrier: 'png-pixels' | 'ply-voxels' | 'none' = 'none';
-
-  try {
-    if (pngPath.startsWith(resolvedVault + path.sep) && fs.existsSync(pngPath)) {
-      const decoded = decodePngBytesToFiles(new Uint8Array(fs.readFileSync(pngPath)));
-      const recFile = decoded.files.find((f) => f.path.endsWith('records.json'));
-      if (recFile) {
-        records = JSON.parse(decoder.decode(recFile.bytes));
-        sourceCarrier = 'png-pixels';
-      }
-    } else if (plyPath.startsWith(resolvedVault + path.sep) && fs.existsSync(plyPath)) {
-      const decoded = decodePlyBytesToFiles(new Uint8Array(fs.readFileSync(plyPath)));
-      const recFile = decoded.files.find((f) => f.path.endsWith('records.json'));
-      if (recFile) {
-        records = JSON.parse(decoder.decode(recFile.bytes));
-        sourceCarrier = 'ply-voxels';
-      }
-    }
-  } catch {
-    records = [];
+  if (!cached || cached.records.length === 0) {
+    return {
+      ok: true,
+      query,
+      sourceCarrier: cached ? cached.sourceCarrier : 'none',
+      totalRecordsInPixels: 0,
+      matches: [],
+      decodeMs: Number((performance.now() - t0).toFixed(3)),
+    };
   }
 
   const terms = extractSearchTopicKeywords(query);
-  const termPatterns = terms.map((t) => ({
-    term: t,
-    wordRx: new RegExp(`\\b${escapeRegexTerm(t)}\\b`, 'i'),
-  }));
-  const minRequiredHits = terms.length >= 4 ? Math.max(2, Math.ceil(terms.length * 0.45)) : Math.min(2, terms.length);
+  if (terms.length === 0) {
+    return {
+      ok: true,
+      query,
+      sourceCarrier: cached.sourceCarrier,
+      totalRecordsInPixels: cached.records.length,
+      matches: cached.records.slice(0, query.trim() ? 18 : 96),
+      decodeMs: Number((performance.now() - t0).toFixed(3)),
+    };
+  }
+
+  const minRequiredHits =
+    terms.length >= 4 ? Math.max(2, Math.ceil(terms.length * 0.45)) : Math.min(2, terms.length);
   const minRequiredScore = terms.length >= 4 ? 5.5 : 3.0;
 
-  const scored = records
-    .map((rec) => {
-      if (termPatterns.length === 0) return { rec, score: 1, termHits: 1 };
-      const titleLow = rec.title.toLowerCase();
-      const hay = `${titleLow} ${rec.summary.toLowerCase()}`;
-      let score = 0;
-      let termHits = 0;
-      for (const { term, wordRx } of termPatterns) {
-        if (wordRx.test(titleLow)) {
-          score += 4.0;
-          termHits += 1;
-        } else if (wordRx.test(hay)) {
-          score += 2.0;
-          termHits += 1;
-        } else if (term.length >= 5 && hay.includes(term)) {
-          score += 1.0;
-          termHits += 0.5;
+  // Gather candidate indices from inverted index; only scan substring fallbacks for terms >= 5 chars when needed
+  const candidateSet = new Set<number>();
+  const longTerms: string[] = [];
+  for (let ti = 0; ti < terms.length; ti++) {
+    const term = terms[ti];
+    const posting = cached.invertedIndex.get(term);
+    if (posting) {
+      for (let pi = 0; pi < posting.length; pi++) candidateSet.add(posting[pi]);
+    }
+    if (term.length >= 5) longTerms.push(term);
+  }
+
+  if (candidateSet.size < 12 && longTerms.length > 0 && cached.records.length <= 4000) {
+    for (let i = 0; i < cached.records.length; i++) {
+      const hay = cached.hayLower[i];
+      for (let li = 0; li < longTerms.length; li++) {
+        if (hay.includes(longTerms[li])) {
+          candidateSet.add(i);
+          break;
         }
       }
-      if (termHits > 0) {
-        const coverage = termHits / termPatterns.length;
-        score += coverage * 3.0;
-        if (rec.modality === 'encyclopedia' || rec.engine.includes('DuckDuckGo Instant')) score += 2.0;
-        else if (rec.modality === 'science-papers') score += 1.2;
-        else if (rec.engine.includes('HackerNews')) score -= 1.2;
+    }
+  }
+
+  const scored: Array<{ rec: HarvestedInternetRecord; score: number }> = [];
+  for (const idx of candidateSet) {
+    const tWords = cached.titleWordSets[idx];
+    const bWords = cached.bodyWordSets[idx];
+    const hay = cached.hayLower[idx];
+    let score = 0;
+    let termHits = 0;
+    for (let ti = 0; ti < terms.length; ti++) {
+      const term = terms[ti];
+      if (tWords.has(term)) {
+        score += 4.0;
+        termHits += 1;
+      } else if (bWords.has(term)) {
+        score += 2.0;
+        termHits += 1;
+      } else if (term.length >= 5 && hay.includes(term)) {
+        score += 1.0;
+        termHits += 0.5;
       }
-      return { rec, score, termHits };
-    })
-    .filter((x) => termPatterns.length === 0 || (x.score >= minRequiredScore && x.termHits >= minRequiredHits))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, query.trim() ? 18 : 96)
-    .map((x) => x.rec);
+    }
+    if (termHits > 0) {
+      score += (termHits / terms.length) * 3.0 + cached.bonusScores[idx];
+    }
+    if (score >= minRequiredScore && termHits >= minRequiredHits) {
+      scored.push({ rec: cached.records[idx], score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const maxOut = query.trim() ? 18 : 96;
+  const matches = scored.slice(0, maxOut).map((x) => x.rec);
 
   return {
     ok: true,
     query,
-    sourceCarrier,
-    totalRecordsInPixels: records.length,
-    matches: scored,
-    decodeMs: Number((performance.now() - t0).toFixed(2)),
+    sourceCarrier: cached.sourceCarrier,
+    totalRecordsInPixels: cached.records.length,
+    matches,
+    decodeMs: Number((performance.now() - t0).toFixed(3)),
   };
 }
 

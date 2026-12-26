@@ -1158,7 +1158,7 @@ export function createVirtualOsKernel(): VirtualOsKernelState {
 }
 
 function cloneKernelState(state: VirtualOsKernelState): VirtualOsKernelState {
-  return JSON.parse(JSON.stringify(state)) as VirtualOsKernelState;
+  return structuredClone(state);
 }
 
 function resolvePath(cwd: string, target: string): string {

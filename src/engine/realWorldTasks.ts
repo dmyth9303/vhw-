@@ -160,14 +160,17 @@ export interface Rgb24PixelRagResult {
  * verify full-buffer IEEE CRC32 integrity, then retrieve top-K relevant sections
  * by reading directly from raw RGB pixel offsets via BM25-weighted token overlap.
  */
+const SHARED_RGB_ENCODER = new TextEncoder();
+const SHARED_RGB_DECODER = new TextDecoder('utf-8');
+
 export function packAndRetrieveRgb24Rag(
   documentText: string,
   query: string,
   topK = 4
 ): Rgb24PixelRagResult {
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder('utf-8');
-  const rawBytes = encoder.encode(documentText);
+  const rawBytes = SHARED_RGB_ENCODER.encode(documentText);
+  const encoder = SHARED_RGB_ENCODER;
+  const decoder = SHARED_RGB_DECODER;
   const pixelCount = Math.ceil(rawBytes.length / 3);
   const frameWidth = Math.max(1, Math.ceil(Math.sqrt(pixelCount)));
   const frameHeight = Math.max(1, Math.ceil(pixelCount / frameWidth));

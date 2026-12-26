@@ -37,6 +37,7 @@ import {
   fetchPrePixelDatasetsApi,
   importSovereignCartridgeApi,
   invokeAetherAgent,
+  invokeAetherAgentStream,
   parseCartridgeFromPngFile,
   renderCartridgeToPngBlob,
   resetAetherTrainingApi,
@@ -1070,7 +1071,15 @@ export const AetherPlayground: React.FC<AetherPlaygroundProps> = ({
             ? 'Running Raw Local ONNX baseline…'
             : `Running Instant 10T PLY Decode (5,000 experts) · ${AETHER_AGENTS.find((a) => a.id === selectedAgent)?.shortName}…`
         );
-        const res = await invokeAetherAgent(selectedAgent, promptText, runOpts);
+        const useSseStream = executionMode === 'fast-neuro-symbolic';
+        const res = useSseStream
+          ? await invokeAetherAgentStream(selectedAgent, promptText, {
+              ...runOpts,
+              onStage: (st) => {
+                setActiveStatusNote(`[${st.stage}] ${st.elapsedMs} ms — ${st.detail}`);
+              },
+            })
+          : await invokeAetherAgent(selectedAgent, promptText, runOpts);
         const assistantMsg: PlaygroundMessage = {
           id: `a-${Date.now()}`,
           role: 'assistant',

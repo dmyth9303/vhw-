@@ -268,8 +268,10 @@ function makeSec(id: number, payload: number[]): number[] {
   return [id, ...lebU(payload.length), ...payload];
 }
 
+const SHARED_BITMATRIX_ENCODER = new TextEncoder();
+
 function makeStr(s: string): number[] {
-  const b = Array.from(new TextEncoder().encode(s));
+  const b = Array.from(SHARED_BITMATRIX_ENCODER.encode(s));
   return [...lebU(b.length), ...b];
 }
 

@@ -277,8 +277,10 @@ function sleb128(n: number): number[] {
   return bytes;
 }
 
+const SHARED_SUBSTRATE_ENCODER = new TextEncoder();
+
 function utf8NameBytes(s: string): number[] {
-  const enc = Array.from(new TextEncoder().encode(s));
+  const enc = Array.from(SHARED_SUBSTRATE_ENCODER.encode(s));
   return [...uleb128(enc.length), ...enc];
 }
 
@@ -604,12 +606,75 @@ export function extractPureWasmFunctions(source: string): ParsedWasmFunction[] {
   return fns;
 }
 
+interface CachedWasmEntry {
+  functions: Array<{ name: string; params: string[] }>;
+  wasmBytes: Uint8Array;
+  wasmBase64: string;
+  watPreview: string;
+  validatedOk: boolean;
+  instance: WebAssembly.Instance;
+  module: WebAssembly.Module;
+}
+
+const WASM_MODULE_CACHE = new Map<string, CachedWasmEntry>();
+const MAX_WASM_CACHE_ENTRIES = 256;
+let wasmCacheHits = 0;
+let wasmCacheMisses = 0;
+
+export function getWasmCacheStats(): { entries: number; hits: number; misses: number; hitRatePct: number } {
+  const total = wasmCacheHits + wasmCacheMisses;
+  return {
+    entries: WASM_MODULE_CACHE.size,
+    hits: wasmCacheHits,
+    misses: wasmCacheMisses,
+    hitRatePct: total > 0 ? Number(((wasmCacheHits / total) * 100).toFixed(1)) : 0,
+  };
+}
+
+export function clearWasmCache(): void {
+  WASM_MODULE_CACHE.clear();
+  wasmCacheHits = 0;
+  wasmCacheMisses = 0;
+}
+
 export async function compileMultiFnAetherToWasm(
   source: string,
   sampleCall?: { fnName: string; args: number[] }
 ): Promise<MultiFnWasmCompilationResult> {
   const t0 = performance.now();
   try {
+    const cacheKey = source.trim();
+    const cached = WASM_MODULE_CACHE.get(cacheKey);
+    if (cached) {
+      wasmCacheHits += 1;
+      // LRU refresh
+      WASM_MODULE_CACHE.delete(cacheKey);
+      WASM_MODULE_CACHE.set(cacheKey, cached);
+      const targetFn =
+        sampleCall?.fnName && typeof cached.instance.exports[sampleCall.fnName] === 'function'
+          ? sampleCall.fnName
+          : cached.functions[0].name;
+      const args =
+        sampleCall?.args ??
+        (cached.functions.find((f) => f.name === targetFn)?.params.map((_, i) => i + 5) ?? []);
+      const exported = cached.instance.exports[targetFn] as (...xs: number[]) => number;
+      const callSampleResult = typeof exported === 'function' ? Number(exported(...args)) : undefined;
+      return {
+        ok: true,
+        functions: cached.functions,
+        wasmBytes: cached.wasmBytes,
+        wasmBase64: cached.wasmBase64,
+        watPreview: cached.watPreview,
+        validatedOk: cached.validatedOk,
+        compileMs: Number((performance.now() - t0).toFixed(4)),
+        instantiationUs: 0,
+        callSampleLabel:
+          callSampleResult !== undefined ? `${targetFn}(${args.join(', ')}) => ${callSampleResult}` : undefined,
+        callSampleResult,
+      };
+    }
+    wasmCacheMisses += 1;
+
     let funcs = extractPureWasmFunctions(source);
     if (funcs.length === 0) {
       funcs = [
@@ -688,8 +753,23 @@ export async function compileMultiFnAetherToWasm(
     const validatedOk = typeof WebAssembly !== 'undefined' && WebAssembly.validate(wasmCopy);
 
     const ti = performance.now();
-    const { instance } = await WebAssembly.instantiate(wasmCopy, {});
+    const { module, instance } = await WebAssembly.instantiate(wasmCopy, {});
     const instantiationUs = Number(((performance.now() - ti) * 1000).toFixed(2));
+
+    const fnMeta = funcs.map((f) => ({ name: f.name, params: f.params }));
+    if (WASM_MODULE_CACHE.size >= MAX_WASM_CACHE_ENTRIES) {
+      const oldestKey = WASM_MODULE_CACHE.keys().next().value;
+      if (oldestKey !== undefined) WASM_MODULE_CACHE.delete(oldestKey);
+    }
+    WASM_MODULE_CACHE.set(cacheKey, {
+      functions: fnMeta,
+      wasmBytes,
+      wasmBase64,
+      watPreview,
+      validatedOk,
+      instance,
+      module,
+    });
 
     const targetFn =
       sampleCall?.fnName && typeof instance.exports[sampleCall.fnName] === 'function'
@@ -703,7 +783,7 @@ export async function compileMultiFnAetherToWasm(
 
     return {
       ok: true,
-      functions: funcs.map((f) => ({ name: f.name, params: f.params })),
+      functions: fnMeta,
       wasmBytes,
       wasmBase64,
       watPreview,
@@ -816,10 +896,34 @@ export interface Pixel100DEntry {
 
 export class Pixel100DSubstrate {
   private readonly store = new Map<string, Pixel100DEntry>();
+  private readonly slotByKey = new Map<string, number>();
+  private readonly entriesBySlot: Pixel100DEntry[] = [];
+  // Contiguous Float32Array slab (100 floats per entry) for cache-friendly L1 dot products
+  private vecSlab = new Float32Array(256 * 100);
+  private slabCapacity = 256;
+  private slotCursor = 0;
+  // 4-band 16-bit SimHash LSH inverted index for sub-linear candidate lookup
+  private readonly lshBands: Array<Map<number, number[]>> = [
+    new Map(),
+    new Map(),
+    new Map(),
+    new Map(),
+  ];
+  private readonly bandHashesBySlot: Uint16Array[] = [];
   private readonly maxEntries: number;
 
   constructor(maxEntries = 25_000) {
     this.maxEntries = maxEntries <= 0 ? Number.MAX_SAFE_INTEGER : Math.max(16, maxEntries);
+  }
+
+  private ensureSlabCapacity(slot: number): void {
+    if (slot < this.slabCapacity) return;
+    let nextCap = this.slabCapacity * 2;
+    while (nextCap <= slot) nextCap *= 2;
+    const nextSlab = new Float32Array(nextCap * 100);
+    nextSlab.set(this.vecSlab);
+    this.vecSlab = nextSlab;
+    this.slabCapacity = nextCap;
   }
 
   private hashKey(text: string): string {
@@ -831,29 +935,101 @@ export class Pixel100DSubstrate {
     return `px100_${(h >>> 0).toString(16).padStart(8, '0')}`;
   }
 
-  private embed100D(text: string, confidence: number): number[] {
-    const vec = new Float64Array(100);
+  private embed100DF32(text: string, confidence: number, out?: Float32Array): Float32Array {
+    const vec = out ?? new Float32Array(100);
+    vec.fill(0);
     const lower = text.toLowerCase();
+    let wordCount = 0;
+    let inWord = false;
     for (let i = 0; i < lower.length; i++) {
       const ch = lower.charCodeAt(i);
-      const bucketA = (ch * 3 + i) % 64;
+      const isWs = ch <= 32;
+      if (!isWs && !inWord) {
+        wordCount++;
+        inWord = true;
+      } else if (isWs) {
+        inWord = false;
+      }
+      const bucketA = (ch * 3 + i) & 63;
       vec[bucketA] += (ch % 97) / 97;
       if (i + 1 < lower.length) {
-        const bi = ((ch << 5) ^ lower.charCodeAt(i + 1)) % 32;
+        const bi = ((ch << 5) ^ lower.charCodeAt(i + 1)) & 31;
         vec[64 + bi] += 1;
       }
     }
     vec[96] = Math.min(1, lower.length / 512);
     vec[97] = confidence;
-    vec[98] = lower.split(/\s+/).filter(Boolean).length / 32;
+    vec[98] = wordCount / 32;
     vec[99] = 1;
 
     let normSq = 0;
-    for (let i = 0; i < 100; i++) normSq += vec[i] * vec[i];
-    const norm = Math.sqrt(normSq) || 1;
-    const out: number[] = new Array(100);
-    for (let i = 0; i < 100; i++) out[i] = Number((vec[i] / norm).toFixed(5));
-    return out;
+    for (let i = 0; i < 100; i += 4) {
+      const a = vec[i], b = vec[i + 1], c = vec[i + 2], d = vec[i + 3];
+      normSq += a * a + b * b + c * c + d * d;
+    }
+    const invNorm = 1 / (Math.sqrt(normSq) || 1);
+    for (let i = 0; i < 100; i += 4) {
+      vec[i] *= invNorm;
+      vec[i + 1] *= invNorm;
+      vec[i + 2] *= invNorm;
+      vec[i + 3] *= invNorm;
+    }
+    return vec;
+  }
+
+  private computeLshBands(vec: Float32Array): Uint16Array {
+    const bands = new Uint16Array(4);
+    for (let b = 0; b < 4; b++) {
+      let bits = 0;
+      const offset = b * 16;
+      for (let k = 0; k < 16; k++) {
+        // Pairwise sign comparison gives scale-invariant locality hashing
+        if (vec[offset + k] >= vec[(offset + k + 32) % 96]) {
+          bits |= 1 << k;
+        }
+      }
+      bands[b] = bits;
+    }
+    return bands;
+  }
+
+  private indexSlotLsh(slot: number, vec: Float32Array): void {
+    const bands = this.computeLshBands(vec);
+    this.bandHashesBySlot[slot] = bands;
+    for (let b = 0; b < 4; b++) {
+      const bucket = this.lshBands[b].get(bands[b]);
+      if (bucket) {
+        bucket.push(slot);
+      } else {
+        this.lshBands[b].set(bands[b], [slot]);
+      }
+    }
+  }
+
+  private removeSlotLsh(slot: number): void {
+    const bands = this.bandHashesBySlot[slot];
+    if (!bands) return;
+    for (let b = 0; b < 4; b++) {
+      const bucket = this.lshBands[b].get(bands[b]);
+      if (!bucket) continue;
+      const idx = bucket.indexOf(slot);
+      if (idx !== -1) bucket.splice(idx, 1);
+      if (bucket.length === 0) this.lshBands[b].delete(bands[b]);
+    }
+  }
+
+  private writeVecToSlab(key: string, entry: Pixel100DEntry, f32: Float32Array): void {
+    let slot = this.slotByKey.get(key);
+    if (slot === undefined) {
+      slot = this.slotCursor++;
+      this.slotByKey.set(key, slot);
+      this.ensureSlabCapacity(slot);
+    } else {
+      this.removeSlotLsh(slot);
+    }
+    this.vecSlab.set(f32, slot * 100);
+    this.entriesBySlot[slot] = entry;
+    this.indexSlotLsh(slot, f32);
   }
 
   register(text: string, opts: { confidence?: number; pinnedSide?: boolean; ts?: number } = {}): Pixel100DEntry {
@@ -863,16 +1039,18 @@ export class Pixel100DSubstrate {
     const ts = opts.ts ?? Date.now();
     const key = this.hashKey(clean);
     const proj = projectToInfiniteD(clean);
+    const f32 = this.embed100DF32(clean, confidence);
     const entry: Pixel100DEntry = {
       key,
       text: clean,
       infiniteCoordHex: proj.coordinateHex,
-      vec100: this.embed100D(clean, confidence),
+      vec100: Array.from(f32),
       confidence,
       pinnedSide,
       ts,
     };
     this.store.set(key, entry);
+    this.writeVecToSlab(key, entry, f32);
 
     while (this.store.size > this.maxEntries) {
       let victimKey: string | null = null;
@@ -885,6 +1063,11 @@ export class Pixel100DSubstrate {
         }
       }
       if (!victimKey) break;
+      const vSlot = this.slotByKey.get(victimKey);
+      if (vSlot !== undefined) {
+        this.removeSlotLsh(vSlot);
+        this.slotByKey.delete(victimKey);
+      }
       this.store.delete(victimKey);
     }
     return entry;
@@ -893,23 +1076,75 @@ export class Pixel100DSubstrate {
   applyRemoteCrdt(remote: Pixel100DEntry): boolean {
     const local = this.store.get(remote.key);
     if (local && local.ts >= remote.ts) return false;
-    this.store.set(remote.key, { ...remote, vec100: [...remote.vec100] });
+    const copy: Pixel100DEntry = { ...remote, vec100: [...remote.vec100] };
+    this.store.set(remote.key, copy);
+    const f32 = new Float32Array(100);
+    for (let i = 0; i < Math.min(100, copy.vec100.length); i++) f32[i] = copy.vec100[i];
+    this.writeVecToSlab(remote.key, copy, f32);
     return true;
   }
 
-  cosineSearch(query: string, topK = 5): Array<{ key: string; similarity: number; text: string; coordHex: string }> {
-    const qVec = this.embed100D(query, 1);
-    const scored: Array<{ key: string; similarity: number; text: string; coordHex: string }> = [];
-    for (const entry of this.store.values()) {
-      let dot = 0;
-      for (let i = 0; i < 100; i++) dot += qVec[i] * entry.vec100[i];
-      scored.push({
-        key: entry.key,
-        similarity: Number(dot.toFixed(4)),
-        text: entry.text,
-        coordHex: entry.infiniteCoordHex,
-      });
+  private dotSlab(q: Float32Array, slot: number): number {
+    const slab = this.vecSlab;
+    const base = slot * 100;
+    let sum0 = 0, sum1 = 0, sum2 = 0, sum3 = 0;
+    for (let i = 0; i < 100; i += 4) {
+      sum0 += q[i] * slab[base + i];
+      sum1 += q[i + 1] * slab[base + i + 1];
+      sum2 += q[i + 2] * slab[base + i + 2];
+      sum3 += q[i + 3] * slab[base + i + 3];
     }
+    return sum0 + sum1 + sum2 + sum3;
+  }
+
+  cosineSearch(query: string, topK = 5): Array<{ key: string; similarity: number; text: string; coordHex: string }> {
+    const qVec = this.embed100DF32(query, 1);
+    const total = this.store.size;
+    if (total === 0) return [];
+
+    // Fast LSH candidate recall when store grows large (> 256 vectors)
+    let candidateSlots: number[] | null = null;
+    if (total > 256) {
+      const qBands = this.computeLshBands(qVec);
+      const seen = new Set<number>();
+      for (let b = 0; b < 4; b++) {
+        const bucket = this.lshBands[b].get(qBands[b]);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) seen.add(bucket[i]);
+      }
+      if (seen.size >= topK) {
+        candidateSlots = Array.from(seen);
+      }
+    }
+
+    const scored: Array<{ key: string; similarity: number; text: string; coordHex: string }> = [];
+    if (candidateSlots) {
+      for (let i = 0; i < candidateSlots.length; i++) {
+        const slot = candidateSlots[i];
+        const entry = this.entriesBySlot[slot];
+        if (!entry) continue;
+        const dot = this.dotSlab(qVec, slot);
+        scored.push({
+          key: entry.key,
+          similarity: Math.round(dot * 10000) / 10000,
+          text: entry.text,
+          coordHex: entry.infiniteCoordHex,
+        });
+      }
+    } else {
+      for (const [k, slot] of this.slotByKey.entries()) {
+        const entry = this.store.get(k);
+        if (!entry) continue;
+        const dot = this.dotSlab(qVec, slot);
+        scored.push({
+          key: entry.key,
+          similarity: Math.round(dot * 10000) / 10000,
+          text: entry.text,
+          coordHex: entry.infiniteCoordHex,
+        });
+      }
+    }
+
     scored.sort((a, b) => b.similarity - a.similarity);
     return scored.slice(0, topK);
   }

@@ -15,6 +15,14 @@ import {
   type PlyEliminationTrace,
 } from './aetherPly10TManifold.ts';
 
+const GLOBAL_PLIS_STOPWORDS = new Set([
+  'what', 'which', 'who', 'whom', 'when', 'where', 'why', 'how', 'that', 'this', 'with',
+  'from', 'into', 'about', 'does', 'did', 'can', 'could', 'would', 'should', 'will',
+  'are', 'was', 'were', 'been', 'being', 'have', 'has', 'had', 'the', 'and', 'for',
+  'you', 'your', 'please', 'explain', 'tell', 'describe', 'give', 'compare', 'show',
+]);
+const PLIS_SLOT_WORDS_CACHE = new WeakMap<PlisMemorySlot, string[]>();
+
 export type AetherTrainingMode = 'training-free' | 'trainable';
 
 export type AetherArchitecturePresetId =
@@ -1508,17 +1516,12 @@ export function runTrainedArchitectureForward(
   let hopfieldLogSumExp = 0;
   const knnVotes = new Float32Array(NUM_DOMAINS);
 
-  const PLIS_STOPWORDS = new Set([
-    'what', 'which', 'who', 'whom', 'when', 'where', 'why', 'how', 'that', 'this', 'with',
-    'from', 'into', 'about', 'does', 'did', 'can', 'could', 'would', 'should', 'will',
-    'are', 'was', 'were', 'been', 'being', 'have', 'has', 'had', 'the', 'and', 'for',
-    'you', 'your', 'please', 'explain', 'tell', 'describe', 'give', 'compare', 'show',
-  ]);
   const promptContentWords = normPrompt
     .split(' ')
-    .filter((w) => w.length > 2 && !PLIS_STOPWORDS.has(w));
+    .filter((w) => w.length > 2 && !GLOBAL_PLIS_STOPWORDS.has(w));
 
   let bestOverlap = 0;
+  const promptWordSet = new Set(promptContentWords);
   const scoredSlots: Array<{ slot: PlisMemorySlot; score: number; overlap: number }> = [];
   for (const slot of state.plisSlots) {
     if (slot.keyHash === keyHash) {
@@ -1529,12 +1532,17 @@ export function runTrainedArchitectureForward(
       continue;
     }
     const sim = cosineSim(h, slot.embedding);
-    const slotWords = slot.normalizedPrompt
-      .split(' ')
-      .filter((w) => w.length > 2 && !PLIS_STOPWORDS.has(w));
+    let slotWords = PLIS_SLOT_WORDS_CACHE.get(slot);
+    if (!slotWords) {
+      slotWords = slot.normalizedPrompt
+        .split(' ')
+        .filter((w) => w.length > 2 && !GLOBAL_PLIS_STOPWORDS.has(w));
+      PLIS_SLOT_WORDS_CACHE.set(slot, slotWords);
+    }
     let overlap = 0;
-    for (const w of slotWords) {
-      if (promptContentWords.includes(w) || normPrompt.includes(` ${w} `) || normPrompt.startsWith(`${w} `) || normPrompt.endsWith(` ${w}`)) {
+    for (let wi = 0; wi < slotWords.length; wi++) {
+      const w = slotWords[wi];
+      if (promptWordSet.has(w) || normPrompt.includes(w)) {
         overlap += 1;
       }
     }

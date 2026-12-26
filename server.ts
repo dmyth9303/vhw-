@@ -126,7 +126,9 @@ import {
   type VpnTunnelMode,
 } from './src/engine/sovereignTelecomEngine.ts';
 import {
+  clearWasmCache,
   compileMultiFnAetherToWasm,
+  getWasmCacheStats,
   Pixel100DSubstrate,
   projectToInfiniteD,
   O0VirtualInstantCache,
@@ -138,9 +140,18 @@ import {
 import { runAutonomousAsiExecutive } from './src/engine/asiAutonomousExecutive.ts';
 import {
   buildSovereignCartridge,
+  decodeCartridgeFromVhwsSlab,
+  encodeCartridgeToVhwsSlab,
   verifyAndParseSovereignCartridge,
   type SovereignCartridgePlisMemory,
 } from './src/engine/sovereignCartridge.ts';
+import { getGlobalAgiMemoryGraph } from './src/engine/agiUnifiedMemoryGraph.ts';
+import {
+  benchmarkVhwsSlabVsJson,
+  decodeVhwsSlab,
+  encodeVhwsSlab,
+} from './src/engine/lightSpeedBinarySlab.ts';
+import { runHardwareBypassBenchmark } from './src/engine/asiShortcutEngine.ts';
 
 function resolveServerPort(): number {
   const idx = process.argv.indexOf('--port');
@@ -3755,13 +3766,42 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
     return base;
   }
 
-  function saveTrainedAgentRegistry(registry: AgentModelRegistry): void {
+  // Dirty-flag debounced atomic async writers (zero main-thread sync disk blocking on hot paths)
+  let pendingRegistryRef: AgentModelRegistry | null = null;
+  let registryFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  let registryWriteInFlight = false;
+
+  async function flushRegistryAsync(): Promise<void> {
+    if (registryWriteInFlight || !pendingRegistryRef) return;
+    const snapshot = pendingRegistryRef;
+    pendingRegistryRef = null;
+    registryWriteInFlight = true;
     try {
       const resolved = path.resolve(TRAINED_MODELS_FILE);
       if (!resolved.startsWith(path.resolve(VAULT_DIR))) return;
-      fs.writeFileSync(resolved, JSON.stringify(registry), 'utf-8');
+      const tmpPath = `${resolved}.tmp`;
+      await fs.promises.writeFile(tmpPath, JSON.stringify(snapshot), 'utf-8');
+      await fs.promises.rename(tmpPath, resolved);
     } catch {
       // ignore disk write issues in read-only environments
+    } finally {
+      registryWriteInFlight = false;
+      if (pendingRegistryRef && !registryFlushTimer) {
+        registryFlushTimer = setTimeout(() => {
+          registryFlushTimer = null;
+          void flushRegistryAsync();
+        }, 120);
+      }
+    }
+  }
+
+  function saveTrainedAgentRegistry(registry: AgentModelRegistry): void {
+    pendingRegistryRef = registry;
+    if (!registryFlushTimer) {
+      registryFlushTimer = setTimeout(() => {
+        registryFlushTimer = null;
+        void flushRegistryAsync();
+      }, 150);
     }
   }
 
@@ -3781,15 +3821,144 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
     // keep seeded ASI built-in skills cleanly
   }
 
-  function saveAsiSkillsToDisk(): void {
+  let skillsDirty = false;
+  let skillsFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  let skillsWriteInFlight = false;
+
+  async function flushSkillsAsync(): Promise<void> {
+    if (skillsWriteInFlight || !skillsDirty) return;
+    skillsDirty = false;
+    skillsWriteInFlight = true;
     try {
       const resolvedSkills = path.resolve(ASI_SKILLS_FILE);
       if (!resolvedSkills.startsWith(path.resolve(VAULT_DIR))) return;
-      fs.writeFileSync(resolvedSkills, JSON.stringify(asiSkillMatrix.listSkills()), 'utf-8');
+      const tmpPath = `${resolvedSkills}.tmp`;
+      await fs.promises.writeFile(tmpPath, JSON.stringify(asiSkillMatrix.listSkills()), 'utf-8');
+      await fs.promises.rename(tmpPath, resolvedSkills);
     } catch {
       // ignore disk write issues in read-only environments
+    } finally {
+      skillsWriteInFlight = false;
+      if (skillsDirty && !skillsFlushTimer) {
+        skillsFlushTimer = setTimeout(() => {
+          skillsFlushTimer = null;
+          void flushSkillsAsync();
+        }, 120);
+      }
     }
   }
+
+  function saveAsiSkillsToDisk(): void {
+    skillsDirty = true;
+    if (!skillsFlushTimer) {
+      skillsFlushTimer = setTimeout(() => {
+        skillsFlushTimer = null;
+        void flushSkillsAsync();
+      }, 250);
+    }
+  }
+
+  // Unified AGI Memory Graph persistent VHWS binary slab (CRC32-verified, zero-copy aligned)
+  const AGI_GRAPH_VHWS_FILE = path.join(VAULT_DIR, 'agi-memory-graph.vhws');
+  const agiMemoryGraph = getGlobalAgiMemoryGraph();
+  const agiEncoder = new TextEncoder();
+  const agiDecoder = new TextDecoder('utf-8');
+  try {
+    const resolvedGraph = path.resolve(AGI_GRAPH_VHWS_FILE);
+    if (resolvedGraph.startsWith(path.resolve(VAULT_DIR)) && fs.existsSync(resolvedGraph)) {
+      const rawBytes = new Uint8Array(fs.readFileSync(resolvedGraph));
+      const decoded = decodeVhwsSlab<{ kind?: string }>(rawBytes, { verifyCrc: true });
+      if (decoded.metadata?.kind === 'agi-memory-graph' && decoded.rawPayload.byteLength > 0) {
+        const snap = JSON.parse(agiDecoder.decode(decoded.rawPayload));
+        agiMemoryGraph.importSnapshot(snap, { merge: true });
+      }
+    }
+  } catch {
+    // keep seeded AGI core axioms cleanly
+  }
+
+  let agiGraphDirty = false;
+  let agiGraphFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  let agiGraphWriteInFlight = false;
+
+  function serializeAgiGraphVhws(): Uint8Array {
+    const snap = agiMemoryGraph.exportSnapshot();
+    const rawPayload = agiEncoder.encode(JSON.stringify(snap));
+    return encodeVhwsSlab({
+      metadata: {
+        kind: 'agi-memory-graph',
+        version: snap.version,
+        nodeCount: snap.nodes.length,
+        edgeCount: snap.edges.length,
+        savedAtMs: snap.savedAtMs,
+      },
+      rawPayload,
+    });
+  }
+
+  async function flushAgiGraphAsync(): Promise<void> {
+    if (agiGraphWriteInFlight || !agiGraphDirty) return;
+    agiGraphDirty = false;
+    agiGraphWriteInFlight = true;
+    try {
+      const resolvedGraph = path.resolve(AGI_GRAPH_VHWS_FILE);
+      if (!resolvedGraph.startsWith(path.resolve(VAULT_DIR))) return;
+      const tmpPath = `${resolvedGraph}.tmp`;
+      const slab = serializeAgiGraphVhws();
+      await fs.promises.writeFile(tmpPath, slab);
+      await fs.promises.rename(tmpPath, resolvedGraph);
+    } catch {
+      // ignore disk write issues in read-only environments
+    } finally {
+      agiGraphWriteInFlight = false;
+      if (agiGraphDirty && !agiGraphFlushTimer) {
+        agiGraphFlushTimer = setTimeout(() => {
+          agiGraphFlushTimer = null;
+          void flushAgiGraphAsync();
+        }, 180);
+      }
+    }
+  }
+
+  function saveAgiGraphToDisk(): void {
+    agiGraphDirty = true;
+    if (!agiGraphFlushTimer) {
+      agiGraphFlushTimer = setTimeout(() => {
+        agiGraphFlushTimer = null;
+        void flushAgiGraphAsync();
+      }, 300);
+    }
+  }
+
+  const flushAllPendingWritesSync = () => {
+    try {
+      if (pendingRegistryRef) {
+        const resolved = path.resolve(TRAINED_MODELS_FILE);
+        if (resolved.startsWith(path.resolve(VAULT_DIR))) {
+          fs.writeFileSync(resolved, JSON.stringify(pendingRegistryRef), 'utf-8');
+        }
+        pendingRegistryRef = null;
+      }
+      if (skillsDirty) {
+        const resolvedSkills = path.resolve(ASI_SKILLS_FILE);
+        if (resolvedSkills.startsWith(path.resolve(VAULT_DIR))) {
+          fs.writeFileSync(resolvedSkills, JSON.stringify(asiSkillMatrix.listSkills()), 'utf-8');
+        }
+        skillsDirty = false;
+      }
+      if (agiGraphDirty) {
+        const resolvedGraph = path.resolve(AGI_GRAPH_VHWS_FILE);
+        if (resolvedGraph.startsWith(path.resolve(VAULT_DIR))) {
+          fs.writeFileSync(resolvedGraph, serializeAgiGraphVhws());
+        }
+        agiGraphDirty = false;
+      }
+    } catch {
+      // ignore shutdown flush errors
+    }
+  };
+  process.once('SIGTERM', flushAllPendingWritesSync);
+  process.once('SIGINT', flushAllPendingWritesSync);
 
   // Hydrate Sovereign Self-Index from local Aether Language Library (.ae) & syntax specs (100% offline)
   const sovereignSelfIndex = getGlobalSovereignSelfIndex();
@@ -3841,54 +4010,118 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
     });
   });
 
-  app.get('/api/aether/cartridge/export', (_req: Request, res: Response) => {
-    try {
-      const skills = asiSkillMatrix.listSkills();
-      const plisMemories: SovereignCartridgePlisMemory[] = [];
-      const seen = new Set<string>();
-      for (const id of ALL_AETHER_AGENT_IDS) {
-        const slots = aetherModelRegistry[id]?.plisSlots ?? [];
-        for (const s of slots) {
-          if (s.memoryType === 'custom' && s.prompt && s.target) {
-            const key = `${s.prompt.trim().toLowerCase()}|${s.target.slice(0, 48)}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            plisMemories.push({
-              agentId: id,
-              prompt: s.prompt,
-              target: s.target,
-              domain: String(s.domain || 'general-reasoning'),
-            });
-          }
+  function buildCurrentServerCartridge() {
+    const skills = asiSkillMatrix.listSkills();
+    const plisMemories: SovereignCartridgePlisMemory[] = [];
+    const seen = new Set<string>();
+    for (const id of ALL_AETHER_AGENT_IDS) {
+      const slots = aetherModelRegistry[id]?.plisSlots ?? [];
+      for (const s of slots) {
+        if (s.memoryType === 'custom' && s.prompt && s.target) {
+          const key = `${s.prompt.trim().toLowerCase()}|${s.target.slice(0, 48)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          plisMemories.push({
+            agentId: id,
+            prompt: s.prompt,
+            target: s.target,
+            domain: String(s.domain || 'general-reasoning'),
+          });
         }
       }
-      const vaultLookup = queryInternetPixelVault(PUBLIC_VAULT_DIR, '');
-      const knowledgeRecords: EmbeddedKnowledgeRecord[] = [
-        ...DEFAULT_EMBEDDED_KNOWLEDGE_RECORDS,
-        ...CORE_SOVEREIGN_DOCS.map((d) => ({
-          title: d.title,
-          engine: 'Sovereign Self-Index',
-          modality: d.category,
-          summary: d.summary,
-          url: `#${d.id}`,
-        })),
-        ...vaultLookup.matches.slice(0, 60).map((r) => ({
-          title: r.title,
-          engine: r.engine,
-          modality: r.modality,
-          summary: r.summary,
-          url: r.url,
-        })),
-      ];
-      const cartridge = buildSovereignCartridge({
-        sourceLabel: 'Angel Aether x VHW Sovereign Studio',
-        skills,
-        plisMemories,
-        knowledgeRecords,
-      });
-      res.json({ ok: true, cartridge });
+    }
+    const vaultLookup = queryInternetPixelVault(PUBLIC_VAULT_DIR, '');
+    const knowledgeRecords: EmbeddedKnowledgeRecord[] = [
+      ...DEFAULT_EMBEDDED_KNOWLEDGE_RECORDS,
+      ...CORE_SOVEREIGN_DOCS.map((d) => ({
+        title: d.title,
+        engine: 'Sovereign Self-Index',
+        modality: d.category,
+        summary: d.summary,
+        url: `#${d.id}`,
+      })),
+      ...vaultLookup.matches.slice(0, 60).map((r) => ({
+        title: r.title,
+        engine: r.engine,
+        modality: r.modality,
+        summary: r.summary,
+        url: r.url,
+      })),
+    ];
+    return buildSovereignCartridge({
+      sourceLabel: 'Angel Aether x VHW Sovereign Studio',
+      skills,
+      plisMemories,
+      knowledgeRecords,
+      agiGraphSnapshot: agiMemoryGraph.exportSnapshot(),
+    });
+  }
+
+  function applyImportedCartridge(cartridge: ReturnType<typeof buildCurrentServerCartridge>) {
+    const customSkills = cartridge.skills.filter((s) => !s.builtin);
+    if (customSkills.length > 0) {
+      asiSkillMatrix.loadPersistedSkills(customSkills);
+      saveAsiSkillsToDisk();
+    }
+    const nextReg: AgentModelRegistry = { ...aetherModelRegistry };
+    let plisImported = 0;
+    for (const mem of cartridge.plisMemories) {
+      if (!mem?.prompt || !mem?.target) continue;
+      for (const id of ALL_AETHER_AGENT_IDS) {
+        nextReg[id] = injectInstantSkillMemory(nextReg[id], id, {
+          input: mem.prompt,
+          target: mem.target,
+          domain: mem.domain as AetherDomain,
+        });
+      }
+      plisImported++;
+    }
+    for (const sk of customSkills) {
+      for (const id of ALL_AETHER_AGENT_IDS) {
+        nextReg[id] = injectInstantSkillMemory(nextReg[id], id, {
+          input: `${sk.name} ${(sk.triggers || []).join(' ')}`.trim(),
+          target: sk.procedure,
+          domain: sk.domain,
+        });
+      }
+    }
+    aetherModelRegistry = nextReg;
+    saveTrainedAgentRegistry(aetherModelRegistry);
+    let agiNodesImported = 0;
+    if (cartridge.agiGraphSnapshot) {
+      agiNodesImported = agiMemoryGraph.importSnapshot(cartridge.agiGraphSnapshot, { merge: true });
+      saveAgiGraphToDisk();
+    }
+    return {
+      ok: true,
+      skillsImported: customSkills.length,
+      plisImported,
+      agiNodesImported,
+      knowledgeCount: cartridge.knowledgeRecords.length,
+      crc32Hex: cartridge.crc32Hex,
+      skills: asiSkillMatrix.listSkills(),
+    };
+  }
+
+  app.get('/api/aether/cartridge/export', (_req: Request, res: Response) => {
+    try {
+      res.json({ ok: true, cartridge: buildCurrentServerCartridge() });
     } catch (err: any) {
       res.status(500).json({ ok: false, error: err?.message || 'Failed to export cartridge' });
+    }
+  });
+
+  app.get('/api/aether/cartridge/export-vhws', (_req: Request, res: Response) => {
+    try {
+      const cartridge = buildCurrentServerCartridge();
+      const slab = encodeCartridgeToVhwsSlab(cartridge);
+      res.status(200);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', 'attachment; filename="vhw-sovereign-cartridge.vhws"');
+      res.setHeader('X-Vhw-Crc32', cartridge.crc32Hex);
+      res.send(Buffer.from(slab));
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || 'Failed to export VHWS cartridge' });
     }
   });
 
@@ -3899,45 +4132,28 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
         res.status(400).json({ ok: false, error: parsed.error || 'Invalid sovereign cartridge' });
         return;
       }
-      const customSkills = parsed.cartridge.skills.filter((s) => !s.builtin);
-      if (customSkills.length > 0) {
-        asiSkillMatrix.loadPersistedSkills(customSkills);
-        saveAsiSkillsToDisk();
-      }
-      const nextReg: AgentModelRegistry = { ...aetherModelRegistry };
-      let plisImported = 0;
-      for (const mem of parsed.cartridge.plisMemories) {
-        if (!mem?.prompt || !mem?.target) continue;
-        for (const id of ALL_AETHER_AGENT_IDS) {
-          nextReg[id] = injectInstantSkillMemory(nextReg[id], id, {
-            input: mem.prompt,
-            target: mem.target,
-            domain: mem.domain as AetherDomain,
-          });
-        }
-        plisImported++;
-      }
-      for (const sk of customSkills) {
-        for (const id of ALL_AETHER_AGENT_IDS) {
-          nextReg[id] = injectInstantSkillMemory(nextReg[id], id, {
-            input: `${sk.name} ${(sk.triggers || []).join(' ')}`.trim(),
-            target: sk.procedure,
-            domain: sk.domain,
-          });
-        }
-      }
-      aetherModelRegistry = nextReg;
-      saveTrainedAgentRegistry(aetherModelRegistry);
-      res.json({
-        ok: true,
-        skillsImported: customSkills.length,
-        plisImported,
-        knowledgeCount: parsed.cartridge.knowledgeRecords.length,
-        crc32Hex: parsed.cartridge.crc32Hex,
-        skills: asiSkillMatrix.listSkills(),
-      });
+      res.json(applyImportedCartridge(parsed.cartridge));
     } catch (err: any) {
       res.status(400).json({ ok: false, error: err?.message || 'Cartridge import failed' });
+    }
+  });
+
+  app.post('/api/aether/cartridge/import-vhws', (req: Request, res: Response) => {
+    try {
+      const b64 = typeof req.body?.base64 === 'string' ? req.body.base64.trim() : '';
+      if (!b64 || b64.length > 32 * 1024 * 1024) {
+        res.status(400).json({ ok: false, error: 'Missing or oversized VHWS base64 payload' });
+        return;
+      }
+      const bytes = new Uint8Array(Buffer.from(b64, 'base64'));
+      const parsed = decodeCartridgeFromVhwsSlab(bytes);
+      if (!parsed.ok || !parsed.cartridge) {
+        res.status(400).json({ ok: false, error: parsed.error || 'Invalid VHWS cartridge slab' });
+        return;
+      }
+      res.json(applyImportedCartridge(parsed.cartridge));
+    } catch (err: any) {
+      res.status(400).json({ ok: false, error: err?.message || 'VHWS cartridge import failed' });
     }
   });
 
@@ -4617,6 +4833,7 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
         if (matchedSkills.length > 0) {
           saveAsiSkillsToDisk();
         }
+        saveAgiGraphToDisk();
         for (const d of execReport.dagStages) {
           thoughtSteps.push(`[Executive · ${d.stage} · ${d.status} · ${d.elapsedMs} ms] ${d.detail}`);
         }
@@ -5101,6 +5318,268 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
     }
   });
 
+  // Low-latency SSE streaming chat endpoint (streams parallel DAG stages + answer deltas + final done frame)
+  app.post('/api/aether/chat/stream', async (req: Request, res: Response) => {
+    const tStart = performance.now();
+    const rawAgentId = String(req.body?.agentId || 'deepseek-v41-vhw').trim();
+    const agentId = Object.prototype.hasOwnProperty.call(AETHER_AGENT_SPECS, rawAgentId)
+      ? rawAgentId
+      : 'deepseek-v41-vhw';
+    const spec = AETHER_AGENT_SPECS[agentId];
+    const prompt = String(req.body?.prompt || '').trim().slice(0, 120_000);
+    if (!prompt) {
+      res.status(400).json({ ok: false, error: 'Prompt is required.' });
+      return;
+    }
+
+    const attachedContext =
+      typeof req.body?.attachedContext === 'string' ? req.body.attachedContext.slice(0, 200_000) : '';
+    const rawMode = String(req.body?.executionMode || 'fast-neuro-symbolic');
+    const isRawBaseline = rawMode === 'raw-neural' || agentId === 'local-onnx-smollm2';
+    const rawMaxNewTokens = Number(req.body?.maxNewTokens ?? 0);
+    const maxNewTokens = !Number.isFinite(rawMaxNewTokens) || rawMaxNewTokens <= 0
+      ? 0
+      : Math.max(24, Math.min(32_768, Math.trunc(rawMaxNewTokens)));
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    let closed = false;
+    res.on('close', () => {
+      if (!res.writableEnded) closed = true;
+    });
+
+    const emitEvent = (event: string, data: unknown) => {
+      if (closed || res.writableEnded) return;
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    try {
+      const agentModelState = aetherModelRegistry[agentId] ?? createUntrainedAgentState(agentId);
+      const archTrace = runTrainedArchitectureForward(agentModelState, prompt);
+      emitEvent('stage', {
+        stage: '00. Neural & PLIS/PLY Manifold Forward',
+        status: 'passed',
+        detail: `${archTrace.architecturePreset} (${archTrace.forwardMs} ms)`,
+        elapsedMs: archTrace.forwardMs,
+      });
+
+      const execReport = isRawBaseline
+        ? null
+        : await runAutonomousAsiExecutive({
+            prompt,
+            attachedContext,
+            agentId,
+            skillMatrix: asiSkillMatrix,
+            topKSkills: 3,
+            onStage: (st) => emitEvent('stage', st),
+          });
+
+      if (execReport && execReport.matchedSkills.length > 0) {
+        saveAsiSkillsToDisk();
+      }
+      saveAgiGraphToDisk();
+
+      const sections: string[] = [];
+      if (agentId === 'pure-vhw-bitnet') {
+        const pure = runPureVhwStandalonePrompt(
+          prompt,
+          { repoId: 'vhw-native/bitnet-b158-standalone', numLayers: 2, hiddenSize: 128 },
+          maxNewTokens
+        );
+        sections.push(`**[Pure VHW BitNet b1.58]** ${pure.tokensPerSec} tok/s (${pure.elapsedMs} ms)`);
+      }
+      if (archTrace.matchedMemory) {
+        sections.push(`#### Trained PLIS Memory (${Math.round(archTrace.matchedMemory.similarity * 100)}% match)\n${archTrace.matchedMemory.target}`);
+      } else if (archTrace.plyElimination10T?.matchedAttractor) {
+        sections.push(`#### 10T PLY Voxel Attractor (${Math.round(archTrace.plyElimination10T.matchedAttractor.similarity * 100)}% match)\n${archTrace.plyElimination10T.matchedAttractor.target}`);
+      }
+      if (execReport && execReport.toolDispatch.allFacts.length > 0) {
+        sections.push(`#### Verified Calculations & Tools\n${execReport.toolDispatch.allFacts.map((f) => `- ${f}`).join('\n')}`);
+      }
+      if (execReport && execReport.matchedSkills.length > 0) {
+        sections.push(`#### Active ASI Adaptive Skills\n${execReport.matchedSkills.map((sk) => `- **${sk.skill.name}** (${Math.round(sk.similarity * 100)}%): ${sk.skill.procedure}`).join('\n')}`);
+      }
+      if (execReport && execReport.agiGraphHits.length > 0) {
+        sections.push(`#### Unified AGI Memory Graph\n${execReport.agiGraphHits.map((h) => `- **${h.node.label}** (${h.node.kind}, ${Math.round(h.score * 100)}%): ${h.node.summary}`).join('\n')}`);
+      }
+      if (execReport && execReport.shortcutSummary) {
+        sections.push(`#### Hardware Bypass / ASI Cycle\n- ${execReport.shortcutSummary}`);
+      }
+      if (sections.length === 0) {
+        sections.push(`Executed **${spec.name}** in light-speed parallel mode for: "${prompt.slice(0, 120)}".`);
+      }
+
+      const content = sections.join('\n\n');
+      // Stream deltas in crisp chunks for instant time-to-first-token
+      const words = content.split(/(\s+)/);
+      const chunkSize = 18;
+      for (let i = 0; i < words.length; i += chunkSize) {
+        emitEvent('delta', { text: words.slice(i, i + chunkSize).join('') });
+      }
+
+      const totalMs = Number(Math.max(0.2, performance.now() - tStart).toFixed(2));
+      const tokensPerSec = Number((((content.length / 4) / Math.max(0.2, totalMs)) * 1000).toFixed(1));
+      const rubric = evaluateCompetitiveResponse({
+        prompt,
+        content,
+        thoughtProcess: execReport
+          ? execReport.dagStages.map((d) => `[${d.stage} · ${d.elapsedMs} ms] ${d.detail}`).join('\n')
+          : null,
+        totalMs,
+        verifiedFactsCount: execReport?.verifiedFactsCount ?? 0,
+        usedLiveNeural: false,
+        sandboxExecuted: Boolean(execReport?.compiledWasm),
+        ragHits: (archTrace.plisInstantHit ? 1 : 0) + (execReport?.agiGraphHits.length ?? 0),
+      });
+
+      emitEvent('done', {
+        ok: true,
+        response: {
+          agentId,
+          agentName: spec.name,
+          answer: content,
+          thoughtProcess: execReport
+            ? execReport.dagStages.map((d) => `[${d.stage} · ${d.elapsedMs} ms] ${d.detail}`).join('\n')
+            : null,
+          totalMs,
+          tokensPerSec,
+          qualityScore: rubric.total,
+          rubric,
+          usedLiveNeural: false,
+          engineBadge: `${spec.modeTag} · SSE Light-Speed`,
+          parallelSpeedupMs: execReport?.parallelSpeedupMs ?? 0,
+          agiGraphHits: execReport?.agiGraphHits.length ?? 0,
+        },
+      });
+    } catch (err: any) {
+      emitEvent('error', { ok: false, error: err?.message || 'SSE stream execution failed' });
+    } finally {
+      if (!res.writableEnded) res.end();
+    }
+  });
+
+  // Unified AGI Memory Graph inspection, multi-hop causal tracing & closed-loop self-improvement check
+  app.get('/api/aether/agi-graph', (req: Request, res: Response) => {
+    const graph = getGlobalAgiMemoryGraph();
+    const runCheck = String(req.query.check || '') === '1';
+    const q = String(req.query.q || '').trim();
+    const traceId = String(req.query.trace || '').trim();
+    const traceDepth = Math.max(1, Math.min(6, Number(req.query.depth || 3) || 3));
+    const hits = q ? graph.querySubgraph(q, 8) : [];
+    const causalChain = traceId ? graph.traceCausalChain(traceId, traceDepth) : [];
+    const selfImprove = runCheck ? graph.runClosedLoopSelfImproveCheck() : null;
+    if (selfImprove && selfImprove.newlyDistilledRuleIds.length > 0) {
+      saveAgiGraphToDisk();
+    }
+    const snap = graph.exportSnapshot();
+    res.json({
+      ok: true,
+      persistedFile: 'agi-memory-graph.vhws',
+      stats: graph.getStats(),
+      selfImprove,
+      hits,
+      causalChain,
+      recentNodes: snap.nodes.slice(-24).reverse(),
+    });
+  });
+
+  app.post('/api/aether/agi-graph/record', (req: Request, res: Response) => {
+    const graph = getGlobalAgiMemoryGraph();
+    const prompt = String(req.body?.prompt || '').trim();
+    const outcome = String(req.body?.outcome || '').trim();
+    if (!prompt || !outcome) {
+      res.status(400).json({ ok: false, error: 'prompt and outcome are required.' });
+      return;
+    }
+    const score = Number.isFinite(Number(req.body?.score)) ? Number(req.body.score) : 0.85;
+    const agentId = String(req.body?.agentId || 'deepseek-v41-vhw').slice(0, 64);
+    const proofHash = typeof req.body?.proofHash === 'string' ? req.body.proofHash.slice(0, 64) : undefined;
+    const node = graph.recordEpisode({ prompt, outcome, agentId, score, proofHash });
+    saveAgiGraphToDisk();
+    res.json({ ok: true, node, stats: graph.getStats() });
+  });
+
+  // Live Light-Speed AGI Microbenchmark Suite (real measured timings, zero synthetic claims)
+  app.get('/api/aether/speed-bench', async (_req: Request, res: Response) => {
+    const tAll = performance.now();
+    try {
+      // 1. WASM LRU cache cold vs hot speedup
+      clearWasmCache();
+      const wasmSrc = 'fn speed_mix(a, b) -> i32 { return (a * 31) + (b ^ 17); }';
+      const tWasmCold0 = performance.now();
+      const coldRes = await compileMultiFnAetherToWasm(wasmSrc);
+      const wasmColdMs = Number((performance.now() - tWasmCold0).toFixed(3));
+      const tWasmHot0 = performance.now();
+      const hotRes = await compileMultiFnAetherToWasm(wasmSrc);
+      const wasmHotMs = Number((performance.now() - tWasmHot0).toFixed(3));
+
+      // 2. Pixel100DSubstrate contiguous Float32Array slab + 4-band SimHash LSH over 1,024 vectors
+      const substrate = new Pixel100DSubstrate(1024);
+      for (let i = 0; i < 1024; i++) {
+        substrate.register(`quantum lattice vector proof shard ${i % 64} kernel ${i}`);
+      }
+      const tLsh0 = performance.now();
+      let lshHits = 0;
+      for (let q = 0; q < 20; q++) {
+        lshHits += substrate.cosineSearch(`quantum lattice vector proof shard ${q}`, 5).length;
+      }
+      const lshSearchAvgMs = Number(((performance.now() - tLsh0) / 20).toFixed(3));
+
+      // 3. VHWS zero-copy binary slab vs JSON round-trip
+      const vhwsBench = benchmarkVhwsSlabVsJson(512, 64);
+
+      // 4. Pixel Vault mtime-cached warm lookup
+      queryInternetPixelVault(PUBLIC_VAULT_DIR, 'quantum computing'); // prime cache if present
+      const tVault0 = performance.now();
+      const vaultWarm = queryInternetPixelVault(PUBLIC_VAULT_DIR, 'quantum computing');
+      const vaultWarmMs = Number((performance.now() - tVault0).toFixed(3));
+
+      // 5. Hardware bypass DMA benchmark
+      const bypassBench = runHardwareBypassBenchmark('sd_to_screen', 65536);
+
+      // 6. Unified AGI Memory Graph self-improvement probe
+      const agiReport = getGlobalAgiMemoryGraph().runClosedLoopSelfImproveCheck();
+
+      res.json({
+        ok: true,
+        totalBenchMs: Number((performance.now() - tAll).toFixed(2)),
+        wasmCache: {
+          coldMs: wasmColdMs,
+          hotMs: wasmHotMs,
+          speedupFactor: Number((wasmColdMs / Math.max(0.001, wasmHotMs)).toFixed(1)),
+          coldOk: coldRes.ok,
+          hotOk: hotRes.ok,
+          stats: getWasmCacheStats(),
+        },
+        pixel100dLsh: {
+          vectorCount: 1024,
+          avgQueryMs: lshSearchAvgMs,
+          totalHitsAcross20Queries: lshHits,
+        },
+        vhwsBinarySlab: vhwsBench,
+        pixelVaultWarmCache: {
+          warmQueryMs: vaultWarmMs,
+          totalRecordsInPixels: vaultWarm.totalRecordsInPixels,
+          matches: vaultWarm.matches.length,
+        },
+        hardwareBypass: {
+          pipelineId: bypassBench.pipelineId,
+          speedupFactor: bypassBench.speedup,
+          bytesSavedFromCopy: bypassBench.bytesSavedFromCopy,
+          checksumMatch: bypassBench.checksumMatch,
+        },
+        agiMemoryGraph: agiReport,
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || 'Speed benchmark failed' });
+    }
+  });
+
   // Fast health probe for platform readiness checks
   app.get('/healthz', (_req: Request, res: Response) => {
     res.status(200).json({ ok: true, port: PORT });
@@ -5143,10 +5622,21 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
       summary: d.summary,
       url: `#${d.id}`,
     }));
+    const agiGraphRecords: EmbeddedKnowledgeRecord[] = agiMemoryGraph
+      .exportSnapshot()
+      .nodes.slice(-64)
+      .map((n) => ({
+        title: `AGI ${n.kind.toUpperCase()}: ${n.label}`,
+        engine: 'Unified AGI Memory Graph',
+        modality: n.kind,
+        summary: n.summary,
+        url: `#${n.id}`,
+      }));
     const extraKnowledge: EmbeddedKnowledgeRecord[] = [
       ...customRecords,
       ...skillRecords,
       ...selfIndexRecords,
+      ...agiGraphRecords,
       ...vaultLookup.matches.map((r) => ({
         title: r.title,
         engine: r.engine,
@@ -5164,6 +5654,38 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(html);
+  });
+
+  // One-click Sovereign Clone Manifest (summarizes everything needed to clone this running stack offline)
+  app.get('/api/aether/clone-manifest', (_req: Request, res: Response) => {
+    try {
+      const cart = buildCurrentServerCartridge();
+      const vaultLookup = queryInternetPixelVault(PUBLIC_VAULT_DIR, '');
+      res.json({
+        ok: true,
+        sourceLabel: cart.sourceLabel,
+        exportedAtIso: cart.exportedAtIso,
+        crc32Hex: cart.crc32Hex,
+        counts: {
+          ...cart.stats,
+          agentsCount: ALL_AETHER_AGENT_IDS.length,
+          selfIndexDocsCount: sovereignSelfIndex.listDocs().length,
+          pixelVaultRecordsCount: vaultLookup.totalRecordsInPixels,
+          agiGraphStats: agiMemoryGraph.getStats(),
+        },
+        cloneArtifacts: {
+          vhwsBinaryCartridgeUrl: '/api/aether/cartridge/export-vhws',
+          jsonCartridgeUrl: '/api/aether/cartridge/export',
+          standaloneAetherHtmlUrl: '/api/aether/export-ready-vhw?edition=aether',
+          standaloneVhwHtmlUrl: '/api/aether/export-ready-vhw?edition=vhw',
+          importVhwsUrl: '/api/aether/cartridge/import-vhws',
+          importJsonUrl: '/api/aether/cartridge/import',
+        },
+        externalNote: 'External authenticated AI Studio app URLs cannot be fetched directly; upload an exported .vhws/.json/.png cartridge or source files to merge them here.',
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || 'Failed to build clone manifest' });
+    }
   });
 
   // Mount Vite Dev Server or Production Static Bundle
@@ -5202,6 +5724,17 @@ print("OK crc=" + p.crcHex + " ops=" + str(t.totalOps));`,
 
   const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`VHW Language Studio server listening on http://0.0.0.0:${PORT}`);
+    // Background zero-cold-start pre-warming so the very first user request hits hot RAM caches
+    setImmediate(() => {
+      try {
+        queryInternetPixelVault(PUBLIC_VAULT_DIR, '');
+        getGlobal10TPlyManifold();
+        sovereignSelfIndex.query('sovereign vhws', 2);
+        agiMemoryGraph.runClosedLoopSelfImproveCheck();
+      } catch {
+        // non-fatal pre-warm guard
+      }
+    });
   });
 
   const shutdown = () => {

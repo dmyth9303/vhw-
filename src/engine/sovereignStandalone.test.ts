@@ -30,12 +30,13 @@ test('SovereignSelfIndex resolves local architecture & WASM specifications offli
   assert.ok(cartHits.some((h) => h.doc.id === 'doc-sovereign-cartridge'));
 });
 
-test('runAutonomousAsiExecutive runs 4-stage DAG, compiles inline Aether WASM, and flags OWASP sinks', async () => {
+test('runAutonomousAsiExecutive runs 5-stage parallel DAG, compiles inline Aether WASM, and flags OWASP sinks', async () => {
   const report = await runAutonomousAsiExecutive({
     prompt: 'Verify this Aether kernel and check security:\n```ae\nfn gcd_step(a, b) -> {\n  return (a & b) + (a << 1)\n}\n```\nAlso review: eval(req.query.cmd)',
     topKSkills: 2,
   });
-  assert.equal(report.dagStages.length, 4);
+  assert.equal(report.dagStages.length, 5);
+  assert.ok(report.parallelSpeedupMs >= 0);
   assert.ok(report.compiledWasm, 'Expected inline Aether function to compile to validated WASM');
   assert.equal(report.compiledWasm!.validatedOk, true);
   assert.ok(report.compiledWasm!.byteLength > 0);

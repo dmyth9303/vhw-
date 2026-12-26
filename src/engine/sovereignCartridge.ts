@@ -1,14 +1,23 @@
 /**
- * Portable Sovereign Brain Cartridge (JSON + Lossless VHW1 RGBA PNG Envelope)
+ * Portable Sovereign Brain Cartridge (JSON + Lossless VHW1 RGBA PNG + Zero-Copy VHWS Binary Slab)
  *
  * Packages all learned ASI Adaptive Skills, Trained PLIS Neural Memories,
- * Knowledge Vault records, and Sovereign Self-Index specs into a single
- * CRC32-verified portable artifact that can move cleanly between servers,
+ * Knowledge Vault records, and optional Unified AGI Memory Graph snapshots into a single
+ * CRC32-verified portable artifact that moves cleanly between servers,
  * offline browsers, PWA installs, and standalone HTML editions.
  */
 
 import type { AsiSkillDefinition } from './asiSkillEngine.ts';
 import type { EmbeddedKnowledgeRecord } from './vhwBuiltInAgentsBundle.ts';
+import type { AgiGraphSnapshot } from './agiUnifiedMemoryGraph.ts';
+import {
+  computeCrc32,
+  decodeVhwsSlab,
+  encodeVhwsSlab,
+} from './lightSpeedBinarySlab.ts';
+
+const SHARED_ENCODER = new TextEncoder();
+const SHARED_DECODER = new TextDecoder('utf-8');
 
 export interface SovereignCartridgePlisMemory {
   agentId: string;
@@ -27,31 +36,17 @@ export interface SovereignBrainCartridge {
     customSkillsCount: number;
     plisMemoriesCount: number;
     knowledgeRecordsCount: number;
+    agiGraphNodesCount?: number;
   };
   crc32Hex: string;
   skills: AsiSkillDefinition[];
   plisMemories: SovereignCartridgePlisMemory[];
   knowledgeRecords: EmbeddedKnowledgeRecord[];
+  agiGraphSnapshot?: AgiGraphSnapshot;
 }
 
-const CRC32_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) {
-      c = c & 1 ? (0xedb88320 ^ (c >>> 1)) >>> 0 : c >>> 1;
-    }
-    t[i] = c >>> 0;
-  }
-  return t;
-})();
-
 export function computeCrc32Hex(bytes: Uint8Array): string {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) {
-    c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  }
-  return '0x' + ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0').toUpperCase();
+  return '0x' + computeCrc32(bytes).toString(16).padStart(8, '0').toUpperCase();
 }
 
 export function buildSovereignCartridge(input: {
@@ -59,13 +54,14 @@ export function buildSovereignCartridge(input: {
   skills: AsiSkillDefinition[];
   plisMemories: SovereignCartridgePlisMemory[];
   knowledgeRecords: EmbeddedKnowledgeRecord[];
+  agiGraphSnapshot?: AgiGraphSnapshot;
 }): SovereignBrainCartridge {
   const payload = {
     skills: input.skills,
     plisMemories: input.plisMemories,
     knowledgeRecords: input.knowledgeRecords,
   };
-  const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
+  const payloadBytes = SHARED_ENCODER.encode(JSON.stringify(payload));
   const crc32Hex = computeCrc32Hex(payloadBytes);
 
   return {
@@ -77,11 +73,13 @@ export function buildSovereignCartridge(input: {
       customSkillsCount: input.skills.filter((s) => !s.builtin).length,
       plisMemoriesCount: input.plisMemories.length,
       knowledgeRecordsCount: input.knowledgeRecords.length,
+      agiGraphNodesCount: input.agiGraphSnapshot?.nodes.length ?? 0,
     },
     crc32Hex,
     skills: input.skills,
     plisMemories: input.plisMemories,
     knowledgeRecords: input.knowledgeRecords,
+    ...(input.agiGraphSnapshot ? { agiGraphSnapshot: input.agiGraphSnapshot } : {}),
   };
 }
 
@@ -100,7 +98,7 @@ export function verifyAndParseSovereignCartridge(raw: unknown): {
       return { ok: false, error: 'Corrupted cartridge arrays.' };
     }
     const recomputed = computeCrc32Hex(
-      new TextEncoder().encode(
+      SHARED_ENCODER.encode(
         JSON.stringify({
           skills: cart.skills,
           plisMemories: cart.plisMemories,
@@ -121,6 +119,42 @@ export function verifyAndParseSovereignCartridge(raw: unknown): {
 }
 
 /**
+ * Encodes a SovereignBrainCartridge into a compact, aligned, CRC32-verified VHWS binary slab.
+ */
+export function encodeCartridgeToVhwsSlab(cartridge: SovereignBrainCartridge): Uint8Array {
+  const payloadBytes = SHARED_ENCODER.encode(JSON.stringify(cartridge));
+  return encodeVhwsSlab({
+    metadata: {
+      kind: 'vhw-sovereign-cartridge',
+      format: cartridge.format,
+      exportedAtIso: cartridge.exportedAtIso,
+      crc32Hex: cartridge.crc32Hex,
+      stats: cartridge.stats,
+    },
+    rawPayload: payloadBytes,
+  });
+}
+
+/**
+ * Decodes and verifies a VHWS binary slab back into a SovereignBrainCartridge.
+ */
+export function decodeCartridgeFromVhwsSlab(slab: Uint8Array): {
+  ok: boolean;
+  cartridge?: SovereignBrainCartridge;
+  error?: string;
+} {
+  try {
+    const decoded = decodeVhwsSlab<{ kind?: string }>(slab, { verifyCrc: true });
+    if (decoded.metadata?.kind !== 'vhw-sovereign-cartridge' || decoded.rawPayload.byteLength === 0) {
+      return { ok: false, error: 'VHWS slab does not contain a sovereign cartridge payload' };
+    }
+    return verifyAndParseSovereignCartridge(SHARED_DECODER.decode(decoded.rawPayload));
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to decode VHWS cartridge slab' };
+  }
+}
+
+/**
  * Wraps any cartridge JSON inside a lossless VHW1 RGBA Pixel Canvas Payload
  * (usable in browser canvas PNG export or offline pixel cartridge exchange).
  */
@@ -130,7 +164,7 @@ export function encodeCartridgeToRgbaFrame(cartridge: SovereignBrainCartridge): 
   rgba: Uint8ClampedArray;
   byteLength: number;
 } {
-  const jsonBytes = new TextEncoder().encode(JSON.stringify(cartridge));
+  const jsonBytes = SHARED_ENCODER.encode(JSON.stringify(cartridge));
   const totalBytes = 8 + jsonBytes.length;
   const neededPixels = Math.max(64, Math.ceil(totalBytes / 3));
   const width = Math.max(16, Math.ceil(Math.sqrt(neededPixels)));
@@ -186,6 +220,6 @@ export function decodeCartridgeFromRgbaFrame(rgba: Uint8ClampedArray): {
   if (len <= 0 || 8 + len > raw.length) {
     return { ok: false, error: 'Truncated VHW1 pixel cartridge payload' };
   }
-  const jsonStr = new TextDecoder().decode(raw.subarray(8, 8 + len));
+  const jsonStr = SHARED_DECODER.decode(raw.subarray(8, 8 + len));
   return verifyAndParseSovereignCartridge(jsonStr);
 }

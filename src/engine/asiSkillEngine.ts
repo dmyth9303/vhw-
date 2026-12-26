@@ -319,11 +319,49 @@ const MAX_ADAPTIVE_SKILLS = 10_000;
 export class AsiAdaptiveSkillMatrix {
   private readonly skills = new Map<string, AsiSkillDefinition>();
   private readonly substrate = new Pixel100DSubstrate(MAX_ADAPTIVE_SKILLS);
+  private readonly triggerTokenIndex = new Map<string, Set<string>>();
   private initializedBuiltins = false;
 
   constructor(seedBuiltins = true) {
     if (seedBuiltins) {
       this.ensureBuiltinsSync();
+    }
+  }
+
+  private indexSkillTriggers(skill: AsiSkillDefinition): void {
+    for (const rawTrig of skill.triggers) {
+      const tLow = rawTrig.toLowerCase();
+      const firstTok = tLow.split(/\s+/)[0];
+      if (firstTok && firstTok.length >= 2) {
+        let set = this.triggerTokenIndex.get(firstTok);
+        if (!set) {
+          set = new Set();
+          this.triggerTokenIndex.set(firstTok, set);
+        }
+        set.add(skill.id);
+      }
+      // Also index sub-tokens for multi-word triggers
+      for (const part of tLow.split(/[^a-z0-9_+.-]+/)) {
+        if (part.length >= 3) {
+          let set = this.triggerTokenIndex.get(part);
+          if (!set) {
+            set = new Set();
+            this.triggerTokenIndex.set(part, set);
+          }
+          set.add(skill.id);
+        }
+      }
+    }
+  }
+
+  private unindexSkillTriggers(skill: AsiSkillDefinition): void {
+    for (const rawTrig of skill.triggers) {
+      for (const part of rawTrig.toLowerCase().split(/[^a-z0-9_+.-]+/)) {
+        const set = this.triggerTokenIndex.get(part);
+        if (!set) continue;
+        set.delete(skill.id);
+        if (set.size === 0) this.triggerTokenIndex.delete(part);
+      }
     }
   }
 
@@ -371,6 +409,7 @@ export class AsiAdaptiveSkillMatrix {
         updatedAtIso: now,
       };
       this.skills.set(record.id, record);
+      this.indexSkillTriggers(record);
       this.substrate.register(`${record.id}::${embedText}`, {
         confidence: 0.99,
         pinnedSide: true,
@@ -476,7 +515,9 @@ export class AsiAdaptiveSkillMatrix {
       }
     }
 
+    if (existing) this.unindexSkillTriggers(existing);
     this.skills.set(id, skill);
+    this.indexSkillTriggers(skill);
     this.substrate.register(`${id}::${embedText}`, {
       confidence: 1.0,
       pinnedSide: true,
@@ -487,6 +528,7 @@ export class AsiAdaptiveSkillMatrix {
   removeSkill(id: string): boolean {
     const cur = this.skills.get(id);
     if (!cur || cur.builtin) return false;
+    this.unindexSkillTriggers(cur);
     return this.skills.delete(id);
   }
 
@@ -501,7 +543,10 @@ export class AsiAdaptiveSkillMatrix {
       if (!r || typeof r.id !== 'string' || typeof r.name !== 'string' || typeof r.procedure !== 'string') {
         continue;
       }
+      const prev = this.skills.get(r.id);
+      if (prev) this.unindexSkillTriggers(prev);
       this.skills.set(r.id, r);
+      this.indexSkillTriggers(r);
       this.substrate.register(
         `${r.id}::${this.buildEmbedText(r)}`,
         { confidence: 0.99, pinnedSide: true }
@@ -511,7 +556,7 @@ export class AsiAdaptiveSkillMatrix {
 
   /**
    * Matches the top-K relevant ASI/AGI skills against prompt + attached context
-   * and optionally compiles/executes their attached WASM kernel live.
+   * via inverted trigger index + Float32Array/LSH 100D cosine search + cached WASM execution.
    */
   async matchAndExecute(
     prompt: string,
@@ -522,11 +567,23 @@ export class AsiAdaptiveSkillMatrix {
     const combinedLower = `${prompt}\n${attachedContext.slice(0, 4000)}`.toLowerCase();
     const cosHits = this.substrate.cosineSearch(combinedLower, Math.min(12, this.skills.size));
     const cosScoreById = new Map<string, number>();
+    const candidateIds = new Set<string>();
     for (const hit of cosHits) {
       const idx = hit.text.indexOf('::');
       if (idx > 0) {
-        cosScoreById.set(hit.text.slice(0, idx), hit.similarity);
+        const sid = hit.text.slice(0, idx);
+        cosScoreById.set(sid, hit.similarity);
+        candidateIds.add(sid);
       }
+    }
+    // Pull matching skills in O(tokens) via inverted trigger index
+    const qTokens = combinedLower.split(/[^a-z0-9_+.-]+/);
+    for (let i = 0; i < qTokens.length; i++) {
+      const tok = qTokens[i];
+      if (tok.length < 2) continue;
+      const set = this.triggerTokenIndex.get(tok);
+      if (!set) continue;
+      for (const sid of set) candidateIds.add(sid);
     }
 
     const scored: Array<{
@@ -535,12 +592,15 @@ export class AsiAdaptiveSkillMatrix {
       matchedTriggers: string[];
     }> = [];
 
-    for (const skill of this.skills.values()) {
+    const iterIds = candidateIds.size > 0 && this.skills.size > 32 ? candidateIds : this.skills.keys();
+    for (const sid of iterIds) {
+      const skill = this.skills.get(sid);
+      if (!skill) continue;
       const matchedTriggers = skill.triggers.filter((t) => combinedLower.includes(t.toLowerCase()));
-      const triggerBonus = Math.min(0.65, matchedTriggers.length * 0.18);
+      const triggerBonus = Math.min(0.75, matchedTriggers.length * 0.35);
       const customPriorityBonus = skill.builtin ? 0 : 0.12;
       const cos = cosScoreById.get(skill.id) ?? 0.2;
-      const totalScore = Math.min(0.99, cos * 0.48 + triggerBonus + customPriorityBonus);
+      const totalScore = Math.min(0.99, cos * 0.42 + triggerBonus + customPriorityBonus);
       scored.push({ skill, score: totalScore, matchedTriggers });
     }
 

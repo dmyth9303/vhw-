@@ -335,6 +335,8 @@ export class Aether10TPlyManifold {
 
   private attractors: PlyConceptAttractor[] = [];
   private attractorMap = new Map<string, PlyConceptAttractor>();
+  private attractorWords: string[][] = [];
+  private attractorTokenIndex = new Map<string, number[]>();
   private samplesEliminated = 0;
   private compileCount = 0;
   private lastCompiledAt: string | null = null;
@@ -368,6 +370,24 @@ export class Aether10TPlyManifold {
       .padStart(8, '0');
   }
 
+  private rebuildAttractorIndex(): void {
+    this.attractorWords = new Array(this.attractors.length);
+    this.attractorTokenIndex.clear();
+    for (let i = 0; i < this.attractors.length; i++) {
+      const words = tokenizeNormalized(this.attractors[i].prompt);
+      this.attractorWords[i] = words;
+      for (let wi = 0; wi < words.length; wi++) {
+        const w = words[wi];
+        let bucket = this.attractorTokenIndex.get(w);
+        if (!bucket) {
+          bucket = [];
+          this.attractorTokenIndex.set(w, bucket);
+        }
+        bucket.push(i);
+      }
+    }
+  }
+
   /**
    * Non-Per-Token Holistic Compile ("Instant Mapping in 3D PLY + Elimination"):
    * Projects full concepts directly into the 3D PLY voxel octree, reinforces nearest
@@ -385,6 +405,8 @@ export class Aether10TPlyManifold {
     const t0 = performance.now();
     if (options.resetPrevious) {
       this.attractors = [];
+      this.attractorWords = [];
+      this.attractorTokenIndex.clear();
       this.attractorMap.clear();
       this.samplesEliminated = 0;
     }
@@ -459,6 +481,7 @@ export class Aether10TPlyManifold {
       this.attractorMap = new Map(kept.map((a) => [`${a.voxelX}:${a.voxelY}:${a.voxelZ}`, a]));
     }
     this.attractors = Array.from(this.attractorMap.values());
+    this.rebuildAttractorIndex();
     this.samplesEliminated += eliminated;
     this.compileCount += 1;
     this.lastCompiledAt = new Date().toISOString();
@@ -582,14 +605,24 @@ export class Aether10TPlyManifold {
         similarity: 1.0,
       };
     } else {
-      for (const att of this.attractors) {
+      const qWordSet = new Set(queryWords);
+      const candidateIdx = new Set<number>();
+      for (let wi = 0; wi < queryWords.length; wi++) {
+        const list = this.attractorTokenIndex.get(queryWords[wi]);
+        if (!list) continue;
+        for (let li = 0; li < list.length; li++) candidateIdx.add(list[li]);
+      }
+      const indicesToCheck = candidateIdx.size > 0 ? Array.from(candidateIdx) : [];
+      for (let ci = 0; ci < indicesToCheck.length; ci++) {
+        const idx = indicesToCheck[ci];
+        const att = this.attractors[idx];
+        const attWords = this.attractorWords[idx] ?? [];
         const mh = 32 - popcount32(att.sigHi ^ qHi);
         const ml = 32 - popcount32(att.sigLo ^ qLo);
         const bitSim = (mh + ml) / 64;
-        const attWords = tokenizeNormalized(att.prompt);
         let overlap = 0;
-        for (const aw of attWords) {
-          if (queryWords.includes(aw)) overlap += 1;
+        for (let awi = 0; awi < attWords.length; awi++) {
+          if (qWordSet.has(attWords[awi])) overlap += 1;
         }
         const lexSim = attWords.length > 0 ? overlap / Math.max(attWords.length, Math.min(queryWords.length, attWords.length + 2)) : 0;
         const total = Math.min(1, bitSim * 0.35 + lexSim * 0.72 + (att.domain === predictedDomain ? 0.06 : 0));
@@ -669,13 +702,15 @@ export class Aether10TPlyManifold {
    * Export the 10T 5,000-expert 3D PLY Elimination Manifold into a real lossless 3D Binary PLY artifact
    * and verify round-trip SHA-256 / CRC32 integrity (0 bytes lost).
    */
+  private static readonly sharedEncoder = new TextEncoder();
+
   exportLosslessPlyBundle(): {
     plyBytes: Uint8Array;
     decodedFileCount: number;
     zeroLossVerified: boolean;
     manifest: Record<string, any>;
   } {
-    const encoder = new TextEncoder();
+    const encoder = Aether10TPlyManifold.sharedEncoder;
     const manifest = {
       schema: 'aether-10t-5000-expert-ply/v1',
       createdAt: new Date().toISOString(),

@@ -27,11 +27,15 @@ import {
   compile10TPlyManifoldApi,
   deleteAsiSkill,
   exportSovereignCartridgeApi,
+  exportSovereignCartridgeVhwsBlob,
   fetch10TManifoldStatusApi,
+  fetchAgiGraphStatusApi,
   fetchAsiSkills,
   fetchInternetPixelStatusApi,
+  fetchLightSpeedBenchApi,
   harvestInternetToPixelsApi,
   importSovereignCartridgeApi,
+  importSovereignCartridgeVhwsBytes,
   parseCartridgeFromPngFile,
   probeAetherArchitectureApi,
   queryInternetPixelsApi,
@@ -47,6 +51,7 @@ import {
   type InternetModalityId,
   type InternetModalityOption,
   type InternetPixelBundleStatus,
+  type LightSpeedBenchResponse,
   type PlaygroundAgentId,
   type Ply10TEliminationCompileResult,
   type Ply10TManifoldSummary,
@@ -316,6 +321,20 @@ export const AetherTrainingPanel: React.FC<AetherTrainingPanelProps> = ({
   const [newSkillWasm, setNewSkillWasm] = useState<string>('');
   const [isAdaptingSkill, setIsAdaptingSkill] = useState<boolean>(false);
   const [skillStatusMsg, setSkillStatusMsg] = useState<string>('');
+  const [speedBench, setSpeedBench] = useState<LightSpeedBenchResponse | null>(null);
+  const [isRunningSpeedBench, setIsRunningSpeedBench] = useState<boolean>(false);
+  const [agiGraphState, setAgiGraphState] = useState<{
+    persistedFile?: string;
+    totalNodes: number;
+    totalEdges: number;
+    indexedTokens: number;
+    episodes: number;
+    rules: number;
+    proofs: number;
+    recallLatencyUs?: number;
+    recallHitRate?: number;
+    newlyDistilled?: number;
+  } | null>(null);
 
   useEffect(() => {
     if (activeSummary?.architecturePreset) {
@@ -341,6 +360,19 @@ export const AetherTrainingPanel: React.FC<AetherTrainingPanelProps> = ({
     void fetchAsiSkills().then((res) => {
       if (active && res?.ok && Array.isArray(res.skills)) {
         setAsiSkills(res.skills);
+      }
+    });
+    void fetchAgiGraphStatusApi(false).then((res) => {
+      if (active && res?.stats) {
+        setAgiGraphState({
+          persistedFile: res.persistedFile,
+          totalNodes: res.stats.totalNodes,
+          totalEdges: res.stats.totalEdges,
+          indexedTokens: res.stats.indexedTokens,
+          episodes: res.stats.byKind?.episode ?? 0,
+          rules: res.stats.byKind?.rule ?? 0,
+          proofs: res.stats.byKind?.proof ?? 0,
+        });
       }
     });
     return () => {
@@ -498,11 +530,83 @@ export const AetherTrainingPanel: React.FC<AetherTrainingPanelProps> = ({
     );
   };
 
+  const handleExportCartridgeVhws = async () => {
+    setSkillStatusMsg('Encoding Sovereign Brain into binary .vhws slab…');
+    const res = await exportSovereignCartridgeVhwsBlob();
+    if (!res.ok || !res.blob) {
+      setSkillStatusMsg(res.error || 'VHWS binary export failed');
+      return;
+    }
+    const url = URL.createObjectURL(res.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vhw-sovereign-cartridge.vhws';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setSkillStatusMsg(
+      `Exported Binary VHWS Cartridge (${(res.blob.size / 1024).toFixed(1)} KB${res.crc32Hex ? `, CRC ${res.crc32Hex}` : ''}).`
+    );
+  };
+
+  const handleRunSpeedBench = async () => {
+    setIsRunningSpeedBench(true);
+    try {
+      const bench = await fetchLightSpeedBenchApi();
+      if (bench) {
+        setSpeedBench(bench);
+        setSkillStatusMsg(
+          `Speed Bench complete in ${bench.totalBenchMs} ms — WASM ${bench.wasmCache.speedupFactor}x, VHWS ${bench.vhwsBinarySlab.speedupFactor}x, Bypass ${bench.hardwareBypass.speedupFactor}x.`
+        );
+      } else {
+        setSkillStatusMsg('Speed benchmark endpoint unavailable.');
+      }
+    } finally {
+      setIsRunningSpeedBench(false);
+    }
+  };
+
+  const handleCheckAgiGraph = async () => {
+    const res = await fetchAgiGraphStatusApi(true);
+    if (res?.stats) {
+      setAgiGraphState({
+        persistedFile: res.persistedFile,
+        totalNodes: res.stats.totalNodes,
+        totalEdges: res.stats.totalEdges,
+        indexedTokens: res.stats.indexedTokens,
+        episodes: res.stats.byKind?.episode ?? 0,
+        rules: res.stats.byKind?.rule ?? 0,
+        proofs: res.stats.byKind?.proof ?? 0,
+        recallLatencyUs: res.selfImprove?.recallLatencyUs,
+        recallHitRate: res.selfImprove?.recallHitRate,
+        newlyDistilled: res.selfImprove?.newlyDistilledRuleIds?.length ?? 0,
+      });
+      setSkillStatusMsg(
+        `AGI Graph verified (${res.stats.totalNodes} nodes, ${res.selfImprove?.recallLatencyUs ?? 0} µs recall, ${res.selfImprove?.newlyDistilledRuleIds?.length ?? 0} newly distilled rule(s)).`
+      );
+    }
+  };
+
   const handleImportCartridgeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setSkillStatusMsg(`Importing ${file.name}…`);
+    if (file.name.toLowerCase().endsWith('.vhws')) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const imp = await importSovereignCartridgeVhwsBytes(bytes);
+      if (!imp.ok) {
+        setSkillStatusMsg(imp.error || 'VHWS cartridge import failed');
+        return;
+      }
+      const listRes = await fetchAsiSkills();
+      if (listRes.ok) setAsiSkills(listRes.skills);
+      await onRefreshPrePixel();
+      await handleCheckAgiGraph();
+      setSkillStatusMsg(
+        `Imported VHWS Cartridge: ${imp.skillsImported ?? 0} skill(s), ${imp.plisImported ?? 0} PLIS, ${imp.agiNodesImported ?? 0} AGI nodes.`
+      );
+      return;
+    }
     let rawCart: unknown = null;
     if (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')) {
       const dec = await parseCartridgeFromPngFile(file);
@@ -2034,15 +2138,24 @@ export const AetherTrainingPanel: React.FC<AetherTrainingPanelProps> = ({
                 <ImageIcon className="w-3 h-3" />
                 <span>VHW1 PNG</span>
               </button>
+              <button
+                type="button"
+                onClick={() => void handleExportCartridgeVhws()}
+                className={`px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 whitespace-nowrap shrink-0 ${borderCol} hover:border-emerald-500/50`}
+                title="Export full sovereign brain + AGI graph as CRC32-verified .vhws binary slab"
+              >
+                <Download className="w-3 h-3" />
+                <span>.VHWS Slab</span>
+              </button>
               <label
                 className={`px-2 py-1 rounded border text-[11px] font-medium flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${borderCol} hover:border-emerald-500/50`}
-                title="Import sovereign cartridge (.json or .png)"
+                title="Import sovereign cartridge (.json, .png, or .vhws)"
               >
                 <Upload className="w-3 h-3" />
                 <span>Import</span>
                 <input
                   type="file"
-                  accept=".json,.png,application/json,image/png"
+                  accept=".json,.png,.vhws,application/json,image/png,application/octet-stream"
                   onChange={(e) => void handleImportCartridgeFile(e)}
                   className="hidden"
                 />
@@ -2156,6 +2269,83 @@ export const AetherTrainingPanel: React.FC<AetherTrainingPanelProps> = ({
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Light-Speed AGI Diagnostics & Persistent VHWS Memory Graph */}
+        <div className={`rounded-xl border p-4 space-y-3 ${cardBg}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-cyan-400 shrink-0" />
+              <h3 className="text-xs sm:text-sm font-semibold">
+                Light-Speed Engine Benchmarks & Persistent AGI Memory Graph
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCheckAgiGraph()}
+                className={`px-2.5 py-1 rounded border text-[11px] font-medium whitespace-nowrap shrink-0 ${borderCol} hover:border-emerald-500/50`}
+              >
+                Verify & Distill Graph
+              </button>
+              <button
+                type="button"
+                disabled={isRunningSpeedBench}
+                onClick={() => void handleRunSpeedBench()}
+                className={`px-2.5 py-1 rounded border text-[11px] font-medium whitespace-nowrap shrink-0 disabled:opacity-50 ${borderCol} hover:border-cyan-500/50`}
+              >
+                {isRunningSpeedBench ? 'Benchmarking…' : 'Run Speed Bench'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className={`rounded-lg border p-2 ${borderCol}`}>
+              <div className={subtleText}>AGI Graph ({agiGraphState?.persistedFile || 'vhws'})</div>
+              <div className="font-mono font-semibold tabular-nums mt-0.5">
+                {agiGraphState ? `${agiGraphState.totalNodes} nodes · ${agiGraphState.totalEdges} edges` : '—'}
+              </div>
+              {agiGraphState && (
+                <div className={`font-mono text-[10px] ${subtleText}`}>
+                  {agiGraphState.episodes} ep · {agiGraphState.rules} rules · {agiGraphState.proofs} proofs
+                </div>
+              )}
+            </div>
+            <div className={`rounded-lg border p-2 ${borderCol}`}>
+              <div className={subtleText}>WASM LRU Cache</div>
+              <div className="font-mono font-semibold tabular-nums mt-0.5">
+                {speedBench ? `${speedBench.wasmCache.speedupFactor}x faster` : '—'}
+              </div>
+              {speedBench && (
+                <div className={`font-mono text-[10px] ${subtleText}`}>
+                  {speedBench.wasmCache.coldMs} ms → {speedBench.wasmCache.hotMs} ms
+                </div>
+              )}
+            </div>
+            <div className={`rounded-lg border p-2 ${borderCol}`}>
+              <div className={subtleText}>VHWS Slab vs JSON</div>
+              <div className="font-mono font-semibold tabular-nums mt-0.5">
+                {speedBench ? `${speedBench.vhwsBinarySlab.speedupFactor}x · -${speedBench.vhwsBinarySlab.sizeSavingsPct}%` : '—'}
+              </div>
+              {speedBench && (
+                <div className={`font-mono text-[10px] ${subtleText}`}>
+                  {speedBench.pixel100dLsh.avgQueryMs} ms LSH · {speedBench.pixelVaultWarmCache.warmQueryMs} ms vault
+                </div>
+              )}
+            </div>
+            <div className={`rounded-lg border p-2 ${borderCol}`}>
+              <div className={subtleText}>DMA Bypass / Recall</div>
+              <div className="font-mono font-semibold tabular-nums mt-0.5">
+                {speedBench ? `${speedBench.hardwareBypass.speedupFactor}x bypass` : agiGraphState?.recallLatencyUs ? `${agiGraphState.recallLatencyUs} µs` : '—'}
+              </div>
+              {(speedBench || agiGraphState?.recallHitRate !== undefined) && (
+                <div className={`font-mono text-[10px] ${subtleText}`}>
+                  {(speedBench?.agiMemoryGraph.recallLatencyUs ?? agiGraphState?.recallLatencyUs ?? 0)} µs ·{' '}
+                  {Math.round(((speedBench?.agiMemoryGraph.recallHitRate ?? agiGraphState?.recallHitRate ?? 1) * 100))}% hit
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

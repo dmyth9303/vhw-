@@ -1553,7 +1553,7 @@ export async function runAllAgentsSweep(
  */
 export async function runCompetitiveArenaSweep(
   prompt: string,
-  options: PlaygroundRunOptions & { includeSlowOnnx?: boolean }
+  options: PlaygroundRunOptions & { includeSlowOnnx?: boolean; earlyExitScore?: number }
 ): Promise<CompetitiveArenaSweepResult> {
   const t0 = performance.now();
   const mode: ExecutionMode = options.executionMode ?? 'live-neural-hybrid';
@@ -1569,18 +1569,40 @@ export async function runCompetitiveArenaSweep(
       : PLAYGROUND_AGENTS.filter((a) => options.includeSlowOnnx || a.id !== 'local-onnx-smollm2');
 
   const results: PlaygroundAgentResponse[] = [];
-  for (const agent of targets) {
-    if (options.signal?.aborted) break;
-    try {
-      const res = await invokeAetherAgent(agent.id, prompt, {
-        ...options,
-        executionMode: mode,
-        maxNewTokens: options.maxNewTokens ?? 0,
-      });
-      results.push(res);
-    } catch (err: any) {
-      if (err?.name === 'AbortError' || options.signal?.aborted) break;
-      throw err;
+  if (mode === 'fast-neuro-symbolic' && !options.earlyExitScore) {
+    // Full parallel fan-out for non-ONNX VHW + 10T PLY specialists
+    const settled = await Promise.allSettled(
+      targets.map((agent) =>
+        invokeAetherAgent(agent.id, prompt, {
+          ...options,
+          executionMode: mode,
+          maxNewTokens: options.maxNewTokens ?? 0,
+        })
+      )
+    );
+    for (const s of settled) {
+      if (s.status === 'fulfilled') results.push(s.value);
+    }
+  } else {
+    for (const agent of targets) {
+      if (options.signal?.aborted) break;
+      try {
+        const res = await invokeAetherAgent(agent.id, prompt, {
+          ...options,
+          executionMode: mode,
+          maxNewTokens: options.maxNewTokens ?? 0,
+        });
+        results.push(res);
+        if (
+          options.earlyExitScore &&
+          (res.rubric?.total ?? res.qualityScore ?? 0) >= options.earlyExitScore
+        ) {
+          break;
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || options.signal?.aborted) break;
+        throw err;
+      }
     }
   }
 
@@ -1798,4 +1820,222 @@ export async function parseCartridgeFromPngFile(file: File): Promise<{
     return { ok: false, error: err?.message || 'Failed to decode VHW1 PNG cartridge' };
   }
 }
+
+export interface AetherStreamCallbacks {
+  onStage?: (stage: { stage: string; status: string; detail: string; elapsedMs: number }) => void;
+  onDelta?: (chunk: string) => void;
+  onDone?: (payload: any) => void;
+}
+
+/**
+ * Low-latency SSE streaming client for POST /api/aether/chat/stream.
+ * Falls back transparently to invokeAetherAgent when offline or non-SSE.
+ */
+export async function invokeAetherAgentStream(
+  agentId: PlaygroundAgentId,
+  prompt: string,
+  options: PlaygroundRunOptions & AetherStreamCallbacks = { deepThink: true, pixelRag: true }
+): Promise<PlaygroundAgentResponse> {
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+    try {
+      const res = await fetch('/api/aether/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        signal: options.signal,
+        body: JSON.stringify({
+          agentId,
+          prompt,
+          executionMode: options.executionMode ?? 'fast-neuro-symbolic',
+          deepThink: options.deepThink !== false,
+          pixelRag: options.pixelRag !== false,
+          attachedContext: options.attachedContext ?? '',
+          attachedFileName: options.attachedFileName ?? '',
+          maxNewTokens: options.maxNewTokens ?? 0,
+          history: options.history ?? [],
+        }),
+      });
+      if (res.ok && res.body && res.headers.get('content-type')?.includes('text/event-stream')) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let donePayload: any = null;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() ?? '';
+          for (const frame of frames) {
+            let evType = 'message';
+            let dataStr = '';
+            for (const line of frame.split('\n')) {
+              if (line.startsWith('event:')) evType = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+            }
+            if (!dataStr) continue;
+            const parsed = JSON.parse(dataStr);
+            if (evType === 'stage') options.onStage?.(parsed);
+            else if (evType === 'delta') options.onDelta?.(String(parsed.text || ''));
+            else if (evType === 'done') {
+              donePayload = parsed;
+              options.onDone?.(parsed);
+            }
+          }
+        }
+        if (donePayload?.response) {
+          const r = donePayload.response;
+          return {
+            ...r,
+            content: typeof r.content === 'string' ? r.content : String(r.answer || ''),
+          } as PlaygroundAgentResponse;
+        }
+      }
+    } catch {
+      // fall through to standard invokeAetherAgent
+    }
+  }
+  const fallback = await invokeAetherAgent(agentId, prompt, options);
+  if (fallback.content) options.onDelta?.(fallback.content);
+  options.onDone?.({ ok: true, response: fallback });
+  return fallback;
+}
+
+export async function exportSovereignCartridgeVhwsBlob(): Promise<{
+  ok: boolean;
+  blob?: Blob;
+  crc32Hex?: string;
+  error?: string;
+}> {
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+    try {
+      const res = await fetch('/api/aether/cartridge/export-vhws');
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        return {
+          ok: true,
+          blob: new Blob([buf], { type: 'application/octet-stream' }),
+          crc32Hex: res.headers.get('X-Vhw-Crc32') || undefined,
+        };
+      }
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'VHWS export failed' };
+    }
+  }
+  return { ok: false, error: 'Server endpoint unavailable for binary VHWS export.' };
+}
+
+export async function importSovereignCartridgeVhwsBytes(bytes: Uint8Array): Promise<{
+  ok: boolean;
+  skillsImported?: number;
+  plisImported?: number;
+  agiNodesImported?: number;
+  crc32Hex?: string;
+  error?: string;
+}> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+    return { ok: false, error: 'Import requires browser fetch context.' };
+  }
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  const base64 = btoa(binary);
+  try {
+    const res = await fetch('/api/aether/cartridge/import-vhws', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base64 }),
+    });
+    const data = await res.json();
+    if (res.ok && data?.ok) return data;
+    return { ok: false, error: data?.error || `HTTP ${res.status}` };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'VHWS import failed' };
+  }
+}
+
+export interface LightSpeedBenchResponse {
+  ok: boolean;
+  totalBenchMs: number;
+  wasmCache: {
+    coldMs: number;
+    hotMs: number;
+    speedupFactor: number;
+    stats: { entries: number; hits: number; misses: number; hitRatePct: number };
+  };
+  pixel100dLsh: {
+    vectorCount: number;
+    avgQueryMs: number;
+    totalHitsAcross20Queries: number;
+  };
+  vhwsBinarySlab: {
+    slabBytes: number;
+    jsonBytes: number;
+    sizeSavingsPct: number;
+    slabRoundTripMs: number;
+    jsonRoundTripMs: number;
+    speedupFactor: number;
+    crcVerified: boolean;
+  };
+  pixelVaultWarmCache: {
+    warmQueryMs: number;
+    totalRecordsInPixels: number;
+    matches: number;
+  };
+  hardwareBypass: {
+    pipelineId: string;
+    speedupFactor: number;
+    bytesSavedFromCopy: number;
+    checksumMatch: boolean;
+  };
+  agiMemoryGraph: {
+    episodeCount: number;
+    ruleCount: number;
+    proofCount: number;
+    edgeCount: number;
+    newlyDistilledRuleIds: string[];
+    recallLatencyUs: number;
+    recallHitRate: number;
+  };
+}
+
+export async function fetchLightSpeedBenchApi(): Promise<LightSpeedBenchResponse | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
+  try {
+    const res = await fetch('/api/aether/speed-bench');
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.ok ? (data as LightSpeedBenchResponse) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAgiGraphStatusApi(check = true): Promise<{
+  ok: boolean;
+  persistedFile?: string;
+  stats?: { totalNodes: number; totalEdges: number; indexedTokens: number; byKind: Record<string, number> };
+  selfImprove?: {
+    episodeCount: number;
+    ruleCount: number;
+    proofCount: number;
+    edgeCount: number;
+    newlyDistilledRuleIds: string[];
+    recallLatencyUs: number;
+    recallHitRate: number;
+  } | null;
+} | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
+  try {
+    const res = await fetch(`/api/aether/agi-graph${check ? '?check=1' : ''}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.ok ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+
 

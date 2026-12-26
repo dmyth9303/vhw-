@@ -1,16 +1,16 @@
 {
   "exists": true,
   "pngUrl": "/vhw-pixel-vault/internet-modalities__pixel__vhw.png",
-  "pngBytes": 56936,
-  "pngDims": "253x252",
+  "pngBytes": 63681,
+  "pngDims": "263x263",
   "plyUrl": "/vhw-pixel-vault/internet-modalities__voxel__vhw.ply",
-  "plyBytes": 954950,
+  "plyBytes": 1035230,
   "vpxUrl": "/vhw-pixel-vault/internet-modalities__reel__vhw.vpx",
-  "vpxBytes": 196632,
+  "vpxBytes": 208920,
   "zeroLossVerified": true,
-  "recordCount": 102,
-  "sampleCount": 102,
-  "totalRawBytes": 188998,
+  "recordCount": 109,
+  "sampleCount": 109,
+  "totalRawBytes": 205054,
   "modalitiesPresent": [
     "web-search",
     "ai-models",
@@ -37,11 +37,130 @@
     "Mixture of experts",
     "BitNet quantization",
     "CRISPR gene editing",
-    "WebAssembly TypeScript"
+    "WebAssembly TypeScript",
+    "zero copy vhws binary slab framing"
   ],
-  "updatedAt": "2026-12-18T04:06:40.580Z",
-  "sha256": "e8353e945e373f15",
+  "updatedAt": "2026-12-26T02:39:21.035Z",
+  "sha256": "01948b382e4abad9",
   "sampleRecords": [
+    {
+      "id": "4b7c74814eb35c01",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "GitHub - Ali-Yazdanpanah/gpu_hashmap: CUDA Key-Value Store utilizing ...",
+      "url": "https://duckduckgo.com/?q=GitHub%20-%20Ali-Yazdanpanah%2Fgpu_hashmap%3A%20CUDA%20Key-Value%20Store%20utilizing%20...",
+      "summary": "A CUDA key-value store built to study two ideas: hierarchical parallelism (block-level batch allocation, warp-level aggregation, slab -bucketed layouts) and interconnect-aware data movement (explicit- copy vs. true zero-copy over PCIe, chosen by a calibrated heuristic). This is a study project. The document below reports what the benchmarks in this repository actually measure on the author&#x27;s ...",
+      "domain": "long-context",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:20.619Z"
+    },
+    {
+      "id": "d74b13edc4570c86",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "Zero-copy video pipelines and the boundary being avoided",
+      "url": "https://duckduckgo.com/?q=Zero-copy%20video%20pipelines%20and%20the%20boundary%20being%20avoided",
+      "summary": "A zero-copy claim identifies a picture handoff that avoids a particular data copy , while compatible storage, processing and synchronization determine the remaining pipeline traffic.",
+      "domain": "general-reasoning",
+      "targetAgents": [
+        "aether-10t-ply",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw",
+        "glm-47-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:20.619Z"
+    },
+    {
+      "id": "8dfae1ceef8e6950",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "perf (postgres): zero-allocation columnar binary COPY encoder and ...",
+      "url": "https://duckduckgo.com/?q=perf%20(postgres)%3A%20zero-allocation%20columnar%20binary%20COPY%20encoder%20and%20...",
+      "summary": "Encode Decimal128 / Decimal256 directly from integer base-10000 digits into PostgreSQL binary NUMERIC wire format without intermediate String formatting. Eliminate the payload -> chunk_frame_buf copy by writing 5-byte CopyData headers vectored with payload slices (or framing directly in the reusable encode buffer).",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:20.619Z"
+    },
+    {
+      "id": "896742a16f0d520e",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "Custom Builder Guide to Zero Threshold Drainage Framing and Slab Specs ...",
+      "url": "https://duckduckgo.com/?q=Custom%20Builder%20Guide%20to%20Zero%20Threshold%20Drainage%20Framing%20and%20Slab%20Specs%20...",
+      "summary": "Custom builder guide to zero threshold drainage framing , and slab specifications for seamless, code-compliant flush wet room construction.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:20.618Z"
+    },
+    {
+      "id": "123c353e0c8e2fcc",
+      "modality": "encyclopedia",
+      "engine": "Wikipedia REST Search",
+      "title": "Netsniff-ng",
+      "url": "https://en.wikipedia.org/wiki/Netsniff-ng",
+      "summary": "netsniff-ng is a free Linux network analyzer and networking toolkit originally written by Daniel Borkmann. Its gain of performance is reached by zero-copy mechanisms for network packets, so that the Linux kernel does not need to copy packets from kernel space to user space via system calls such as recvmsg . libpcap, starting with release 1.0.0, also supports the zero-copy mechanism on Linux for capturing (RX_RING), so programs using libpcap also use that mechanism on Linux.",
+      "domain": "audio-hardware",
+      "targetAgents": [
+        "aether-10t-ply",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw",
+        "glm-47-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:21.016Z"
+    },
+    {
+      "id": "e952bc548022c2be",
+      "modality": "encyclopedia",
+      "engine": "Wikipedia REST Search",
+      "title": "Brainfuck",
+      "url": "https://en.wikipedia.org/wiki/Brainfuck",
+      "summary": "Brainfuck is an esoteric programming language created in 1993 by Swiss student Urban Müller. Designed to be extremely minimalistic, the language consists of only eight simple commands, a data pointer, and an instruction pointer.",
+      "domain": "architecture-plis",
+      "targetAgents": [
+        "aether-10t-ply",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw",
+        "glm-47-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:20.736Z"
+    },
+    {
+      "id": "d919f5f32315282a",
+      "modality": "encyclopedia",
+      "engine": "Wikipedia REST Search",
+      "title": "Zero-copy",
+      "url": "https://en.wikipedia.org/wiki/Zero-copy",
+      "summary": "In computer science, zero-copy refers to techniques that enable data transfer between memory spaces without requiring the CPU to copy the data. By avoiding redundant copying, zero-copy methods minimize CPU usage and memory bandwidth, leading to substantial performance gains. This is crucial for applications demanding high data throughput, such as network communication, file I/O, and multimedia processing.",
+      "domain": "audio-hardware",
+      "targetAgents": [
+        "aether-10t-ply",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw",
+        "glm-47-vhw"
+      ],
+      "fetchedAt": "2026-12-26T02:39:20.685Z"
+    },
     {
       "id": "e156a3ac0f56a904",
       "modality": "encyclopedia",
@@ -127,132 +246,6 @@
         "glm-47-vhw"
       ],
       "fetchedAt": "2026-12-18T04:06:40.376Z"
-    },
-    {
-      "id": "243c1c8190bfd016",
-      "modality": "encyclopedia",
-      "engine": "Wikidata Knowledge Graph",
-      "title": "WebAssembly (Q20155677)",
-      "url": "http://www.wikidata.org/entity/Q20155677",
-      "summary": "WebAssembly: portable, efficient virtual machine and bytecode format for compiled code on the Web.",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.375Z"
-    },
-    {
-      "id": "09d501a8046902d9",
-      "modality": "web-search",
-      "engine": "DuckDuckGo Web Search",
-      "title": "AssemblyScript - Wikipedia",
-      "url": "https://duckduckgo.com/?q=AssemblyScript%20-%20Wikipedia",
-      "summary": "AssemblyScript is a TypeScript -based programming language that is optimized for, and statically compiled to, WebAssembly (currently using asc, the reference AssemblyScript compiler). Resembling ECMAScript and JavaScript, but with static data types, the language is developed by the AssemblyScript Project [6] with contributions from the AssemblyScript community.",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.373Z"
-    },
-    {
-      "id": "3e34d4ade4ba3b88",
-      "modality": "web-search",
-      "engine": "DuckDuckGo Web Search",
-      "title": "GitHub - AssemblyScript/assemblyscript: A TypeScript-like language for ...",
-      "url": "https://duckduckgo.com/?q=GitHub%20-%20AssemblyScript%2Fassemblyscript%3A%20A%20TypeScript-like%20language%20for%20...",
-      "summary": "AssemblyScript compiles a variant of TypeScript (basically JavaScript with types) to WebAssembly using Binaryen. It generates lean and mean WebAssembly modules while being just an npm install away.",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.373Z"
-    },
-    {
-      "id": "96b31843c08744ad",
-      "modality": "web-search",
-      "engine": "DuckDuckGo Web Search",
-      "title": "Transforming TypeScript to WebAssembly: A Comprehensive Guide",
-      "url": "https://duckduckgo.com/?q=Transforming%20TypeScript%20to%20WebAssembly%3A%20A%20Comprehensive%20Guide",
-      "summary": "WebAssembly (Wasm) has emerged as a game-changer in the web development landscape. It allows high-performance code execution on the web by enabling code written in languages other than JavaScript to run in web browsers. TypeScript , on the other hand, is a typed superset of JavaScript that compiles to plain JavaScript. Combining TypeScript with WebAssembly can bring the type-safety of ...",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.373Z"
-    },
-    {
-      "id": "340acca065d95cae",
-      "modality": "web-search",
-      "engine": "DuckDuckGo Web Search",
-      "title": "AssemblyScript",
-      "url": "https://duckduckgo.com/?q=AssemblyScript",
-      "summary": "A TypeScript -like language for WebAssembly \"AssemblyScript is designed with WebAssembly and code size in mind. It&#x27;s not an existing language that we are using for a new purpose but it&#x27;s a language designed for WebAssembly . It has great wasm-opt integration, in fact it&#x27;s built with it, and it&#x27;s very easy to get good code size.\" - Alon Zakai, Shipping Tiny WebAssembly Builds ( WebAssembly ...",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.373Z"
-    },
-    {
-      "id": "98956d05362af00b",
-      "modality": "books-knowledge",
-      "engine": "OpenLibrary Book Search",
-      "title": "Mastering Blazor WebAssembly",
-      "url": "https://openlibrary.org/works/OL36456352W",
-      "summary": "Book by Ahmad Mozaffar (2023); subjects: WebAssembly TypeScript.",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.077Z"
-    },
-    {
-      "id": "a9110f5b629000c1",
-      "modality": "books-knowledge",
-      "engine": "OpenLibrary Book Search",
-      "title": "Programming WebAssembly with Rust",
-      "url": "https://openlibrary.org/works/OL25782494W",
-      "summary": "Book by Kevin Hoffman (2019); subjects: WebAssembly TypeScript.",
-      "domain": "code-security",
-      "targetAgents": [
-        "aether-10t-ply",
-        "qwen25-05b-vhw",
-        "vhw-code-security",
-        "glm-47-vhw",
-        "kimi-k3-vhw",
-        "deepseek-v41-vhw"
-      ],
-      "fetchedAt": "2026-12-18T04:06:40.077Z"
     }
   ]
 }
