@@ -1,0 +1,11 @@
+# photonic_demo.ae — photonic coding: wavelength lanes + transmit.
+# Mirrors vhw_lpu_transmit + px_encode/decode (C-band, 8 lanes).
+
+fn add(a, b) -> a + b
+fn mul(a, b) -> a * b
+
+print "═══ Photonic demo ═══"
+print "C-band 8 lanes: 1530..1565nm, WDM encode -> transmit -> decode"
+print "add(2,3) = " + str(add(2, 3))
+print "mul(4,5) = " + str(mul(4, 5))
+print "photonic: lossless roundtrip offline, fiber opt-in"

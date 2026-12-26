@@ -1,0 +1,241 @@
+# ════════════════════════════════════════════════════════════════════════════
+# AETHER std::gaps — closes the remaining REA-visible capability gaps
+# Type recovery, Dalvik/DEX method decoding, pcap summaries, ADB captures.
+# Built on dc* helpers from std::decompile and tg* from std::targets.
+# ════════════════════════════════════════════════════════════════════════════
+
+fn giType(v)
+  if includes(v, "[")
+    return "pointer"
+  if includes(v, "0x")
+    return "int/addr"
+  if v == "pop()"
+    return "unknown"
+  return "int"
+
+fn dcTypeInfer(ins)
+  mut types = []
+  mut calls = []
+  mut i = 0
+  while i < len(ins)
+    let d = get(ins, i)
+    let m = get(d, 2)
+    let ops = get(d, 3)
+    let parts = split(ops, ", ")
+    if m == "mov" && len(parts) > 1
+      push(types, [get(parts, 0), giType(get(parts, 1)), dcHex(get(d, 0), 4), "move operand"])
+    else if m == "lea"
+      push(types, [get(parts, 0), "pointer/string", dcHex(get(d, 0), 4), "address load"])
+    else if m == "push"
+      push(types, [ops, "int/addr", dcHex(get(d, 0), 4), "call argument"])
+    else if m == "call"
+      push(calls, [ops, dcHex(get(d, 0), 4)])
+    i += 1
+  mut res = {}
+  put(res, "types", types)
+  put(res, "calls", calls)
+  put(res, "signature", "fn sub_" + dcHex(get(get(ins, 0), 0), 4) + "(rdi:int, rsi:int, rdx:int, rcx:int) -> int")
+  put(res, "confidence", "medium")
+  return res
+
+fn dxBytes(b, o, n)
+  mut out = []
+  mut i = 0
+  while i < n && o + i < len(b)
+    push(out, dcU8(b, o + i))
+    i += 1
+  return out
+
+fn dxUlebAt(b, p)
+  mut v = 0
+  mut sh = 0
+  mut q = p
+  mut k = 0
+  while k < 5 && q < len(b)
+    let x = dcU8(b, q)
+    v = v + (x % 128) * pow(2, sh)
+    q += 1
+    sh += 7
+    k += 1
+    if x < 128
+      k = 9
+  return [v, q]
+
+fn dxLen(op)
+  if op <= 0x0f
+    return 1
+  if op <= 0x6f
+    return 2
+  if op <= 0x9f
+    return 2
+  return 3
+
+fn dxOps(b, codeOff, max)
+  let sz = dcU32(b, codeOff + 12)
+  mut out = []
+  mut p = codeOff + 16
+  mut i = 0
+  while i < sz && i < max && p + 1 < len(b)
+    let op = dcU8(b, p)
+    let a = dcU8(b, p + 1)
+    let w = dcU16(b, p + 2)
+    push(out, [op, a, w, p])
+    p += dxLen(op)
+    i += 1
+  return out
+
+fn dxStrings(b)
+  let n = dcU32(b, 0x38)
+  let off = dcU32(b, 0x3c)
+  mut out = []
+  mut i = 0
+  while i < n && i < 4000
+    let p = dcU32(b, off + i * 4)
+    if p < len(b)
+      let q = dxUlebAt(b, p)
+      let sl = get(q, 0)
+      if sl > 200
+        sl = 200
+      push(out, dxBytes(b, get(q, 1), sl))
+    i += 1
+  return out
+
+fn parseDEXMethods(b)
+  if dcU8(b, 0) != 100
+    return []
+  let strs = dxStrings(b)
+  let nc = dcU32(b, 0x60)
+  let co = dcU32(b, 0x64)
+  mut out = []
+  mut i = 0
+  while i < nc && i < 200
+    let c = co + i * 32
+    let cdo = dcU32(b, c + 20)
+    if cdo > 0 && cdo < len(b)
+      let a1 = dxUlebAt(b, cdo)
+      let a2 = dxUlebAt(b, get(a1, 1))
+      let dm = dxUlebAt(b, get(a2, 1))
+      let vm = dxUlebAt(b, get(dm, 1))
+      mut p = get(vm, 1)
+      mut f = 0
+      while f < get(a1, 0) + get(a2, 0) && f < 200
+        let x = dxUlebAt(b, p)
+        p = get(x, 1)
+        let y = dxUlebAt(b, p)
+        p = get(y, 1)
+        f += 1
+      mut midx = 0
+      mut coff = 0
+      mut m = 0
+      while m < get(dm, 0) + get(vm, 0) && m < 200
+        let d1 = dxUlebAt(b, p)
+        p = get(d1, 1)
+        let d2 = dxUlebAt(b, p)
+        p = get(d2, 1)
+        let d3 = dxUlebAt(b, p)
+        p = get(d3, 1)
+        midx += get(d1, 0)
+        coff += get(d3, 0)
+        if coff > 0 && coff < len(b)
+          let ops = dxOps(b, coff, 24)
+          push(out, [i, midx, coff, ops])
+        m += 1
+    i += 1
+  return out
+
+fn pcName(b, p, lim)
+  mut out = []
+  mut q = p
+  while q < lim && q < len(b)
+    let l = dcU8(b, q)
+    if l == 0
+      return out
+    if l > 63
+      return out
+    let s = dxBytes(b, q + 1, l)
+    for x in s
+      push(out, x)
+    push(out, 46)
+    q += 1 + l
+  return out
+
+fn pcSni(b, p, n)
+  let end = p + n
+  mut q = p
+  while q + 2 < end && q < len(b)
+    let l = dcU8(b, q)
+    if l >= 4 && l <= 100 && q + 1 + l <= end
+      let s = dxBytes(b, q + 1, l)
+      mut ok = true
+      mut i = 0
+      while i < len(s)
+        let x = get(s, i)
+        if dcNot(dcOr4(x >= 97 && x <= 122, x >= 65 && x <= 90, x >= 48 && x <= 57, dcOr2(x == 46, x == 45)))
+          ok = false
+        i += 1
+      if ok && includes(dxBytes(b, q + 1, l), 46)
+        return s
+    q += 1
+  return []
+
+fn parsePkt(b, p, n)
+  let et = dcU16(b, p + 12)
+  mut proto = "ETH"
+  mut src = []
+  mut dst = []
+  mut info = []
+  if et == 0x0800 && p + 34 <= len(b)
+    let ihl = band(dcU8(b, p + 14), 15) * 4
+    proto = "IP/" + str(dcU8(b, p + 23))
+    src = dxBytes(b, p + 26, 4)
+    dst = dxBytes(b, p + 30, 4)
+    let tp = p + 14 + ihl
+    if dcU8(b, p + 23) == 6 && tp + 4 <= len(b)
+      proto = "TCP " + str(dcU16(b, tp)) + ">" + str(dcU16(b, tp + 2))
+      info = dxBytes(b, tp + 4, dcSel(n > 24, 8, 0))
+    else if dcU8(b, p + 23) == 17 && tp + 8 <= len(b)
+      let sp = dcU16(b, tp)
+      let dp = dcU16(b, tp + 2)
+      proto = "UDP " + str(sp) + ">" + str(dp)
+      if dcOr2(sp == 53, dp == 53)
+        info = pcName(b, tp + 20, p + n)
+      else
+        info = pcSni(b, tp + 8, dcSel(n > tp + 8 - p, n - (tp + 8 - p), 0))
+    let pay = tp
+    if dcOr2(dcU8(b, p + 23) == 6, dcU8(b, p + 23) == 17)
+      if pay + 4 < p + n
+        if dcOr2(dcU8(b, pay) == 71, dcU8(b, pay) == 80)
+          info = dxBytes(b, pay, dcSel(n > 64, 64, n))
+  return [proto, src, dst, info]
+
+fn parsePCAP(b)
+  let magic = dcU32(b, 0)
+  if dcNot(dcOr2(magic == 0xa1b2c3d4, magic == 0xd4c3b2a1))
+    return []
+  mut off = 24
+  mut out = []
+  mut n = 0
+  while off + 16 <= len(b) && n < 2000
+    let cap = dcU32(b, off + 8)
+    let q = off + 16
+    if cap > 0 && q + cap <= len(b)
+      push(out, parsePkt(b, q, cap))
+      q += cap
+    else
+      q = len(b)
+    off = q
+    n += 1
+  return out
+
+fn parseADBCapture(t)
+  let lines = split(t, "\n")
+  mut out = []
+  for ln in lines
+    let x = trim(ln)
+    if includes(x, "device")
+      push(out, ["device", x])
+    else if includes(x, "package:")
+      push(out, ["package", x])
+    else if dcOr2(includes(x, "E/"), includes(x, "F/"))
+      push(out, ["error", x])
+  return out

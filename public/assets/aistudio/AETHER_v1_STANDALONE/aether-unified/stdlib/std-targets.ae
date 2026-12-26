@@ -1,0 +1,333 @@
+# ════════════════════════════════════════════════════════════════════════════
+# AETHER std::targets — REA target-class static readers, written in Aether
+# Requires std::decompile helpers (dcU8/dcU16/dcU32/dcSel/dcNot/dcOr2).
+# Each reader returns structured evidence; no host parsing logic.
+# ════════════════════════════════════════════════════════════════════════════
+
+fn tgBytes(b, o, n)
+  mut out = []
+  mut i = 0
+  while i < n && o + i < len(b)
+    push(out, dcU8(b, o + i))
+    i += 1
+  return out
+
+fn tgU64(b, o)
+  return dcU32(b, o) + dcU32(b, o + 4) * 4294967296
+
+fn tgSections(b)
+  let lf = dcU32(b, 0x3c)
+  let ns = dcU16(b, lf + 6)
+  let osz = dcU16(b, lf + 20)
+  mut p = lf + 24 + osz
+  mut out = []
+  mut i = 0
+  while i < ns && p + 40 <= len(b) && i < 120
+    let vs = dcU32(b, p + 8)
+    let va = dcU32(b, p + 12)
+    let rs = dcU32(b, p + 16)
+    let raw = dcU32(b, p + 20)
+    push(out, [va, dcSel(vs == 0, rs, vs), raw, tgBytes(b, p, 8)])
+    p += 40
+    i += 1
+  return out
+
+fn tgRva(b, rva)
+  let sec = tgSections(b)
+  mut i = 0
+  while i < len(sec)
+    let s = get(sec, i)
+    let va = get(s, 0)
+    let sz = get(s, 1)
+    if rva >= va && rva < va + sz
+      return get(s, 2) + (rva - va)
+    i += 1
+  return -1
+
+fn tgStrings(b, off, size, max)
+  mut out = []
+  mut cur = []
+  mut p = off
+  let end = off + size
+  while p < end && p < len(b) && len(out) < max
+    let x = dcU8(b, p)
+    if x == 0
+      if len(cur) > 2
+        push(out, [p - len(cur), cur])
+      cur = []
+    else
+      if len(cur) < 96
+        push(cur, x)
+    p += 1
+  return out
+
+fn tgElfOff(b, va)
+  let is64 = dcU8(b, 4) == 2
+  let phoff = dcU32(b, is64 ? 32 : 28)
+  let es = dcU16(b, is64 ? 54 : 42)
+  let n = dcU16(b, is64 ? 56 : 44)
+  mut i = 0
+  while i < n && i < 64
+    let p = phoff + i * es
+    if dcU32(b, p) == 1
+      let off = dcSel(is64, dcU32(b, p + 8), dcU32(b, p + 4))
+      let vaddr = dcSel(is64, dcU32(b, p + 16), dcU32(b, p + 8))
+      let filesz = dcSel(is64, dcU32(b, p + 32), dcU32(b, p + 16))
+      if va >= vaddr && va < vaddr + filesz
+        return off + (va - vaddr)
+    i += 1
+  return -1
+
+fn parseELFDeps(b)
+  if dcU8(b, 0) != 0x7f
+    return []
+  if dcU8(b, 1) != 0x45
+    return []
+  let is64 = dcU8(b, 4) == 2
+  let phoff = dcU32(b, is64 ? 32 : 28)
+  let es = dcU16(b, is64 ? 54 : 42)
+  let n = dcU16(b, is64 ? 56 : 44)
+  mut dynoff = 0
+  mut dynsz = 0
+  mut i = 0
+  while i < n && i < 64
+    let p = phoff + i * es
+    if dcU32(b, p) == 2
+      dynoff = dcU32(b, is64 ? p + 8 : p + 4)
+      dynsz = dcU32(b, is64 ? p + 32 : p + 16)
+    i += 1
+  mut out = []
+  if dynoff == 0
+    return out
+  let step = dcSel(is64, 16, 8)
+  let stro = tgElfOff(b, 0)
+  mut strv = -1
+  mut o = dynoff
+  mut g = 0
+  while o + step <= len(b) && g < 1024
+    let tag = dcSel(is64, tgU64(b, o), dcU32(b, o))
+    let val = dcSel(is64, tgU64(b, o + 8), dcU32(b, o + 4))
+    if tag == 0
+      g = 1024
+    else
+      if tag == 5
+        strv = val
+      o += step
+      g += 1
+  if strv < 0
+    return out
+  o = dynoff
+  g = 0
+  while o + step <= len(b) && g < 1024
+    let tag = dcSel(is64, tgU64(b, o), dcU32(b, o))
+    let val = dcSel(is64, tgU64(b, o + 8), dcU32(b, o + 4))
+    if tag == 0
+      return out
+    if dcOr4(tag == 1, tag == 14, tag == 15, tag == 29)
+      let so = tgElfOff(b, strv + val)
+      if so >= 0
+        let st = tgStrings(b, so, 256, 1)
+        if len(st) > 0
+          push(out, [tag, get(get(st, 0), 1), val])
+    o += step
+    g += 1
+  return out
+
+fn parsePEImports(b)
+  if dcU8(b, 0) != 0x4d
+    return []
+  let lf = dcU32(b, 0x3c)
+  if dcU32(b, lf) != 0x4550
+    return []
+  let magic = dcU16(b, lf + 24)
+  let dd = lf + 24 + dcSel(magic == 0x20b, 112, 96)
+  let impRva = dcU32(b, dd + 8)
+  mut out = []
+  if impRva == 0
+    return out
+  let off = tgRva(b, impRva)
+  if off < 0
+    return out
+  mut p = off
+  mut guard = 0
+  while p + 20 <= len(b) && guard < 64
+    let nameRva = dcU32(b, p + 12)
+    let ft = dcU32(b, p + 16)
+    if nameRva == 0 && ft == 0
+      return out
+    let no = tgRva(b, nameRva)
+    if no >= 0
+      let nm = tgStrings(b, no, 128, 1)
+      if len(nm) > 0
+        let imports = []
+        let tho = tgRva(b, ft)
+        if tho >= 0
+          mut k = 0
+          mut done = false
+          while k < 64 && dcNot(done)
+            let ent = dcSel(magic == 0x20b, dcU32(b, tho + k * 8 + 4), dcU32(b, tho + k * 4))
+            if ent == 0
+              done = true
+            else
+              if band(ent, 0x80000000) != 0
+                push(imports, ["ord", band(ent, 0xffff)])
+              else
+                let ho = tgRva(b, ent)
+                if ho >= 0
+                  let ns = tgStrings(b, ho + 2, 96, 1)
+                  if len(ns) > 0
+                    push(imports, ["name", get(get(ns, 0), 1)])
+            k += 1
+        push(out, [get(get(nm, 0), 1), imports, ft])
+    p += 20
+    guard += 1
+  return out
+
+fn parseCLR(b)
+  if dcU8(b, 0) != 0x4d
+    return []
+  let lf = dcU32(b, 0x3c)
+  if dcU32(b, lf) != 0x4550
+    return []
+  let magic = dcU16(b, lf + 24)
+  let dd = lf + 24 + dcSel(magic == 0x20b, 112, 96)
+  let clirva = dcU32(b, dd + 14 * 8)
+  mut res = {}
+  if clirva == 0
+    put(res, "clr", false)
+    return res
+  let cli = tgRva(b, clirva)
+  if cli < 0
+    put(res, "clr", false)
+    return res
+  let mdRva = dcU32(b, cli + 8)
+  let mdSize = dcU32(b, cli + 12)
+  let md = tgRva(b, mdRva)
+  put(res, "clr", true)
+  put(res, "mdRva", mdRva)
+  put(res, "mdSize", mdSize)
+  if md < 0 || dcU32(b, md) != 0x424a5342
+    put(res, "error", "metadata root not found")
+    return res
+  let vl = dcU32(b, md + 12)
+  let pad = dcSel(vl % 4 == 0, vl, vl + 4 - vl % 4)
+  put(res, "version", tgBytes(b, md + 16, vl))
+  put(res, "flags", dcU16(b, md + 16 + pad))
+  let streams = dcU16(b, md + 18 + pad)
+  let hp = md + 20 + pad
+  mut names = []
+  mut strings = []
+  mut tables = []
+  mut s = 0
+  while s < streams && s < 32 && hp + 8 <= len(b)
+    let so = dcU32(b, hp)
+    let ss = dcU32(b, hp + 4)
+    let np = hp + 8
+    let nlen = 0
+    while np + nlen < len(b) && dcU8(b, np + nlen) != 0 && nlen < 32
+      nlen += 1
+    let nm = tgBytes(b, np, nlen)
+    push(names, [nm, ss])
+    if len(nm) >= 8 && get(nm, 0) == 35 && get(nm, 1) == 83
+      strings = tgStrings(b, md + so, ss, 200)
+    if len(nm) >= 2 && get(nm, 0) == 35
+      if dcOr2(get(nm, 1) == 126, get(nm, 1) == 45)
+        let t = md + so
+        let vlo = dcU32(b, t + 8)
+        let vhi = dcU32(b, t + 12)
+        mut rp = t + 24
+        mut bit = 0
+        while bit < 64
+          if bit < 32
+            if band(vlo, pow(2, bit)) != 0
+              push(tables, [bit, dcU32(b, rp)])
+              rp += 4
+          else
+            if band(vhi, pow(2, bit - 32)) != 0
+              push(tables, [bit, dcU32(b, rp)])
+              rp += 4
+          bit += 1
+    hp += 8 + dcSel(nlen % 4 == 0, nlen, nlen + 4 - nlen % 4)
+    s += 1
+  put(res, "streams", names)
+  put(res, "strings", strings)
+  put(res, "tables", tables)
+  return res
+
+fn parseWASMExports(b)
+  if dcU8(b, 0) != 0 || dcU8(b, 1) != 97
+    return []
+  mut o = 8
+  mut out = []
+  mut c = 0
+  while o < len(b) && c < 128
+    let id = dcU8(b, o)
+    o += 1
+    mut size = 0
+    mut sh = 0
+    mut k = 0
+    while k < 5 && o < len(b)
+      let x = dcU8(b, o)
+      o += 1
+      size = size + (x % 128) * pow(2, sh)
+      sh += 7
+      k += 1
+      if x < 128
+        k = 9
+    if id == 7
+      let end = o + size
+      let cnt = dcU8(b, o)
+      o += 1
+      mut i = 0
+      while i < cnt && o < end && i < 200
+        let nl = dcU8(b, o)
+        o += 1
+        let nm = tgBytes(b, o, nl)
+        o += nl
+        let kind = dcU8(b, o)
+        o += 1
+        let idx = dcU8(b, o)
+        o += 1
+        push(out, [nm, kind, idx])
+        i += 1
+    o += size
+    c += 1
+  return out
+
+fn parseHAR(t)
+  let j = parse(t)
+  if j == nil
+    return []
+  let log = get(j, "log")
+  if log == nil
+    return []
+  let entries = get(log, "entries")
+  if entries == nil
+    return []
+  mut out = []
+  mut i = 0
+  while i < len(entries) && i < 500
+    let e = get(entries, i)
+    let req = get(e, "request")
+    let resp = get(e, "response")
+    if req == nil
+      i += 1
+    else
+      let hdr = get(req, "headers")
+      let rh = get(resp, "headers")
+      let ct = get(rh, "Content-Type")
+      if ct == nil
+        ct = get(rh, "content-type")
+      mut row = []
+      push(row, get(req, "method"))
+      push(row, get(req, "url"))
+      push(row, get(resp, "status"))
+      push(row, get(get(e, "timings"), "total"))
+      push(row, len(keys(hdr)))
+      push(row, len(keys(rh)))
+      push(row, ct)
+      push(row, get(get(resp, "content"), "size"))
+      push(row, get(e, "pageref"))
+      push(out, row)
+      i += 1
+  return out

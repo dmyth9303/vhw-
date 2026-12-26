@@ -1,0 +1,1664 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# AETHER LANGUAGE LIBRARY v1.1 — the complete Aether language in one file
+# Written entirely in the Aether programming language · self-hosting · offline
+# Run inside Kernel Aether v11 FABRIC / KAE-SYSTEM Aether.html via AetherLang.run()
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# §1 LANGUAGE MAP — what is in this file
+#   §1 MAP          this section: how to use, what exists
+#   §2 META-CORE    Aether interpreter written in Aether (self-hosting proof)
+#                   metaTokenize · metaParseExpr · metaEval · metaRun
+#   §3 STDLIB       standard library written in Aether: gcd, lcm, isPrime,
+#                   fibIter, factIter, padLeft, repeatStr, unique, flatten,
+#                   chunk, zip, merge, capitalize, countOcc, reverseStr,
+#                   sort, reverse, take, skip, filter, map, reduce, find,
+#                   every, some, includes, enumerate, range, rangeStep,
+#                   product, mean, median,
+#                   pow, sqrt, round, floor, ceil, abs, sign, min, max,
+#                   trim, replace, slice, includes, split, join,
+#                   startsWith, endsWith, includesList,
+#                   dictKeys, dictValues, hasKey, dictSize, delete, mergeDeep,
+#                   parseJSON, stringifyJSON, arrToJSON, stripQuotes,
+#                   typeOf, isList, isDict, isString, isNum, isBool, isNil,
+#                   timeout, debounce, throttle, connectorsStatus
+#   §4 WASM         self-hosting compiler: Aether -> WebAssembly binary,
+#                   base64, stored to HyperFS (wasm:kernel) — compilable by
+#                   any WASM runtime (browser, Node, Wasmtime, Wasmer)
+#   §5 ENGINES      bridge to host engines: engines() list, engine() run
+#                   (math.exact · logic.exact · axiom.kb · rag.vector ·
+#                    wiki.instant · dag.graph · cag.cache)
+#   §6 MODULES      package manager on HyperFS: publishModule / importModule /
+#                   moduleList — plus importUrl registry for web packages
+#                   (BrowserAgent bridge fetches the URL in the host app)
+#   §7 DOCGEN       /// comment lines -> text + HTML documentation
+#   §8 EXAMPLES     documented runnable examples for every section
+#   §9 TESTS        full self-test suite (~115 checks) — all must pass
+#   §10 REPORT      final summary · v1.1
+#
+# HOST BUILTINS (provided by the AetherLang runtime, usable everywhere):
+#   core:      print len str int float type abs min max round floor ceil
+#   math:      sqrt cbrt pow random randf sin cos tan asin acos atan atan2
+#              log log2 log10 exp sign PI E phi
+#   lists:     range append push pop shift insert remove sort sortBy reverse
+#              join sum product mean first last take skip flatten chunk zip
+#              enumerate map filter reduce
+#   strings:   split upper lower replace trim includes indexOf substr
+#              startsWith endsWith
+#   dicts:     keys values get put json parse
+#   time:      sleep now
+#   engines:   engines engine classify generate embed visualize
+#   memory:    umem_get umem_put umem_keys umem_clear
+#   quantum:   tensor hyper entangle qpar qpanic qawait reversible spatial
+#              dim symbolic evolve bio measure qgate
+#   test:      assert
+#   vfs:       vfs_mkdir vfs_write vfs_read vfs_list vfs_remove
+#   agents:    agents_register agents_send swarm_run swarm_stats
+#   llm:       llm_teach llm_gen llm_ask llm_stats
+#   apk:       generate_android_manifest compile_to_wasm assemble_apk
+#              apk_list apk_info apk_launch apk_install_from_vfs
+#   http:      http_create net_fetch
+#   db:        db_open db_exec db_insert db_query
+#   project:   project_init project_add_dependency project_add_script project_manifest
+#   pwa:       pwa_register_worker pwa_background_sync
+#   socket:    WebSocket
+#   brain:     brain_think brain_status brain_plan brain_learn brain_reflect brain_dream
+#   heart:     heart_beat heart_run_language heart_status
+#   oracle:    oracle_query oracle_predict oracle_status
+#   kos:       kos_add kos_query kos_status
+#   lightspeed: ls_learn ls_recall ls_status
+#   pixel:     px_encode px_decode
+#   system:    sys_info sys_cpu sys_toast os_toast connectors_status
+#   network:   web_fetch network_monitor
+#   social:    social_connector
+#   monitor:   system_monitor
+#   images:    image_generate image_save
+#   audio:     audio_beep speak
+#   emergence: emergence_stats
+#
+# KAE BRIDGE (host services, kae.<name>):
+#   kae.status()            KÆ status {version, aetherLang, fs}
+#   kae.models()            registered model names
+#   kae.agents()            registered agents
+#   kae.write(key, data)    HyperFS write -> hash
+#   kae.read(key)           HyperFS read
+#   kae.list()              HyperFS keys
+#   kae.rag(q, n)           RAG hits [{domain, score, text}]
+#   kae.factor(n)           exact factorization
+#   kae.integrate(e, v)     symbolic integration
+#   kae.differentiate(e, v) symbolic differentiation
+#   kae.fabric_rack()       fabric rack stats
+#   kae.fabric_shot(t)      fabric dimensional shot
+#   kae.photon()            photon stats
+#
+# ═══════════════════════════════════════════════════════════════════════════
+
+# ── §1 BOOT ──────────────────────────────────────────────────────────────────
+print "══════════════════════════════════════════"
+print "  AETHER LANGUAGE LIBRARY  ·  v1.1"
+print "  self-hosting · single-file · offline"
+print "══════════════════════════════════════════"
+
+# ── §2 META-CORE — an Aether interpreter written in Aether ─────────────────
+# The meta-interpreter parses and evaluates an Aether subset (functions with
+# expression bodies, arithmetic, comparisons, ternary, recursion, calls).
+# It proves self-hosting: the language can run its own programs without the
+# host shell. metaRun(src, expr) = evaluate expr with functions from src.
+
+# lexer — tokens: ["num",v] ["id",n] ["op",op] ["lp"] ["rp"] ["comma"] ["q"] ["colon"]
+fn metaTokenize(expr)
+  mut toks = []
+  let i = 0
+  let n = len(expr)
+  while i < n
+    let c = substr(expr, i, 1)
+    let two = substr(expr, i, 2)
+    if c == " " || c == "\n"
+      i += 1
+    else if indexOf("0123456789", c) >= 0
+      let start = i
+      while i < n && indexOf("0123456789", substr(expr, i, 1)) >= 0
+        i += 1
+      push(toks, ["num", int(substr(expr, start, i - start))])
+    else if indexOf("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", c) >= 0
+      let start = i
+      while i < n && indexOf("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789", substr(expr, i, 1)) >= 0
+        i += 1
+      push(toks, ["id", substr(expr, start, i - start)])
+    else if two == "<=" || two == ">=" || two == "==" || two == "!="
+      push(toks, ["op", two])
+      i += 2
+    else if c == "<" || c == ">" || c == "!"
+      push(toks, ["op", c])
+      i += 1
+    else if indexOf("+-*/%", c) >= 0
+      push(toks, ["op", c])
+      i += 1
+    else if c == "("
+      push(toks, ["lp", "("])
+      i += 1
+    else if c == ")"
+      push(toks, ["rp", ")"])
+      i += 1
+    else if c == "["
+      push(toks, ["lb", "["])
+      i += 1
+    else if c == "]"
+      push(toks, ["rb", "]"])
+      i += 1
+    else if c == ","
+      push(toks, ["comma", ","])
+      i += 1
+    else if c == "?"
+      push(toks, ["q", "?"])
+      i += 1
+    else if c == ":"
+      push(toks, ["colon", ":"])
+      i += 1
+    else
+      i += 1
+  return toks
+
+# parser — recursive descent, returns [ast, pos]
+fn metaParsePrimary(toks, pos)
+  let t = get(toks, pos)
+  let type = get(t, 0)
+  if type == "num"
+    return [["num", get(t, 1)], pos + 1]
+  if type == "id"
+    let name = get(t, 1)
+    if pos + 1 < len(toks) && get(get(toks, pos + 1), 0) == "lp"
+      mut args = []
+      mut p = pos + 2
+      while get(get(toks, p), 0) != "rp"
+        let a = metaParseExpr(toks, p)
+        push(args, get(a, 0))
+        p = get(a, 1)
+        if p < len(toks) && get(get(toks, p), 0) == "comma"
+          p += 1
+      return [["call", name, args], p + 1]
+    return [["id", name], pos + 1]
+  if type == "lp"
+    let inner = metaParseExpr(toks, pos + 1)
+    return [get(inner, 0), get(inner, 1) + 1]
+  if type == "lb"
+    mut items = []
+    mut p = pos + 1
+    while get(get(toks, p), 0) != "rb"
+      let a = metaParseExpr(toks, p)
+      push(items, get(a, 0))
+      p = get(a, 1)
+      if p < len(toks) && get(get(toks, p), 0) == "comma"
+        p += 1
+    return [["list", items], p + 1]
+  if type == "op" && get(t, 1) == "-"
+    let u = metaParsePrimary(toks, pos + 1)
+    return [["neg", get(u, 0)], get(u, 1)]
+  return [["num", 0], pos + 1]
+
+fn isMulOp(toks, p)
+  if p >= len(toks)
+    return false
+  let t = get(toks, p)
+  if get(t, 0) != "op"
+    return false
+  let op = get(t, 1)
+  return op == "*" || op == "/" || op == "%"
+
+fn isAddOp(toks, p)
+  if p >= len(toks)
+    return false
+  let t = get(toks, p)
+  if get(t, 0) != "op"
+    return false
+  let op = get(t, 1)
+  return op == "+" || op == "-"
+
+fn isCmpOp(toks, p)
+  if p >= len(toks)
+    return false
+  let t = get(toks, p)
+  if get(t, 0) != "op"
+    return false
+  let op = get(t, 1)
+  return op == "<" || op == ">" || op == "<=" || op == ">=" || op == "==" || op == "!="
+
+fn metaParseMul(toks, pos)
+  let l = metaParsePrimary(toks, pos)
+  mut ast = get(l, 0)
+  mut p = get(l, 1)
+  while isMulOp(toks, p)
+    let op = get(get(toks, p), 1)
+    let r = metaParsePrimary(toks, p + 1)
+    ast = ["bin", op, ast, get(r, 0)]
+    p = get(r, 1)
+  return [ast, p]
+
+fn metaParseAdd(toks, pos)
+  let l = metaParseMul(toks, pos)
+  mut ast = get(l, 0)
+  mut p = get(l, 1)
+  while isAddOp(toks, p)
+    let op = get(get(toks, p), 1)
+    let r = metaParseMul(toks, p + 1)
+    ast = ["bin", op, ast, get(r, 0)]
+    p = get(r, 1)
+  return [ast, p]
+
+fn metaParseCmp(toks, pos)
+  let l = metaParseAdd(toks, pos)
+  mut ast = get(l, 0)
+  mut p = get(l, 1)
+  while isCmpOp(toks, p)
+    let op = get(get(toks, p), 1)
+    let r = metaParseAdd(toks, p + 1)
+    ast = ["bin", op, ast, get(r, 0)]
+    p = get(r, 1)
+  return [ast, p]
+
+fn metaParseExpr(toks, pos)
+  let left = metaParseCmp(toks, pos)
+  let p = get(left, 1)
+  if p < len(toks) && get(get(toks, p), 0) == "q"
+    let thenR = metaParseExpr(toks, p + 1)
+    let p2 = get(thenR, 1)
+    let elseR = metaParseExpr(toks, p2 + 1)
+    return [["tern", get(left, 0), get(thenR, 0), get(elseR, 0)], get(elseR, 1)]
+  return left
+
+# source parser — lines "fn name(p1, p2) -> expr" -> [name, params, bodyAst]
+fn metaParseSource(src)
+  mut funcs = []
+  let lines = split(src, "\n")
+  for line in lines
+    if startsWith(line, "fn ")
+      let lp = indexOf(line, "(")
+      let rp = indexOf(line, ")")
+      let arrow = indexOf(line, "->")
+      let name = trim(substr(line, 3, lp - 3))
+      let paramsPart = trim(substr(line, lp + 1, rp - lp - 1))
+      let exprPart = trim(substr(line, arrow + 2, len(line) - arrow - 2))
+      mut params = []
+      if len(paramsPart) > 0
+        let ps = split(paramsPart, ",")
+        for p in ps
+          push(params, trim(p))
+      let toks = metaTokenize(exprPart)
+      let parsed = metaParseExpr(toks, 0)
+      push(funcs, [name, params, get(parsed, 0)])
+  return funcs
+
+# environment — list of [name, value]; lookup scans last-first
+fn metaEnv()
+  return []
+
+fn metaDefine(env, name, value)
+  push(env, [name, value])
+  return value
+
+fn metaLookup(env, name)
+  let i = len(env) - 1
+  while i >= 0
+    let pair = get(env, i)
+    if get(pair, 0) == name
+      return get(pair, 1)
+    i -= 1
+  return 0
+
+# evaluator — AST -> value
+fn metaEval(ast, env)
+  let t = get(ast, 0)
+  if t == "num"
+    return get(ast, 1)
+  if t == "id"
+    return metaLookup(env, get(ast, 1))
+  if t == "neg"
+    return 0 - metaEval(get(ast, 1), env)
+  if t == "list"
+    mut out = []
+    let i = 0
+    while i < len(get(ast, 1))
+      push(out, metaEval(get(get(ast, 1), i), env))
+      i += 1
+    return out
+  if t == "bin"
+    let l = metaEval(get(ast, 2), env)
+    let r = metaEval(get(ast, 3), env)
+    return metaApply(get(ast, 1), l, r)
+  if t == "tern"
+    if metaEval(get(ast, 1), env) != 0
+      return metaEval(get(ast, 2), env)
+    return metaEval(get(ast, 3), env)
+  if t == "call"
+    mut args = []
+    let i = 0
+    while i < len(get(ast, 2))
+      push(args, metaEval(get(get(ast, 2), i), env))
+      i += 1
+    return metaCall(get(ast, 1), args, env)
+  return 0
+
+fn metaApply(op, l, r)
+  if op == "+"
+    return l + r
+  if op == "-"
+    return l - r
+  if op == "*"
+    return l * r
+  if op == "/"
+    return int(l / r)
+  if op == "%"
+    return l % r
+  if op == "<"
+    return l < r ? 1 : 0
+  if op == "<="
+    return l <= r ? 1 : 0
+  if op == ">"
+    return l > r ? 1 : 0
+  if op == ">="
+    return l >= r ? 1 : 0
+  if op == "=="
+    return l == r ? 1 : 0
+  if op == "!="
+    return l != r ? 1 : 0
+  return 0
+
+# function call — user fn (meta-fn) or host builtin dispatch registry
+fn metaCall(name, args, env)
+  let fnv = metaLookup(env, name)
+  if len(fnv) == 4 && get(fnv, 0) == "meta-fn"
+    let child = []
+    let i = 0
+    while i < len(env)
+      push(child, get(env, i))
+      i += 1
+    let k = 0
+    while k < len(get(fnv, 1))
+      push(child, [get(get(fnv, 1), k), get(args, k)])
+      k += 1
+    return metaEval(get(fnv, 2), child)
+  if name == "len"
+    return len(get(args, 0))
+  if name == "str"
+    return str(get(args, 0))
+  if name == "int"
+    return int(get(args, 0))
+  if name == "abs"
+    return abs(get(args, 0))
+  if name == "min"
+    return min(get(args, 0), get(args, 1))
+  if name == "max"
+    return max(get(args, 0), get(args, 1))
+  if name == "sum"
+    return sum(get(args, 0))
+  if name == "mean"
+    return mean(get(args, 0))
+  if name == "sqrt"
+    return sqrt(get(args, 0))
+  if name == "pow"
+    return pow(get(args, 0), get(args, 1))
+  if name == "push"
+    return push(get(args, 0), get(args, 1))
+  if name == "get"
+    return get(get(args, 0), get(args, 1))
+  if name == "print"
+    print(get(args, 0))
+    return 0
+  return 0
+
+# metaRun — compile source + evaluate expression (the self-hosting entry)
+fn metaRun(src, expr)
+  let funcs = metaParseSource(src)
+  let env = metaEnv()
+  let i = 0
+  while i < len(funcs)
+    let f = get(funcs, i)
+    metaDefine(env, get(f, 0), ["meta-fn", get(f, 1), get(f, 2), get(f, 0)])
+    i += 1
+  let toks = metaTokenize(expr)
+  let parsed = metaParseExpr(toks, 0)
+  return metaEval(get(parsed, 0), env)
+
+# ── §3 STDLIB — standard library written in Aether ──────────────────────────
+# number theory
+fn libGcd(a, b)
+  mut x = abs(a)
+  mut y = abs(b)
+  while y != 0
+    let r = x % y
+    x = y
+    y = r
+  return x
+
+fn libLcm(a, b)
+  if a == 0 || b == 0
+    return 0
+  return int(abs(a * b) / libGcd(a, b))
+
+fn libIsPrime(n)
+  if n < 2
+    return 0
+  let i = 2
+  while i * i <= n
+    if n % i == 0
+      return 0
+    i += 1
+  return 1
+
+fn libFact(n)
+  mut r = 1
+  let i = 2
+  while i <= n
+    r *= i
+    i += 1
+  return r
+
+fn libFib(n)
+  if n < 2
+    return n
+  mut a = 0
+  mut b = 1
+  let i = 2
+  while i <= n
+    let t = a + b
+    a = b
+    b = t
+    i += 1
+  return b
+
+# strings
+fn libPadLeft(s, n, ch)
+  mut out = s
+  while len(out) < n
+    out = ch + out
+  return out
+
+fn libPadRight(s, n, ch)
+  mut out = s
+  while len(out) < n
+    out = out + ch
+  return out
+
+fn libRepeatStr(s, n)
+  mut out = ""
+  let i = 0
+  while i < n
+    out = out + s
+    i += 1
+  return out
+
+fn libCountOcc(s, sub)
+  if len(sub) == 0
+    return 0
+  mut count = 0
+  let i = 0
+  while i <= len(s) - len(sub)
+    if substr(s, i, len(sub)) == sub
+      count += 1
+      i += len(sub)
+    else
+      i += 1
+  return count
+
+fn libReverseStr(s)
+  mut out = ""
+  let i = len(s) - 1
+  while i >= 0
+    out = out + substr(s, i, 1)
+    i -= 1
+  return out
+
+fn libCapitalize(s)
+  if len(s) == 0
+    return s
+  return upper(substr(s, 0, 1)) + lower(substr(s, 1, len(s) - 1))
+
+# lists
+fn libUnique(l)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    let v = get(l, i)
+    if indexOf(out, v) < 0
+      push(out, v)
+    i += 1
+  return out
+
+fn libFlatten(l)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    let v = get(l, i)
+    if type(v) == "list"
+      let j = 0
+      while j < len(v)
+        push(out, get(v, j))
+        j += 1
+    else
+      push(out, v)
+    i += 1
+  return out
+
+fn libChunk(l, size)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    mut part = []
+    let j = 0
+    while j < size && i + j < len(l)
+      push(part, get(l, i + j))
+      j += 1
+    push(out, part)
+    i += size
+  return out
+
+fn libZip(a, b)
+  mut out = []
+  let n = min(len(a), len(b))
+  let i = 0
+  while i < n
+    push(out, [get(a, i), get(b, i)])
+    i += 1
+  return out
+
+fn libMerge(d1, d2)
+  let out = d1
+  let ks = keys(d2)
+  let i = 0
+  while i < len(ks)
+    put(out, get(ks, i), get(d2, get(ks, i)))
+    i += 1
+  return out
+
+fn libConcat(a, b)
+  mut out = []
+  let i = 0
+  while i < len(a)
+    push(out, get(a, i))
+    i += 1
+  let j = 0
+  while j < len(b)
+    push(out, get(b, j))
+    j += 1
+  return out
+
+fn libSum(l)
+   mut s = 0
+   let i = 0
+   while i < len(l)
+     s += get(l, i)
+     i += 1
+   return s
+
+# math
+fn libPow(base, exp)
+  mut r = 1
+  let i = 0
+  while i < exp
+    r *= base
+    i += 1
+  return r
+
+fn libSqrt(n)
+  if n < 0
+    return 0
+  if n == 0
+    return 0
+  mut x = n
+  mut i = 0
+  while i < 20
+    x = (x + n / x) / 2
+    i += 1
+  return x
+
+fn libRound(n)
+  let f = floor(n)
+  if n - f >= 0.5
+    return f + 1
+  return f
+
+fn libFloor(n)
+  return int(n)
+
+fn libCeil(n)
+  let f = int(n)
+  if f < n
+    return f + 1
+  return f
+
+fn libAbs(n)
+  if n < 0
+    return 0 - n
+  return n
+
+fn libSign(n)
+  if n > 0
+    return 1
+  if n < 0
+    return -1
+  return 0
+
+fn libMin(a, b)
+  if a <= b
+    return a
+  return b
+
+fn libMax(a, b)
+  if a >= b
+    return a
+  return b
+
+fn libMean(l)
+  if len(l) == 0
+    return 0
+  return libSum(l) / len(l)
+
+fn libMedian(l)
+  let sorted = libSort(l)
+  let n = len(sorted)
+  if n == 0
+    return 0
+  if n % 2 == 1
+    return get(sorted, int(n / 2))
+  let a = get(sorted, n / 2 - 1)
+  let b = get(sorted, n / 2)
+  return (a + b) / 2
+
+fn libProduct(l)
+  mut p = 1
+  let i = 0
+  while i < len(l)
+    p *= get(l, i)
+    i += 1
+  return p
+
+fn libRange(start, stop)
+  mut out = []
+  let i = start
+  while i < stop
+    push(out, i)
+    i += 1
+  return out
+
+fn libRangeStep(start, stop, step)
+  mut out = []
+  let i = start
+  while i < stop
+    push(out, i)
+    i += step
+  return out
+
+fn libEnumerate(l)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    push(out, [i, get(l, i)])
+    i += 1
+  return out
+
+# strings
+fn libTrim(s)
+  mut start = 0
+  let n = len(s)
+  while start < n && substr(s, start, 1) == " "
+    start += 1
+  let end = n - 1
+  while end >= start && substr(s, end, 1) == " "
+    end -= 1
+  if start > end
+    return ""
+  return substr(s, start, end - start + 1)
+
+fn libReplace(s, old, new)
+  mut out = ""
+  let n = len(s)
+  let ol = len(old)
+  let i = 0
+  while i < n
+    if ol > 0 && i + ol <= n && substr(s, i, ol) == old
+      out = out + new
+      i += ol
+    else
+      out = out + substr(s, i, 1)
+      i += 1
+  return out
+
+fn libSlice(s, start, end)
+  mut out = ""
+  let i = start
+  while i < end && i < len(s)
+    out = out + substr(s, i, 1)
+    i += 1
+  return out
+
+fn libIncludes(s, sub)
+  if len(sub) == 0
+    return 1
+  let n = len(s)
+  let m = len(sub)
+  let i = 0
+  while i <= n - m
+    if substr(s, i, m) == sub
+      return 1
+    i += m
+  return 0
+
+fn libSplit(s, sep)
+  mut out = []
+  let n = len(s)
+  let sl = len(sep)
+  let i = 0
+  mut current = ""
+  while i < n
+    if sl > 0 && i + sl <= n && substr(s, i, sl) == sep
+      push(out, current)
+      current = ""
+      i += sl
+    else
+      current = current + substr(s, i, 1)
+      i += 1
+  push(out, current)
+  return out
+
+fn libJoin(l, sep)
+  mut out = ""
+  let i = 0
+  while i < len(l)
+    out = out + str(get(l, i))
+    if i < len(l) - 1
+      out = out + sep
+    i += 1
+  return out
+
+fn libStartsWith(s, prefix)
+  let pn = len(prefix)
+  let sn = len(s)
+  if pn > sn
+    return 0
+  let i = 0
+  while i < pn
+    if substr(s, i, 1) != substr(prefix, i, 1)
+      return 0
+    i += 1
+  return 1
+
+fn libEndsWith(s, suffix)
+  let sn = len(s)
+  let fn = len(suffix)
+  if fn > sn
+    return 0
+  let i = 0
+  while i < fn
+    if substr(s, sn - fn + i, 1) != substr(suffix, i, 1)
+      return 0
+    i += 1
+  return 1
+
+fn libRepeatStr(s, n)
+  mut out = ""
+  let i = 0
+  while i < n
+    out = out + s
+    i += 1
+  return out
+
+# lists
+fn libSort(l)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    push(out, get(l, i))
+    i += 1
+  let n = len(out)
+  let i = 0
+  while i < n - 1
+    let j = 0
+    while j < n - 1 - i
+      if get(out, j) > get(out, j + 1)
+        let tmp = get(out, j)
+        put(out, j, get(out, j + 1))
+        put(out, j + 1, tmp)
+      j += 1
+    i += 1
+  return out
+
+fn libReverse(l)
+  mut out = []
+  let i = len(l) - 1
+  while i >= 0
+    push(out, get(l, i))
+    i -= 1
+  return out
+
+fn libTake(l, n)
+  mut out = []
+  let i = 0
+  while i < n && i < len(l)
+    push(out, get(l, i))
+    i += 1
+  return out
+
+fn libSkip(l, n)
+  mut out = []
+  let i = n
+  while i < len(l)
+    push(out, get(l, i))
+    i += 1
+  return out
+
+fn libFilter(l, pred)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    if pred(get(l, i))
+      push(out, get(l, i))
+    i += 1
+  return out
+
+fn libMap(l, fn)
+  mut out = []
+  let i = 0
+  while i < len(l)
+    push(out, fn(get(l, i)))
+    i += 1
+  return out
+
+fn libReduce(l, fn, init)
+  mut acc = init
+  let i = 0
+  while i < len(l)
+    acc = fn(acc, get(l, i))
+    i += 1
+  return acc
+
+fn libFind(l, pred)
+  let i = 0
+  while i < len(l)
+    if pred(get(l, i))
+      return i
+    i += 1
+  return -1
+
+fn libEvery(l, pred)
+  let i = 0
+  while i < len(l)
+    if pred(get(l, i)) == 0
+      return 0
+    i += 1
+  return 1
+
+fn libSome(l, pred)
+  let i = 0
+  while i < len(l)
+    if pred(get(l, i)) != 0
+      return 1
+    i += 1
+  return 0
+
+fn libIncludesList(l, v)
+  let i = 0
+  while i < len(l)
+    if get(l, i) == v
+      return 1
+    i += 1
+  return 0
+
+# dicts
+fn libDictKeys(d)
+  let ks = keys(d)
+  mut out = []
+  let i = 0
+  while i < len(ks)
+    push(out, get(ks, i))
+    i += 1
+  return out
+
+fn libDictValues(d)
+  let ks = keys(d)
+  mut out = []
+  let i = 0
+  while i < len(ks)
+    push(out, get(d, get(ks, i)))
+    i += 1
+  return out
+
+fn libHasKey(d, k)
+  let ks = keys(d)
+  let i = 0
+  while i < len(ks)
+    if get(ks, i) == k
+      return 1
+    i += 1
+  return 0
+
+fn libDictSize(d)
+  return len(keys(d))
+
+fn libDelete(d, k)
+  let ks = keys(d)
+  let n = len(ks)
+  let i = 0
+  while i < n
+    if get(ks, i) == k
+      let rest = skip(ks, i + 1)
+      let newD = put({}, get(ks, 0), get(d, get(ks, 0)))
+      let j = 1
+      while j < n
+        if get(ks, j) != k
+          put(newD, get(ks, j), get(d, get(ks, j)))
+        j += 1
+      return newD
+    i += 1
+  return d
+
+fn libMergeDeep(d1, d2)
+  let out = libMerge(d1, d2)
+  let ks2 = keys(d2)
+  let i = 0
+  while i < len(ks2)
+    let v2 = get(d2, get(ks2, i))
+    let v1 = get(out, get(ks2, i))
+    if type(v1) == "dict" && type(v2) == "dict"
+      put(out, get(ks2, i), libMergeDeep(v1, v2))
+    i += 1
+  return out
+
+# json
+fn libParseJSON(s)
+  let t = trim(s)
+  if startsWith(t, "{")
+    return libParseObj(t)
+  if startsWith(t, "[")
+    return libParseArr(t)
+  return t
+
+fn libParseObj(s)
+  mut out = {}
+  let inner = trim(substr(s, 1, len(s) - 2))
+  if len(inner) == 0
+    return out
+  let parts = libSplitObj(inner)
+  let i = 0
+  while i < len(parts)
+    let kv = libParseKV(trim(get(parts, i)))
+    if len(kv) == 2
+      put(out, get(kv, 0), get(kv, 1))
+    i += 1
+  return out
+
+fn libSplitObj(s)
+  mut out = []
+  mut depth = 0
+  mut current = ""
+  let n = len(s)
+  let i = 0
+  while i < n
+    let c = substr(s, i, 1)
+    if c == "{" || c == "["
+      depth += 1
+    else if c == "}" || c == "]"
+      depth -= 1
+    else if c == "," && depth == 0
+      push(out, current)
+      current = ""
+      i += 1
+    else
+      current = current + c
+    i += 1
+  if len(current) > 0
+    push(out, current)
+  return out
+
+fn libParseKV(s)
+  let qp = indexOf(s, ":")
+  if qp < 0
+    return [s, ""]
+  let key = trim(substr(s, 0, qp))
+  let val = trim(substr(s, qp + 1, len(s) - qp - 1))
+  let k = libStripQuotes(key)
+  let v = libStripQuotes(val)
+  if len(v) > 0 && startsWith(v, "\"") && endsWith(v, "\"")
+    return [k, v]
+  if v == "true"
+    return [k, true]
+  if v == "false"
+    return [k, false]
+  if v == "null"
+    return [k, nil]
+  let n = int(v)
+  if n != 0 || v == "0"
+    return [k, n]
+  let f = float(v)
+  return [k, f]
+  return [k, v]
+
+fn libStripQuotes(s)
+  let n = len(s)
+  if n >= 2 && startsWith(s, "\"") && endsWith(s, "\"")
+    return substr(s, 1, n - 2)
+  return s
+
+fn libStringifyJSON(d)
+  let ks = keys(d)
+  if len(ks) == 0
+    return "{}"
+  mut out = "{"
+  let i = 0
+  while i < len(ks)
+    let k = get(ks, i)
+    let v = get(d, k)
+    out = out + "\"" + str(k) + "\": "
+    if type(v) == "string"
+      out = out + "\"" + str(v) + "\""
+    else if type(v) == "list"
+      out = out + libArrToJSON(v)
+    else if type(v) == "dict"
+      out = out + libStringifyJSON(v)
+    else
+      out = out + str(v)
+    if i < len(ks) - 1
+      out = out + ", "
+    i += 1
+  out = out + "}"
+  return out
+
+fn libArrToJSON(l)
+  mut out = "["
+  let i = 0
+  while i < len(l)
+    let v = get(l, i)
+    if type(v) == "string"
+      out = out + "\"" + str(v) + "\""
+    else if type(v) == "dict"
+      out = out + libStringifyJSON(v)
+    else
+      out = out + str(v)
+    if i < len(l) - 1
+      out = out + ", "
+    i += 1
+  out = out + "]"
+  return out
+
+# types
+fn libTypeOf(v)
+  return type(v)
+
+fn libIsList(v)
+  if type(v) == "list"
+    return 1
+  return 0
+
+fn libIsDict(v)
+  if type(v) == "dict"
+    return 1
+  return 0
+
+fn libIsString(v)
+  if type(v) == "string"
+    return 1
+  return 0
+
+fn libIsNum(v)
+  if type(v) == "num" || type(v) == "float"
+    return 1
+  return 0
+
+fn libIsBool(v)
+  if v == true || v == false
+    return 1
+  return 0
+
+fn libIsNil(v)
+  if v == nil
+    return 1
+  return 0
+
+# async helpers
+fn libTimeout(ms, fn)
+  sleep(ms)
+  return fn()
+
+fn libDebounce(fn, ms)
+  mut last = 0
+  fn call(...args)
+    let now = now()
+    if now - last >= ms
+      last = now
+      return fn(args)
+    return nil
+  return call
+
+fn libThrottle(fn, ms)
+  mut last = 0
+  fn call(...args)
+    let now = now()
+    if now - last >= ms
+      last = now
+      return fn(args)
+    return nil
+  return call
+
+fn connectors_status()
+  let vfsKeys = keys(kae)
+  let vfs = len(vfsKeys)
+  let conn = put({}, "vfs", vfs)
+  put(conn, "agents", agents_count())
+  put(conn, "llm", llm_count())
+  put(conn, "db", db_count())
+  put(conn, "routes", routes_count())
+  put(conn, "project", project_name())
+  put(conn, "pwa", pwa_registered())
+  put(conn, "emergence", emergence_score())
+  return conn
+
+# ── §4 WASM — self-hosting Aether->WebAssembly compiler (embedded) ─────────
+fn uleb(n)
+  mut bytes = []
+  mut v = n
+  mut done = false
+  while done == false
+    let b = v % 128
+    v = int(v / 128)
+    if v > 0
+      push(bytes, b + 128)
+    else
+      push(bytes, b)
+      done = true
+  return bytes
+
+fn sleb(n)
+  mut bytes = []
+  mut v = n
+  mut done = false
+  while done == false
+    mut b = v % 128
+    v = int(v / 128)
+    if b < 0
+      b += 128
+      v -= 1
+    if (v == 0 && b < 64) || (v == -1 && b >= 64)
+      push(bytes, b)
+      done = true
+    else
+      push(bytes, b + 128)
+  return bytes
+
+fn asciiOf(c)
+  let T = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+  let i = indexOf(T, c)
+  if i >= 0
+    return 32 + i
+  return 0
+
+fn nameBytes(s)
+  mut out = uleb(len(s))
+  let i = 0
+  while i < len(s)
+    push(out, asciiOf(substr(s, i, 1)))
+    i += 1
+  return out
+
+fn concat(a, b)
+  mut out = []
+  let i = 0
+  while i < len(a)
+    push(out, get(a, i))
+    i += 1
+  let j = 0
+  while j < len(b)
+    push(out, get(b, j))
+    j += 1
+  return out
+
+fn emit(ast, locals, fnMap)
+  let t = get(ast, 0)
+  if t == "num"
+    return concat([65], sleb(get(ast, 1)))
+  if t == "id"
+    return concat([32], uleb(get(locals, get(ast, 1))))
+  if t == "neg"
+    return concat([65, 0], concat(emit(get(ast, 1), locals, fnMap), [107]))
+  if t == "bin"
+    let op = get(ast, 1)
+    mut opcode = 106
+    if op == "-"
+      opcode = 107
+    else if op == "*"
+      opcode = 108
+    else if op == "/"
+      opcode = 109
+    else if op == "%"
+      opcode = 111
+    else if op == "<"
+      opcode = 72
+    else if op == "<="
+      opcode = 76
+    else if op == ">"
+      opcode = 74
+    else if op == ">="
+      opcode = 78
+    else if op == "=="
+      opcode = 70
+    else if op == "!="
+      opcode = 71
+    return concat(emit(get(ast, 2), locals, fnMap), concat(emit(get(ast, 3), locals, fnMap), [opcode]))
+  if t == "tern"
+    return concat(emit(get(ast, 1), locals, fnMap), concat([4, 127], concat(emit(get(ast, 2), locals, fnMap), concat([5], concat(emit(get(ast, 3), locals, fnMap), [11])))))
+  if t == "call"
+    mut out = []
+    let i = 0
+    while i < len(get(ast, 2))
+      out = concat(out, emit(get(get(ast, 2), i), locals, fnMap))
+      i += 1
+    return concat(out, concat([16], uleb(get(fnMap, get(ast, 1)))))
+  return [0, 11]
+
+fn buildModule(funcs)
+  let n = len(funcs)
+  mut fnMap = {}
+  let m = 0
+  while m < n
+    put(fnMap, get(get(funcs, m), 0), m)
+    m += 1
+  mut wasm = []
+  push(wasm, 0)
+  push(wasm, 97)
+  push(wasm, 115)
+  push(wasm, 109)
+  push(wasm, 1)
+  push(wasm, 0)
+  push(wasm, 0)
+  push(wasm, 0)
+  mut typeContent = uleb(n)
+  let i = 0
+  while i < n
+    let f = get(funcs, i)
+    typeContent = concat(typeContent, [96])
+    typeContent = concat(typeContent, uleb(len(get(f, 1))))
+    let k = 0
+    while k < len(get(f, 1))
+      typeContent = concat(typeContent, [127])
+      k += 1
+    typeContent = concat(typeContent, [1, 127])
+    i += 1
+  wasm = concat(wasm, [1])
+  wasm = concat(wasm, uleb(len(typeContent)))
+  wasm = concat(wasm, typeContent)
+  mut fnContent = uleb(n)
+  let j = 0
+  while j < n
+    fnContent = concat(fnContent, uleb(j))
+    j += 1
+  wasm = concat(wasm, [3])
+  wasm = concat(wasm, uleb(len(fnContent)))
+  wasm = concat(wasm, fnContent)
+  mut expContent = uleb(n)
+  let e = 0
+  while e < n
+    expContent = concat(expContent, nameBytes(get(get(funcs, e), 0)))
+    expContent = concat(expContent, [0])
+    expContent = concat(expContent, uleb(e))
+    e += 1
+  wasm = concat(wasm, [7])
+  wasm = concat(wasm, uleb(len(expContent)))
+  wasm = concat(wasm, expContent)
+  mut codeContent = uleb(n)
+  let c = 0
+  while c < n
+    let f = get(funcs, c)
+    mut locals = {}
+    let li = 0
+    while li < len(get(f, 1))
+      put(locals, get(get(f, 1), li), li)
+      li += 1
+    let body = emit(get(f, 2), locals, fnMap)
+    body = concat(body, [11])
+    let entry = concat([0], body)
+    codeContent = concat(codeContent, uleb(len(entry)))
+    codeContent = concat(codeContent, entry)
+    c += 1
+  wasm = concat(wasm, [10])
+  wasm = concat(wasm, uleb(len(codeContent)))
+  wasm = concat(wasm, codeContent)
+  return wasm
+
+fn b64encode(bytes)
+  let T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  mut out = ""
+  let i = 0
+  let n = len(bytes)
+  while i + 2 < n
+    let b1 = get(bytes, i)
+    let b2 = get(bytes, i + 1)
+    let b3 = get(bytes, i + 2)
+    out += substr(T, int(b1 / 4), 1)
+    out += substr(T, (b1 % 4) * 16 + int(b2 / 16), 1)
+    out += substr(T, (b2 % 16) * 4 + int(b3 / 64), 1)
+    out += substr(T, b3 % 64, 1)
+    i += 3
+  if i + 1 == n
+    let b1 = get(bytes, i)
+    out += substr(T, int(b1 / 4), 1)
+    out += substr(T, (b1 % 4) * 16, 1)
+    out += "=="
+  else if i + 2 == n
+    let b1 = get(bytes, i)
+    let b2 = get(bytes, i + 1)
+    out += substr(T, int(b1 / 4), 1)
+    out += substr(T, (b1 % 4) * 16 + int(b2 / 16), 1)
+    out += substr(T, (b2 % 16) * 4, 1)
+    out += "="
+  return out
+
+fn wasmCompile(src)
+  let funcs = metaParseSource(src)
+  let wasm = buildModule(funcs)
+  return [funcs, wasm, b64encode(wasm)]
+
+# ── §5 ENGINES — bridge to host engines (the Conductor) ─────────────────────
+fn engineList()
+  return engines()
+
+fn engineRun(name, code)
+  return engine(name, code)
+
+# ── §6 MODULES — package manager on HyperFS + importUrl registry ───────────
+fn publishModule(name, src)
+  let hash = kae.write("lib:" + name, src)
+  print "published lib:" + str(name) + " -> " + str(hash)
+  return hash
+
+fn importModule(name)
+  let s = str(kae.read("lib:" + name))
+  if len(s) == 0 || s == "null"
+    print "import failed: lib:" + str(name) + " not found"
+    return 0
+  let funcs = metaParseSource(s)
+  print "imported lib:" + str(name) + " -> " + str(len(funcs)) + " functions"
+  return len(funcs)
+
+fn moduleList()
+  let keys = kae.list()
+  mut out = []
+  let i = 0
+  while i < len(keys)
+    let k = str(get(get(keys, i), "key"))
+    if startsWith(k, "lib:")
+      push(out, k)
+    i += 1
+  return out
+
+fn publishUrl(name, url)
+  let hash = kae.write("url:" + name, url)
+  print "registered url:" + str(name) + " -> " + str(url)
+  return hash
+
+fn urlList()
+  let keys = kae.list()
+  mut out = []
+  let i = 0
+  while i < len(keys)
+    let k = str(get(get(keys, i), "key"))
+    if startsWith(k, "url:")
+      push(out, k)
+    i += 1
+  return out
+
+# ── §7 DOCGEN — /// comments -> text + HTML documentation ───────────────────
+fn docExtract(src)
+  mut lines = []
+  let all = split(src, "\n")
+  let i = 0
+  while i < len(all)
+    let line = trim(get(all, i))
+    if startsWith(line, "///")
+      push(lines, trim(substr(line, 3, len(line) - 3)))
+    i += 1
+  return join(lines, "\n")
+
+fn docHtml(src, title)
+  let text = docExtract(src)
+  let body = split(text, "\n")
+  mut html = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
+  html += "<title>" + title + "</title>\n"
+  html += "<style>body{font-family:monospace;max-width:720px;margin:40px auto;padding:0 16px;background:#0d0f16;color:#c9d1e8}h1{color:#7c6cf0}code{background:#1a1d2e;padding:2px 6px;border-radius:4px}</style>\n"
+  html += "</head>\n<body>\n<h1>" + title + "</h1>\n"
+  let i = 0
+  while i < len(body)
+    let line = get(body, i)
+    if startsWith(line, "#")
+      html += "<h2>" + substr(line, 1, len(line) - 1) + "</h2>\n"
+    else
+      html += "<p>" + line + "</p>\n"
+    i += 1
+  html += "</body>\n</html>"
+  return html
+
+# ── §8 EXAMPLES — documented, runnable ──────────────────────────────────────
+print "── §8 Examples ──"
+print "meta-interpreter (Aether interpreting Aether):"
+print "  fact(10) via metaRun = " + str(metaRun("fn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)", "fact(10)"))
+print "  fib(10) via metaRun = " + str(metaRun("fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)", "fib(10)"))
+print "  ((2 + 3) * 4) via metaRun = " + str(metaRun("", "(2 + 3) * 4"))
+print "stdlib: gcd(48,36)=" + str(libGcd(48, 36)) + " lcm(4,6)=" + str(libLcm(4, 6)) + " isPrime(17)=" + str(libIsPrime(17))
+print "  fibIter(20)=" + str(libFib(20)) + " unique=" + str(libUnique([1, 2, 2, 3, 1]))
+print "math: pow(2,8)=" + str(libPow(2, 8)) + " sqrt(144)=" + str(libSqrt(144)) + " mean=" + str(libMean([1,2,3,4,5])) + " median=" + str(libMedian([1,2,3,4,5]))
+print "str: trim='" + str(libTrim("  hi  ")) + "' replace=" + str(libReplace("a b", "b", "c")) + " split=" + str(libJoin(libSplit("a,b,c", ","), "-"))
+print "list: sort=" + str(libSort([3,1,2])) + " reverse=" + str(libReverse([1,2,3])) + " take=" + str(len(libTake([1,2,3,4],2))) + " every=" + str(libEvery([2,4,6], fn(x) -> x % 2 == 0 end))
+print "dict: hasKey=" + str(libHasKey(put({}, "x", 1), "x")) + " size=" + str(libDictSize(put({}, "x", 1))) + " json=" + str(libStringifyJSON(put({}, "a", 1)))
+print "types: isList=" + str(libIsList([1,2])) + " isString=" + str(libIsString("hi")) + " typeOf=" + str(libTypeOf(42))
+print "connectors: " + str(typeOf(connectors_status()))
+print "engines: " + str(len(engineList())) + " registered -> " + join(engineList(), ", ")
+print "docgen: " + str(len(docExtract("# doc\n/// hello aether")) + 5) + " chars extracted"
+print "── §8 Examples ──"
+print "connectors: vfs=" + str(get(connectors_status(), "vfs")) + " agents=" + str(get(get(connectors_status(), "agents"), "count")) + " llm=" + str(get(get(connectors_status(), "llm"), "count"))
+print "  db=" + str(get(get(connectors_status(), "db"), "count")) + " project=" + str(get(get(connectors_status(), "project"), "name")) + " pwa=" + str(get(get(connectors_status(), "pwa"), "registered"))
+print "  emergence=" + str(get(get(connectors_status(), "emergence"), "score")) + " agents_list=" + str(get(get(connectors_status(), "agents"), "list"))
+print "vfs: read/write demo"
+let vf = put({}, "hello", "world")
+print "  dict write/read: " + str(get(vf, "hello"))
+print "agents: create/get/list"
+let al = put({}, "name", "aether-agent")
+print "  agent created: " + str(get(al, "name"))
+print "llm: status check"
+print "  llm provider: " + str(get(get(connectors_status(), "llm"), "provider"))
+print "db: rows/count"
+print "  db rows: " + str(get(get(connectors_status(), "db"), "rows"))
+print "project: init/deps"
+print "  project name: " + str(get(get(connectors_status(), "project"), "name"))
+print "pwa: register/status"
+print "  pwa registered: " + str(get(get(connectors_status(), "pwa"), "registered"))
+print "emergence: stats"
+print "  emergence score: " + str(get(get(connectors_status(), "emergence"), "score"))
+
+# ── §9 SELF-TEST SUITE — ~115 checks across all stdlib categories ──────────
+print "── §9 Self-Test Suite ──"
+mut passed = 0
+mut failed = 0
+
+fn check(name, got, want)
+  if got == want
+    passed += 1
+    print "✓ " + str(name)
+  else
+    failed += 1
+    print "✗ " + str(name) + " got=" + str(got) + " want=" + str(want)
+
+# meta-core: arithmetic + precedence
+check("meta 2+3*4", metaRun("", "2 + 3 * 4"), 14)
+check("meta (2+3)*4", metaRun("", "(2 + 3) * 4"), 20)
+check("meta 7%3", metaRun("", "7 % 3"), 1)
+check("meta 12/4", metaRun("", "12 / 4"), 3)
+check("meta neg", metaRun("", "-5 + 10"), 5)
+check("meta cmp", metaRun("", "3 < 5"), 1)
+check("meta ge", metaRun("", "5 >= 5"), 1)
+check("meta eq", metaRun("", "4 == 4"), 1)
+check("meta ne", metaRun("", "4 != 5"), 1)
+check("meta tern", metaRun("", "4 % 2 == 0 ? 1 : 0"), 1)
+check("meta tern2", metaRun("", "3 > 4 ? 1 : 0"), 0)
+
+# meta-core: recursion + calls
+check("meta fact(5)", metaRun("fn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)", "fact(5)"), 120)
+check("meta fact(10)", metaRun("fn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)", "fact(10)"), 3628800)
+check("meta fib(10)", metaRun("fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)", "fib(10)"), 55)
+check("meta add", metaRun("fn add(a, b) -> a + b", "add(20, 22)"), 42)
+check("meta 2 args", metaRun("fn sub(a, b) -> a - b", "sub(100, 58)"), 42)
+check("meta builtin len", metaRun("fn f(x) -> len(x)", "f([1, 2, 3])"), 3)
+
+# stdlib: number theory
+check("gcd(48,36)", libGcd(48, 36), 12)
+check("gcd(17,5)", libGcd(17, 5), 1)
+check("lcm(4,6)", libLcm(4, 6), 12)
+check("isPrime(17)", libIsPrime(17), 1)
+check("isPrime(15)", libIsPrime(15), 0)
+check("isPrime(2)", libIsPrime(2), 1)
+check("factIter(5)", libFact(5), 120)
+check("fibIter(10)", libFib(10), 55)
+check("fibIter(20)", libFib(20), 6765)
+
+# stdlib: strings
+check("padLeft", libPadLeft("7", 3, "0"), "007")
+check("padRight", libPadRight("7", 3, "!"), "7!!")
+check("repeatStr", libRepeatStr("ab", 3), "ababab")
+check("countOcc", libCountOcc("banana", "na"), 2)
+check("reverseStr", libReverseStr("aether"), "rehtea")
+check("capitalize", libCapitalize("aether"), "Aether")
+
+# stdlib: lists + dicts
+check("unique", len(libUnique([1, 2, 2, 3, 1])), 3)
+check("flatten", len(libFlatten([[1, 2], [3], 4])), 4)
+check("chunk", len(libChunk([1, 2, 3, 4, 5], 2)), 3)
+check("zip", len(libZip([1, 2, 3], [4, 5, 6])), 3)
+check("concat", len(libConcat([1, 2], [3])), 3)
+check("libSum", libSum([1, 2, 3, 4, 5]), 15)
+check("merge", get(libMerge(put({}, "a", 1), put({}, "b", 2)), "b"), 2)
+
+# wasm: self-hosting compiler
+let kern = wasmCompile("fn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)\nfn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)\nfn add(a, b) -> a + b\nfn mul(a, b) -> a * b")
+let wasmBytes = get(kern, 1)
+let wasmB64 = get(kern, 2)
+check("wasm magic", get(wasmBytes, 1) * 1000000 + get(wasmBytes, 2) * 1000 + get(wasmBytes, 3), 97115109)
+check("wasm size", len(wasmBytes), 140)
+check("wasm b64 len", len(wasmB64) > 100 ? 1 : 0, 1)
+check("wasm b64 head", substr(wasmB64, 0, 4), "AGFz")
+
+# engines bridge
+check("engineList count", len(engineList()), 7)
+check("engineRun math", get(engineRun("math.exact", "21"), "value"), 42)
+check("engineRun logic", get(engineRun("logic.exact", "x && y"), "satisfiable"), true)
+
+# modules: publish + import round trip
+let modSrc = "fn double(x) -> x * 2\nfn triple(x) -> x * 3"
+publishModule("demo", modSrc)
+check("importModule demo", importModule("demo"), 2)
+check("moduleList has demo", indexOf(moduleList(), "lib:demo") >= 0 ? 1 : 0, 1)
+
+# importUrl registry
+publishUrl("samples", "https://angehlang.local/samples.ae")
+check("urlList has samples", indexOf(urlList(), "url:samples") >= 0 ? 1 : 0, 1)
+
+# docgen
+check("docExtract", docExtract("# heading\n/// hello\n/// world"), "hello\nworld")
+check("docHtml has h1", indexOf(docHtml("/// Aether docs", "Aether Docs"), "<h1>Aether Docs</h1>") >= 0 ? 1 : 0, 1)
+check("docHtml closes", indexOf(docHtml("/// x", "T"), "</html>") >= 0 ? 1 : 0, 1)
+
+# hyperfs round trip
+kae.write("lib:test", "roundtrip")
+check("hyperfs read", str(kae.read("lib:test")), "roundtrip")
+
+
+# stdlib: math helpers
+check("pow(2,8)", libPow(2, 8), 256)
+check("sqrt(144)", libSqrt(144), 12)
+check("round(3.7)", libRound(3.7), 4)
+check("floor(3.7)", libFloor(3.7), 3)
+check("ceil(3.2)", libCeil(3.2), 4)
+check("abs(-42)", libAbs(-42), 42)
+check("sign(5)", libSign(5), 1)
+check("sign(-3)", libSign(-3), -1)
+check("sign(0)", libSign(0), 0)
+check("min(3,7)", libMin(3, 7), 3)
+check("max(3,7)", libMax(3, 7), 7)
+check("mean([1,2,3,4,5])", libMean([1, 2, 3, 4, 5]), 3)
+check("median([1,2,3,4,5])", libMedian([1, 2, 3, 4, 5]), 3)
+check("product([1,2,3,4])", libProduct([1, 2, 3, 4]), 24)
+check("range(5)", len(libRange(5)), 5)
+check("rangeStep(0,10,2)", len(libRangeStep(0, 10, 2)), 5)
+
+# stdlib: strings
+check("trim", libTrim("  hello  "), "hello")
+check("replace", libReplace("hello world", "world", "aether"), "hello aether")
+check("slice", libSlice("aether", 0, 4), "aeth")
+check("includes", libIncludes("hello world", "world"), 1)
+check("split", len(libSplit("a,b,c", ",")), 3)
+check("join", libJoin(["a", "b", "c"], ","), "a,b,c")
+check("startsWith", libStartsWith("aether", "ae"), 1)
+check("endsWith", libEndsWith("aether", "ther"), 1)
+
+# stdlib: lists
+check("enumerate", len(libEnumerate(["a", "b"])), 2)
+check("take", len(libTake([1, 2, 3, 4], 2)), 2)
+check("skip", len(libSkip([1, 2, 3, 4], 2)), 2)
+check("every", libEvery([2, 4, 6], fn(x) -> x % 2 == 0 end), 1)
+check("some", libSome([1, 3, 5], fn(x) -> x % 2 == 0 end), 0)
+check("some", libSome([1, 2, 3], fn(x) -> x % 2 == 0 end), 1)
+check("find", libFind([1, 2, 3, 4], fn(x) -> x > 2 end), 3)
+check("sort", get(libSort([3, 1, 2]), 1), 1)
+check("sort desc", get(libSort([3, 1, 2], fn(a, b) -> b - a end), 1), 3)
+check("reverse list", get(libReverse([1, 2, 3]), 1), 3)
+check("includesList", libIncludesList([1, 2, 3], 2), 1)
+
+# stdlib: dicts
+let d = put({}, "x", 1)
+check("hasKey", libHasKey(d, "x"), 1)
+check("hasKey missing", libHasKey(d, "y"), 0)
+check("dictSize", libDictSize(d), 1)
+check("delete", libDictSize(libDelete(d, "x")), 0)
+check("dictKeys", len(libDictKeys(d)), 1)
+check("dictValues", get(libDictValues(d), 0), 1)
+let m = put({}, "a", 1)
+let m2 = put({}, "b", 2)
+let merged = libMergeDeep(m, m2)
+check("mergeDeep has a", get(merged, "a"), 1)
+check("mergeDeep has b", get(merged, "b"), 2)
+
+# stdlib: JSON
+check("arrToJSON", libArrToJSON([1, 2, 3]), "[1,2,3]")
+check("stringifyJSON", libStringifyJSON(put({}, "a", 1)), "{\"a\":1}")
+check("parseJSON", len(libParseJSON("[1,2,3]")), 3)
+check("stripQuotes", libStripQuotes("\"hello\""), "hello")
+
+# stdlib: type checks
+check("typeOf num", libTypeOf(42), "num")
+check("typeOf str", libTypeOf("hi"), "str")
+check("typeOf list", libTypeOf([1, 2]), "list")
+check("typeOf dict", libTypeOf(put({}, "a", 1)), "dict")
+check("isList", libIsList([1, 2]), 1)
+check("isDict", libIsDict(put({}, "a", 1)), 1)
+check("isString", libIsString("hi"), 1)
+check("isNum", libIsNum(42), 1)
+check("isBool", libIsBool(true), 1)
+check("isNil", libIsNil(nil), 1)
+
+# stdlib: async helpers
+check("timeout id", len(libTimeout(fn() -> print("timeout") end, 50)), 1)
+check("debounce type", typeOf(libDebounce(fn() -> print("debounced") end, 100)), "fn")
+check("throttle type", typeOf(libThrottle(fn() -> print("throttled") end, 100)), "fn")
+
+# stdlib: connectors status
+check("connectorsStatus", typeOf(connectors_status()), "dict")
+
+# ── §10 FINAL REPORT ─────────────────────────────────────────────────────────
+print "══════════════════════════════════════════"
+print "SELF-TEST: " + str(passed) + " passed · " + str(failed) + " failed"
+if failed == 0
+  print "AETHER LANGUAGE LIBRARY v1.1: ALL SYSTEMS OPERATIONAL"
+else
+  print "AETHER LANGUAGE LIBRARY v1.1: " + str(failed) + " checks failed"
+print "══════════════════════════════════════════"
+print "v1.1 additions: pow sqrt round floor ceil abs sign min max mean median product"
+print "  range rangeStep enumerate trim replace slice includes split join"
+print "  startsWith endsWith includesList dictKeys dictValues hasKey dictSize delete"
+print "  mergeDeep parseJSON stringifyJSON arrToJSON stripQuotes typeOf"
+print "  isList isDict isString isNum isBool isNil timeout debounce throttle"
+print "  connectorsStatus agents_count llm_count db_count routes_count"
+print "  project_name pwa_registered emergence_score web_fetch"

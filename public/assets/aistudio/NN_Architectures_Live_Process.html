@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>108 ML & Neural Architectures — Live Process Animations · Jev · REA · JEPA · PLIS</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#030308;color:#e8e8f8;min-height:100vh}
+#matrixCanvas{position:fixed;inset:0;z-index:0;opacity:0.1;pointer-events:none}
+.app{position:relative;z-index:1;padding:20px 12px 48px;max-width:1400px;margin:0 auto}
+.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(0,255,65,0.2)}
+.header h1{font-size:1.4rem;font-weight:800;background:linear-gradient(135deg,#fff,#00ff41,#00cec9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.badge{background:rgba(0,255,65,0.12);color:#00ff41;font-size:0.65rem;font-weight:700;padding:5px 10px;border-radius:14px;border:1px solid rgba(0,255,65,0.3)}
+.controls{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.ctrl-btn{background:rgba(0,25,12,0.8);border:1px solid rgba(0,255,65,0.35);color:#00ff41;padding:6px 12px;border-radius:5px;font-size:0.7rem;cursor:pointer;font-weight:600}
+.ctrl-btn:hover,.ctrl-btn.active{background:rgba(0,255,65,0.15)}
+.ctrl-status{font-size:0.65rem;color:#888;margin-left:auto}
+.cat{font-size:0.7rem;font-weight:700;color:#00ff41;letter-spacing:1px;text-transform:uppercase;margin:16px 0 8px;padding:6px 10px;background:rgba(0,255,65,0.06);border-left:3px solid #00ff41;border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.card{background:rgba(10,14,24,0.95);border:1px solid rgba(0,255,65,0.15);border-radius:12px;padding:12px;display:flex;flex-direction:column;transition:0.25s;position:relative;min-height:360px}
+.card:hover{border-color:rgba(0,255,65,0.45);transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,255,65,0.12)}
+.card.expanded{grid-column:1/-1;border-color:#00cec9}
+.num{position:absolute;top:8px;left:8px;width:22px;height:22px;background:rgba(0,255,65,0.15);color:#00ff41;font-size:0.65rem;font-weight:800;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:2}
+.anim-wrap{width:100%;height:120px;margin:24px 0 8px;background:#000;border-radius:8px;border:1px solid rgba(0,255,65,0.2);position:relative;overflow:hidden}
+.anim-wrap canvas{display:block;width:100%;height:100%}
+.name{font-size:0.85rem;font-weight:700;color:#e0ffe8;margin-bottom:6px;line-height:1.3}
+.desc{font-size:0.72rem;color:#c0c0d0;line-height:1.5;margin-bottom:8px}
+.process{font-size:0.68rem;color:#00ff41;background:rgba(0,255,65,0.08);border-left:3px solid #00ff41;padding:8px 10px;border-radius:4px;line-height:1.45;margin-top:auto}
+.detail{font-size:0.7rem;color:#888;margin-top:6px}
+.section{margin-top:28px;background:linear-gradient(160deg,rgba(5,18,10,0.95),rgba(8,12,24,0.95));border:2px solid rgba(0,255,65,0.3);border-radius:12px;padding:18px}
+.section h2{font-size:1.15rem;font-weight:800;background:linear-gradient(135deg,#fff,#00ff41);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px}
+.section-sub{color:#00ff41;font-size:0.65rem;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px}
+.layer{background:rgba(0,20,10,0.5);border:1px solid rgba(0,255,65,0.12);border-radius:8px;padding:10px;margin:6px 0}
+.layer-num{font-size:0.55rem;color:#00ff41;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+.layer-name{font-weight:700;font-size:0.8rem;margin:2px 0}
+.layer-desc{font-size:0.7rem;color:#999}
+.info{background:rgba(0,15,8,0.5);border-left:3px solid #00ff41;padding:10px;margin:8px 0;font-size:0.72rem;color:#aaa;border-radius:4px}
+.info h4{color:#00ff41;margin-bottom:4px}
+.info ul{padding-left:16px}
+.flow{font-family:monospace;font-size:0.7rem;color:#00ff41;background:#000;padding:10px;border-radius:6px;margin:10px 0;white-space:pre-wrap}
+.footer{text-align:center;margin-top:20px;font-size:0.65rem;color:#666}
+.scroll-progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#00ff41,#00cec9);z-index:99;width:0}
+
+/* HiFi Tech Auto Mode */
+.hifi-scanline{
+  position:fixed;left:0;right:0;height:2px;z-index:90;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(0,255,65,0.9),rgba(0,206,201,0.9),transparent);
+  box-shadow:0 0 20px rgba(0,255,65,0.8),0 0 40px rgba(0,206,201,0.4);
+  opacity:0;transition:opacity 0.3s;
+}
+.hifi-scanline.on{opacity:1}
+.hifi-vignette{
+  position:fixed;inset:0;z-index:85;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,0.55) 100%);
+  opacity:0;transition:opacity 0.5s;
+}
+.hifi-vignette.on{opacity:1}
+.hifi-hud{
+  position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+  z-index:95;background:rgba(0,10,5,0.92);border:1px solid rgba(0,255,65,0.4);
+  border-radius:10px;padding:10px 18px;font-family:monospace;font-size:0.72rem;
+  color:#00ff41;display:none;align-items:center;gap:14px;
+  box-shadow:0 0 30px rgba(0,255,65,0.2),inset 0 0 20px rgba(0,255,65,0.05);
+  backdrop-filter:blur(8px);min-width:320px;justify-content:center;
+}
+.hifi-hud.on{display:flex}
+.hifi-hud .dot{width:8px;height:8px;border-radius:50%;background:#00ff41;box-shadow:0 0 8px #00ff41;animation:pulseDot 1s infinite}
+@keyframes pulseDot{0%,100%{opacity:1}50%{opacity:0.3}}
+.hifi-hud .label{color:#00cec9;letter-spacing:1px}
+.hifi-hud .name{color:#e0ffe8;font-weight:700;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.hifi-focus{
+  border-color:#00ff41 !important;
+  box-shadow:0 0 0 2px rgba(0,255,65,0.5),0 0 40px rgba(0,255,65,0.25),0 12px 40px rgba(0,0,0,0.5) !important;
+  transform:translateY(-6px) scale(1.02) !important;
+  z-index:10;
+}
+.card.hifi-focus::after{
+  content:'';position:absolute;inset:0;border-radius:12px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(0,255,65,0.06),transparent 40%,rgba(0,206,201,0.05));
+  animation:hifiShimmer 2s ease-in-out infinite;
+}
+@keyframes hifiShimmer{0%,100%{opacity:0.4}50%{opacity:1}}
+.card.hifi-dim{opacity:0.35;filter:saturate(0.4);transition:opacity 0.4s,filter 0.4s}
+.ctrl-btn.hifi-active{
+  background:linear-gradient(135deg,rgba(0,255,65,0.25),rgba(0,206,201,0.2)) !important;
+  border-color:#00ff41 !important;
+  box-shadow:0 0 16px rgba(0,255,65,0.4) !important;
+  animation:btnGlow 1.5s ease-in-out infinite;
+}
+@keyframes btnGlow{0%,100%{box-shadow:0 0 12px rgba(0,255,65,0.3)}50%{box-shadow:0 0 22px rgba(0,255,65,0.55)}}
+.hifi-corner{
+  position:fixed;z-index:88;pointer-events:none;opacity:0;transition:opacity 0.4s;
+  width:40px;height:40px;border-color:#00ff41;border-style:solid;
+}
+.hifi-corner.on{opacity:0.7}
+.hifi-tl{top:12px;left:12px;border-width:2px 0 0 2px}
+.hifi-tr{top:12px;right:12px;border-width:2px 2px 0 0}
+.hifi-bl{bottom:12px;left:12px;border-width:0 0 2px 2px}
+.hifi-br{bottom:12px;right:12px;border-width:0 2px 2px 0}
+
+
+.ctrl-btn.rec-on{
+  background:rgba(220,40,40,0.35) !important;
+  border-color:#ff4444 !important;
+  color:#ff8888 !important;
+  animation:recPulse 1s infinite;
+}
+@keyframes recPulse{0%,100%{box-shadow:0 0 8px rgba(255,50,50,0.4)}50%{box-shadow:0 0 18px rgba(255,50,50,0.7)}}
+.hifi-hud.recording .label{color:#ff6666}
+
+
+.search-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.search-row input{
+  flex:1;min-width:180px;max-width:360px;padding:8px 12px;border-radius:8px;
+  border:1px solid rgba(0,255,65,0.3);background:rgba(0,20,10,0.7);color:#00ff41;
+  font-size:0.8rem;outline:none;
+}
+.search-row input:focus{border-color:#00ff41;box-shadow:0 0 12px rgba(0,255,65,0.25)}
+.search-row input::placeholder{color:#3a5a3a}
+.cat-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{
+  font-size:0.65rem;padding:5px 10px;border-radius:14px;cursor:pointer;
+  border:1px solid rgba(0,255,65,0.25);background:rgba(0,25,12,0.6);color:#8a8;
+  transition:0.15s;font-weight:600;
+}
+.chip:hover,.chip.on{background:rgba(0,255,65,0.15);color:#00ff41;border-color:#00ff41}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}
+.tag{
+  font-size:0.58rem;padding:2px 7px;border-radius:10px;font-weight:600;
+  background:rgba(0,206,201,0.12);color:#00cec9;border:1px solid rgba(0,206,201,0.25);
+}
+.tag.prod{background:rgba(0,255,65,0.1);color:#00ff41;border-color:rgba(0,255,65,0.3)}
+.tag.edge{background:rgba(253,203,110,0.12);color:#fdcb6e;border-color:rgba(253,203,110,0.3)}
+.tag.gen{background:rgba(225,112,85,0.12);color:#e17055;border-color:rgba(225,112,85,0.3)}
+.tag.res{background:rgba(162,155,254,0.12);color:#a29bfe;border-color:rgba(162,155,254,0.3)}
+.card.hidden{display:none !important}
+.cat.hidden{display:none !important}
+.grid.hidden{display:none !important}
+#matchCount{font-size:0.65rem;color:#666}
+
+
+/* ===== 3D Schematic Block System ===== */
+.schematic-3d{
+  perspective:1200px; perspective-origin:50% 40%;
+  margin:18px 0; padding:12px 0;
+}
+.iso-stack{
+  position:relative; width:100%; max-width:720px; margin:0 auto;
+  height:340px; transform-style:preserve-3d;
+}
+.iso-layer{
+  position:absolute; left:50%; top:50%;
+  width:280px; height:56px;
+  margin-left:-140px; margin-top:-28px;
+  transform-style:preserve-3d;
+  transition:transform 0.6s cubic-bezier(.23,1,.32,1);
+}
+.iso-face{
+  position:absolute; inset:0;
+  background:linear-gradient(135deg,rgba(0,40,25,0.92),rgba(0,20,15,0.95));
+  border:1px solid rgba(0,255,65,0.45);
+  border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:0.72rem; font-weight:700; color:#e0ffe8;
+  box-shadow:0 0 20px rgba(0,255,65,0.12), inset 0 0 12px rgba(0,255,65,0.05);
+  backface-visibility:hidden;
+}
+.iso-face .sub{font-size:0.58rem;color:#00cec9;font-weight:500;margin-left:6px}
+.iso-side{
+  position:absolute; width:18px; height:56px; right:-18px; top:0;
+  background:linear-gradient(90deg,rgba(0,255,65,0.25),rgba(0,80,50,0.4));
+  transform:rotateY(90deg); transform-origin:left center;
+  border-radius:0 4px 4px 0;
+}
+.iso-bottom{
+  position:absolute; width:280px; height:14px; left:0; bottom:-14px;
+  background:rgba(0,30,20,0.7);
+  transform:rotateX(-90deg); transform-origin:top center;
+  border-radius:0 0 4px 4px;
+}
+.iso-layer:nth-child(1){transform:translateY(-110px) translateZ(40px) rotateX(18deg) rotateY(-22deg)}
+.iso-layer:nth-child(2){transform:translateY(-55px) translateZ(20px) rotateX(18deg) rotateY(-22deg)}
+.iso-layer:nth-child(3){transform:translateY(0px) translateZ(0px) rotateX(18deg) rotateY(-22deg)}
+.iso-layer:nth-child(4){transform:translateY(55px) translateZ(-20px) rotateX(18deg) rotateY(-22deg)}
+.iso-layer:nth-child(5){transform:translateY(110px) translateZ(-40px) rotateX(18deg) rotateY(-22deg)}
+.iso-layer:hover{filter:brightness(1.25); z-index:5}
+.iso-label{
+  position:absolute; left:-130px; top:50%; transform:translateY(-50%);
+  font-size:0.62rem; color:#00cec9; white-space:nowrap; text-align:right;
+  width:120px; line-height:1.3;
+}
+.iso-label b{color:#00ff41;display:block;font-size:0.68rem}
+.schematic-title{
+  text-align:center; font-size:0.75rem; color:#00ff41; letter-spacing:1px;
+  text-transform:uppercase; margin-bottom:8px; font-weight:700;
+}
+.block-row{
+  display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:14px 0;
+}
+.block-card{
+  background:rgba(0,25,15,0.7); border:1px solid rgba(0,255,65,0.3);
+  border-radius:8px; padding:10px 12px; min-width:140px; max-width:180px;
+  text-align:center; transition:0.25s;
+}
+.block-card:hover{border-color:#00ff41; transform:translateY(-3px); box-shadow:0 6px 18px rgba(0,255,65,0.15)}
+.block-card .blk-num{font-size:0.55rem;color:#00cec9;letter-spacing:1px;text-transform:uppercase}
+.block-card .blk-name{font-size:0.78rem;font-weight:700;color:#e0ffe8;margin:3px 0}
+.block-card .blk-desc{font-size:0.62rem;color:#999;line-height:1.35}
+.rea-flow{
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  flex-wrap:wrap; margin:12px 0; font-size:0.7rem;
+}
+.rea-box{
+  background:rgba(0,30,20,0.85); border:1px solid rgba(0,255,65,0.4);
+  border-radius:6px; padding:8px 12px; text-align:center; min-width:90px;
+}
+.rea-box.sys0{border-color:#00ff41}
+.rea-box.sys1{border-color:#00cec9}
+.rea-box.sys2{border-color:#58a6ff}
+.rea-arrow{color:#00ff41; font-size:1.1rem}
+
+
+/* ===== Structured Engineering View ===== */
+.eng-block{margin-top:10px;padding:10px;background:rgba(0,15,10,0.6);border:1px solid rgba(0,255,65,0.18);border-radius:8px;font-size:0.68rem;line-height:1.45;text-align:left}
+.eng-block h4{color:#00ff41;font-size:0.7rem;margin:0 0 6px;letter-spacing:0.5px;text-transform:uppercase}
+.eng-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.eng-item{background:rgba(0,25,15,0.5);border-left:3px solid #00cec9;padding:6px 8px;border-radius:0 4px 4px 0}
+.eng-item b{color:#e0ffe8;display:block;font-size:0.68rem;margin-bottom:2px}
+.eng-item span{color:#999;font-size:0.62rem}
+.eng-flow{font-family:monospace;font-size:0.62rem;color:#00ff41;background:#000;padding:8px;border-radius:4px;margin-top:8px;white-space:pre-wrap;border:1px solid rgba(0,255,65,0.2)}
+.eng-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.eng-chip{background:rgba(0,255,65,0.1);border:1px solid rgba(0,255,65,0.3);color:#00ff41;font-size:0.58rem;padding:3px 7px;border-radius:10px}
+.card.expanded .desc{font-size:0.78rem;color:#c8c8d8;line-height:1.55}
+.card.expanded .eng-block{display:block}
+.eng-block{display:none}
+
+
+/* ===== Interactive Logic & Live Data (Modern Web Dev Style) ===== */
+.card.expanded{min-height:auto; padding:16px}
+.logic-panel{display:none; margin-top:12px; text-align:left}
+.card.expanded .logic-panel{display:block}
+.logic-tabs{display:flex; gap:4px; margin-bottom:10px; flex-wrap:wrap}
+.logic-tab{
+  background:rgba(0,30,15,0.8); border:1px solid rgba(0,255,65,0.3);
+  color:#00ff41; padding:5px 10px; border-radius:5px; font-size:0.65rem;
+  cursor:pointer; font-weight:600; transition:0.2s;
+}
+.logic-tab:hover,.logic-tab.on{background:rgba(0,255,65,0.18); border-color:#00ff41}
+.logic-view{display:none; animation:fadeIn 0.25s ease}
+.logic-view.on{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.logic-step{
+  display:flex; align-items:flex-start; gap:10px; margin:6px 0;
+  padding:8px; background:rgba(0,20,12,0.5); border-radius:6px;
+  border-left:3px solid transparent; transition:0.2s; cursor:default;
+}
+.logic-step.active{border-left-color:#00ff41; background:rgba(0,40,20,0.6)}
+.logic-step .step-num{
+  width:22px; height:22px; border-radius:50%; background:rgba(0,255,65,0.15);
+  color:#00ff41; font-size:0.65rem; font-weight:800; display:flex;
+  align-items:center; justify-content:center; flex-shrink:0;
+}
+.logic-step .step-body{flex:1}
+.logic-step .step-title{font-size:0.72rem; font-weight:700; color:#e0ffe8}
+.logic-step .step-desc{font-size:0.65rem; color:#999; margin-top:2px}
+.live-data{
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:8px; margin:10px 0;
+}
+.live-metric{
+  background:rgba(0,20,12,0.7); border:1px solid rgba(0,255,65,0.2);
+  border-radius:6px; padding:8px; text-align:center;
+}
+.live-metric .val{font-size:1.1rem; font-weight:800; color:#00ff41; font-variant-numeric:tabular-nums}
+.live-metric .lbl{font-size:0.55rem; color:#888; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px}
+.logic-controls{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0}
+.logic-btn{
+  background:rgba(0,255,65,0.12); border:1px solid rgba(0,255,65,0.4);
+  color:#00ff41; padding:5px 12px; border-radius:5px; font-size:0.65rem;
+  cursor:pointer; font-weight:600;
+}
+.logic-btn:hover{background:rgba(0,255,65,0.25)}
+.logic-btn:active{transform:scale(0.97)}
+.code-like{
+  font-family:ui-monospace,monospace; font-size:0.62rem; color:#7ee787;
+  background:#0a0a0c; padding:10px; border-radius:6px; border:1px solid rgba(0,255,65,0.15);
+  overflow-x:auto; white-space:pre; margin:8px 0; line-height:1.5;
+}
+.iface-row{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0}
+.iface-pill{
+  background:rgba(0,40,30,0.6); border:1px solid rgba(0,206,201,0.35);
+  color:#00cec9; font-size:0.62rem; padding:4px 9px; border-radius:12px;
+}
+
+</style>
+</head>
+<body>
+<canvas id="matrixCanvas"></canvas>
+<div class="scroll-progress" id="sp"></div>
+
+<div class="hifi-scanline" id="hifiScan"></div>
+<div class="hifi-vignette" id="hifiVig"></div>
+<div class="hifi-corner hifi-tl" id="hc1"></div>
+<div class="hifi-corner hifi-tr" id="hc2"></div>
+<div class="hifi-corner hifi-bl" id="hc3"></div>
+<div class="hifi-corner hifi-br" id="hc4"></div>
+<div class="hifi-hud" id="hifiHud">
+  <div class="dot"></div>
+  <span class="label">AUTO TOUR</span>
+  <span class="name" id="hifiName">—</span>
+  <span id="hifiCount" style="color:#666">0/108</span>
+</div>
+
+<div class="app">
+  <div class="header">
+    <h1>108 ML & Neural Architectures</h1>
+    <div class="badge">Live Data/Weight Process Animations · 2026</div>
+  </div>
+  <div class="controls">
+    <button class="ctrl-btn" id="btnHifi" onclick="toggleHifi()">◆ HiFi Auto Tour</button>
+    <button class="ctrl-btn" id="btnRec" onclick="toggleRecord()">● Record Tour</button>
+    <button class="ctrl-btn" id="btnAS" onclick="toggleAS()">▶ Auto Scroll</button>
+    <button class="ctrl-btn active" id="btnMX" onclick="toggleMX()">▣ Matrix</button>
+    <button class="ctrl-btn" onclick="document.querySelectorAll('.card').forEach(c=>c.classList.add('expanded'))">Expand All</button>
+    <button class="ctrl-btn" onclick="document.querySelectorAll('.card').forEach(c=>c.classList.remove('expanded'))">Collapse</button>
+    <span class="ctrl-status" id="st">108 architectures · live process animations</span>
+  </div>
+  <div class="search-row">
+    <input type="search" id="searchBox" placeholder="Search architectures, uses, keywords…" oninput="filterArch()">
+    <span id="matchCount">108 shown</span>
+  </div>
+  <div class="cat-chips" id="catChips"></div>
+  <div class="cat-chips" id="capChips" style="margin-top:-6px">
+    <button type="button" class="chip" data-cap="prod" onclick="filterCap(this)">Production</button>
+    <button type="button" class="chip" data-cap="edge" onclick="filterCap(this)">Edge / Mobile</button>
+    <button type="button" class="chip" data-cap="gen" onclick="filterCap(this)">Generative</button>
+    <button type="button" class="chip" data-cap="long" onclick="filterCap(this)">Long context</button>
+    <button type="button" class="chip" data-cap="graph" onclick="filterCap(this)">Graph</button>
+    <button type="button" class="chip" data-cap="vision" onclick="filterCap(this)">Vision</button>
+    <button type="button" class="chip" data-cap="nlp" onclick="filterCap(this)">NLP / LM</button>
+    <button type="button" class="chip" data-cap="physics" onclick="filterCap(this)">Physics / Sim</button>
+  </div>
+  <div id="content"></div>
+
+  <div class="section" id="plis">
+    <h2>✨ Pure Logical Instant Substrate (PLIS) — #75</h2>
+    <div class="section-sub">Pure Logical · Zero Hardware Intervention in Computing</div>
+    <div class="info"><strong style="color:#e0ffe8">Core:</strong> All computation is purely logical. Hardware never participates in computing. Physical layer is only an optional external renderer.</div>
+
+    <div class="schematic-title">3D Schematic · 5-Layer Logical Stack</div>
+    <div class="schematic-3d">
+      <div class="iso-stack">
+        <div class="iso-layer">
+          <div class="iso-label"><b>L5 · External Renderer</b>Optional physical display only</div>
+          <div class="iso-face">EXTERNAL RENDERER <span class="sub">(optional)</span></div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>L4 · Complete Result State</b>Full answer exists at once</div>
+          <div class="iso-face">COMPLETE RESULT STATE</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>L3 · Logical Transformation</b>Pure operators · no physics</div>
+          <div class="iso-face">LOGICAL TRANSFORMATION ENGINE</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>L2 · Logical State Field</b>Entire field present</div>
+          <div class="iso-face">LOGICAL STATE FIELD</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>L1 · Instant Mapping Gate</b>Lossless · zero friction</div>
+          <div class="iso-face" style="border-color:#00ff41;box-shadow:0 0 24px rgba(0,255,65,0.25)">INSTANT MAPPING GATE</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block-row">
+      <div class="block-card"><div class="blk-num">Rule 1</div><div class="blk-name">No Hardware Compute</div><div class="blk-desc">Physical substrate never executes logic</div></div>
+      <div class="block-card"><div class="blk-num">Rule 2</div><div class="blk-name">Instant Mapping</div><div class="blk-desc">Input → full logical state in zero sequential steps</div></div>
+      <div class="block-card"><div class="blk-num">Rule 3</div><div class="blk-name">Nothing Missed</div><div class="blk-desc">Lossless complete presence of all data</div></div>
+      <div class="block-card"><div class="blk-num">Rule 4</div><div class="blk-name">Renderer Optional</div><div class="blk-desc">Display is external, never part of reason</div></div>
+    </div>
+    <div id="plisL"></div>
+    <div class="flow" id="plisF"></div>
+    <div class="info"><h4>Rules</h4><ul id="plisR"></ul></div>
+  </div>
+
+  <div class="section" style="border-color:rgba(0,206,201,0.35)">
+    <h2>🚀 Predictive Instant Logical Substrate (PILS)</h2>
+    <div class="section-sub" style="color:#00cec9">Hybrid Approximation of PLIS · Real-world track</div>
+    <div class="info">Inside-out prediction, sparse MoE, world-model core — only prediction errors cross the physical boundary.</div>
+
+    <div class="schematic-title">3D Schematic · PILS Hybrid Layers</div>
+    <div class="schematic-3d">
+      <div class="iso-stack" style="height:300px">
+        <div class="iso-layer">
+          <div class="iso-label"><b>Physical Boundary</b>Only deltas / errors</div>
+          <div class="iso-face" style="border-color:#00cec9">PHYSICAL I/O · ERROR ONLY</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>Sparse MoE Router</b>Activate few experts</div>
+          <div class="iso-face">SPARSE MoE + ROUTER</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>World Model Core</b>JEPA-style prediction</div>
+          <div class="iso-face">WORLD MODEL (JEPA / SSM)</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>Inside-Out Attention</b>Predict then verify</div>
+          <div class="iso-face" style="border-color:#00ff41">INSIDE-OUT PREDICTION</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+      </div>
+    </div>
+    <div id="pilsL"></div>
+  </div>
+
+  <div class="section" style="border-color:rgba(88,166,255,0.35)">
+    <h2>⚡ System-One + REA · Decision &amp; Routed Control Plane</h2>
+    <div class="section-sub" style="color:#58a6ff">Jev-style one-pass decisions · REA asynchronous brain-cerebellum</div>
+
+    <div class="schematic-title">3D Schematic · REA Three-Level Runtime</div>
+    <div class="schematic-3d">
+      <div class="iso-stack" style="height:280px">
+        <div class="iso-layer">
+          <div class="iso-label"><b>System 2 · Brain</b>Deliberative · slow</div>
+          <div class="iso-face" style="border-color:#58a6ff">SYSTEM 2 · JUDGE / PLANNER</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>System 1 · Router</b>Route memory + gate</div>
+          <div class="iso-face" style="border-color:#00cec9">SYSTEM 1 · EMBODIED ROUTER</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+        <div class="iso-layer">
+          <div class="iso-label"><b>System 0 · Cerebellum</b>Fast reactive policies</div>
+          <div class="iso-face" style="border-color:#00ff41">SYSTEM 0 · REACTIVE POLICIES</div>
+          <div class="iso-side"></div><div class="iso-bottom"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rea-flow">
+      <div class="rea-box sys0"><b>Sys 0</b><br>runs free</div>
+      <span class="rea-arrow">→</span>
+      <div class="rea-box sys1"><b>Sys 1</b><br>boundary gate</div>
+      <span class="rea-arrow">→</span>
+      <div class="rea-box sys2"><b>Sys 2</b><br>only if needed</div>
+      <span class="rea-arrow">→</span>
+      <div class="rea-box sys0"><b>Sys 0</b><br>never waits</div>
+    </div>
+
+    <div class="block-row">
+      <div class="block-card"><div class="blk-num">Jev</div><div class="blk-name">One-Pass Decision</div><div class="blk-desc">State + questions → calibrated typed answers. No generation loop.</div></div>
+      <div class="block-card"><div class="blk-num">REA Golden Rule</div><div class="blk-name">Never Block</div><div class="blk-desc">Running policy never waits on the brain.</div></div>
+      <div class="block-card"><div class="blk-num">Route Memory</div><div class="blk-name">Success Stats</div><div class="blk-desc">Router learns which policy works where.</div></div>
+      <div class="block-card"><div class="blk-num">Escalation</div><div class="blk-name">Bounded Budget</div><div class="blk-desc">Brain consulted only on boundaries / failures.</div></div>
+    </div>
+  </div>
+  <div class="footer">All 108 architectures · Jev · REA · JEPA · PLIS · Live process animations</div>
+</div>
+<script>
+// Matrix
+let mxOn=true;
+const mc=document.getElementById('matrixCanvas'),mx=mc.getContext('2d');
+let cols,drops,fs=12;
+function rszM(){mc.width=innerWidth;mc.height=innerHeight;cols=Math.floor(mc.width/fs);drops=Array(cols).fill(1)}
+rszM();addEventListener('resize',rszM);
+const ch='ｱｲｳｴｵｶｷｸｹｺ01ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+setInterval(()=>{if(!mxOn)return;mx.fillStyle='rgba(3,3,8,0.07)';mx.fillRect(0,0,mc.width,mc.height);mx.font=fs+'px monospace';for(let i=0;i<drops.length;i++){mx.fillStyle=Math.random()>0.97?'#fff':'#00ff41';mx.fillText(ch[Math.floor(Math.random()*ch.length)],i*fs,drops[i]*fs);if(drops[i]*fs>mc.height&&Math.random()>0.975)drops[i]=0;drops[i]++}},50);
+function toggleMX(){mxOn=!mxOn;document.getElementById('btnMX').classList.toggle('active',mxOn)}
+
+// ========== PROCESS ANIMATIONS (data + weights) ==========
+function drawClassical(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Multi-layer MLP with clear weight particles and activation pulses
+  const layers=[{x:0.08,n:3,label:'x'},{x:0.32,n:5,label:'h1'},{x:0.56,n:4,label:'h2'},{x:0.82,n:2,label:'ŷ'}];
+  layers.forEach((L,li)=>{
+    for(let i=0;i<L.n;i++){
+      const y=H*(0.18+0.64*(i+0.5)/L.n);
+      const pulse=0.5+0.5*Math.sin(t*0.005+li*1.2+i*0.8);
+      ctx.beginPath();ctx.arc(W*L.x,y,7,0,Math.PI*2);
+      ctx.fillStyle=`rgba(0,255,65,${0.35+0.55*pulse})`;ctx.fill();
+      ctx.strokeStyle='#00cec9';ctx.lineWidth=1.5;ctx.stroke();
+    }
+    ctx.fillStyle='#00cec9';ctx.font='9px monospace';ctx.textAlign='center';
+    ctx.fillText(L.label,W*L.x,H*0.1);
+  });
+  ctx.textAlign='left';
+  // dense weight connections + flowing activation particles
+  for(let li=0;li<layers.length-1;li++){
+    const A=layers[li],B=layers[li+1];
+    for(let i=0;i<A.n;i++){
+      const y1=H*(0.18+0.64*(i+0.5)/A.n);
+      for(let j=0;j<B.n;j++){
+        const y2=H*(0.18+0.64*(j+0.5)/B.n);
+        const strength=0.1+0.45*Math.abs(Math.sin(li*3+i*1.7+j));
+        ctx.beginPath();ctx.moveTo(W*A.x+8,y1);ctx.lineTo(W*B.x-8,y2);
+        ctx.strokeStyle=`rgba(0,206,201,${0.08+strength*0.4})`;ctx.lineWidth=1;ctx.stroke();
+        // particle on weight line
+        const p=((t*0.0015)+li*0.3+i*0.07+j*0.04)%1;
+        const px=W*A.x+8+(W*B.x-W*A.x-16)*p;
+        const py=y1+(y2-y1)*p;
+        const alpha=Math.sin(p*Math.PI);
+        ctx.beginPath();ctx.arc(px,py,2.4,0,Math.PI*2);
+        ctx.fillStyle=`rgba(0,255,65,${0.4+0.6*alpha})`;ctx.fill();
+      }
+    }
+  }
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';ctx.fillText('x → W·x+b → σ → next layer  (dots = activations on weights)',8,H-5);
+}
+
+function drawVision(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Input image grid
+  const gs=8,cw=Math.min(W*0.38,H*0.7)/gs,ox=8,oy=(H-gs*cw)/2;
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){
+    const v=0.2+0.8*Math.abs(Math.sin(t*0.0025+r*0.6+c*0.45));
+    ctx.fillStyle=`rgba(0,255,65,${v*0.5})`;
+    ctx.fillRect(ox+c*cw,oy+r*cw,cw-1.2,cw-1.2);
+  }
+  // Sliding kernel with glow
+  const kSpeed=((t*0.04)%(gs-2.5));
+  const kx=ox+(kSpeed%(gs-2.5))*cw, ky=oy+Math.floor(kSpeed/(gs-2.5))*cw;
+  ctx.strokeStyle='#00cec9';ctx.lineWidth=2.5;ctx.strokeRect(kx-1,ky-1,cw*2.4,cw*2.4);
+  ctx.fillStyle='rgba(0,206,201,0.18)';ctx.fillRect(kx-1,ky-1,cw*2.4,cw*2.4);
+  // Feature maps on right
+  const fx=W*0.52;
+  ctx.fillStyle='#00cec9';ctx.font='9px monospace';ctx.fillText('feature maps',fx,oy-4);
+  for(let m=0;m<3;m++){
+    for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+      const v=0.15+0.85*Math.abs(Math.sin(t*0.003+m*2.1+r*0.7+c));
+      ctx.fillStyle=`rgba(0,206,201,${v*0.7})`;
+      ctx.fillRect(fx+m*42+c*7,oy+r*7,6,6);
+    }
+  }
+  // Arrow
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(ox+gs*cw+6,H/2);ctx.lineTo(fx-8,H/2);ctx.stroke();
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('shared kernel weights scan → feature maps',8,H-5);
+}
+
+function drawRecurrent(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Time steps with recurrent loop
+  const steps=5;
+  for(let s=0;s<steps;s++){
+    const x=W*(0.12+s*0.16);
+    const pulse=0.4+0.6*Math.abs(Math.sin(t*0.004+s*0.9));
+    // hidden state circle
+    ctx.beginPath();ctx.arc(x,H*0.45,14,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,255,65,${0.25+0.45*pulse})`;ctx.fill();
+    ctx.strokeStyle='#00cec9';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#00ff41';ctx.font='9px monospace';ctx.textAlign='center';
+    ctx.fillText('h'+s,x,H*0.45+3);
+    // input arrow from below
+    ctx.beginPath();ctx.moveTo(x,H*0.78);ctx.lineTo(x,H*0.45+16);
+    ctx.strokeStyle='rgba(0,255,65,0.5)';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='#00ff41';ctx.font='8px monospace';ctx.fillText('x'+s,x,H*0.88);
+  }
+  ctx.textAlign='left';
+  // recurrent arcs (weight carrying memory)
+  for(let s=0;s<steps-1;s++){
+    const x1=W*(0.12+s*0.16),x2=W*(0.12+(s+1)*0.16);
+    ctx.beginPath();
+    ctx.moveTo(x1+14,H*0.38);
+    ctx.quadraticCurveTo((x1+x2)/2,H*0.12,x2-14,H*0.38);
+    ctx.strokeStyle='rgba(0,206,201,0.55)';ctx.lineWidth=2;ctx.stroke();
+    // particle on recurrent weight
+    const p=((t*0.0018)+s*0.2)%1;
+    const mx=(x1+x2)/2, my=H*0.12+Math.sin(p*Math.PI)*20;
+    const px=x1+14+(x2-x1-28)*p;
+    const py=H*0.38-(H*0.38-H*0.18)*Math.sin(p*Math.PI);
+    ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);
+    ctx.fillStyle='#00ff41';ctx.fill();
+  }
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('h_t = f(W_h · h_{t-1} + W_x · x_t)   loop = recurrent weights',8,H-5);
+}
+
+function drawTransformer(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Token positions
+  const n=6;
+  for(let i=0;i<n;i++){
+    const x=W*(0.1+i*0.14);
+    ctx.beginPath();ctx.arc(x,H*0.22,9,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,255,65,${0.4+0.4*Math.sin(t*0.003+i)})`;ctx.fill();
+    ctx.strokeStyle='#00cec9';ctx.stroke();
+    ctx.fillStyle='#00ff41';ctx.font='8px monospace';ctx.textAlign='center';
+    ctx.fillText('t'+i,x,H*0.22+3);
+  }
+  // Attention matrix heatmap
+  const ms=Math.min(W*0.55,H*0.48), mx=(W-ms)/2, my=H*0.38;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const v=0.1+0.9*Math.abs(Math.sin(t*0.0025+i*0.7+j*1.1));
+    ctx.fillStyle=`rgba(0,255,65,${v*0.65})`;
+    ctx.fillRect(mx+j*(ms/n)+1,my+i*(ms/n)+1,ms/n-2,ms/n-2);
+  }
+  ctx.strokeStyle='rgba(0,206,201,0.4)';ctx.strokeRect(mx,my,ms,ms);
+  // QKV labels
+  ctx.fillStyle='#00cec9';ctx.font='9px monospace';ctx.textAlign='left';
+  ctx.fillText('Q',8,H*0.22);ctx.fillText('K',8,H*0.32);ctx.fillText('V',8,H*0.42);
+  // flowing attention lines from tokens to matrix
+  for(let i=0;i<n;i++){
+    const x=W*(0.1+i*0.14);
+    const p=((t*0.001)+i*0.15)%1;
+    ctx.beginPath();ctx.moveTo(x,H*0.31);ctx.lineTo(mx+ms/2,my);
+    ctx.strokeStyle=`rgba(0,206,201,${0.15+0.25*Math.sin(p*Math.PI)})`;ctx.lineWidth=1;ctx.stroke();
+  }
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('Attention = softmax(QKᵀ/√d) · V   (all positions parallel)',8,H-5);
+}
+
+function drawSSM(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Continuous state trajectory
+  ctx.beginPath();
+  for(let i=0;i<80;i++){
+    const x=W*(0.05+i/80*0.9);
+    const y=H*0.45 + Math.sin(i*0.18+t*0.004)*H*0.18 + Math.sin(i*0.07+t*0.002)*H*0.08;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=2.5;ctx.stroke();
+  // State point moving
+  const sp=((t*0.0015)%1);
+  const sx=W*(0.05+sp*0.9);
+  const sy=H*0.45 + Math.sin(sp*14+t*0.004)*H*0.18;
+  ctx.beginPath();ctx.arc(sx,sy,6,0,Math.PI*2);
+  ctx.fillStyle='#00cec9';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
+  // Selective gates as vertical bars
+  for(let g=0;g<8;g++){
+    const gx=W*(0.12+g*0.1);
+    const gh=8+22*Math.abs(Math.sin(t*0.003+g*1.4));
+    ctx.fillStyle=`rgba(0,206,201,${0.35+0.4*Math.sin(t*0.004+g)})`;
+    ctx.fillRect(gx,H*0.78-gh,10,gh);
+  }
+  ctx.fillStyle='#00cec9';ctx.font='9px monospace';ctx.fillText('selective gates (input-dependent)',W*0.12,H*0.95);
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('h′ = A h + B x   (continuous state + selective parameters)',8,H-5);
+}
+
+function drawGen(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Noise → structure (diffusion style)
+  const phase=(t*0.0008)%1;
+  // left: noise field
+  for(let i=0;i<40;i++){
+    const x=W*0.08+Math.random()*W*0.28;
+    const y=H*0.15+Math.random()*H*0.6;
+    ctx.beginPath();ctx.arc(x,y,1.5+Math.random()*2,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,255,65,${0.15+0.4*Math.random()})`;ctx.fill();
+  }
+  // middle: progressive denoise particles
+  for(let i=0;i<25;i++){
+    const p=(phase+i/25)%1;
+    const x=W*(0.42+p*0.2);
+    const y=H*0.3 + Math.sin(i*1.3+t*0.003)*H*0.25;
+    const size=2+3*(1-p);
+    ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,206,201,${0.3+0.6*(1-p)})`;ctx.fill();
+  }
+  // right: structured form
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=2;
+  ctx.beginPath();
+  for(let a=0;a<Math.PI*2;a+=0.15){
+    const r=18+8*Math.sin(a*3+t*0.002);
+    const x=W*0.82+Math.cos(a)*r, y=H*0.45+Math.sin(a)*r;
+    if(a===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.closePath();ctx.stroke();
+  ctx.fillStyle='rgba(0,255,65,0.15)';ctx.fill();
+  // labels
+  ctx.fillStyle='#00cec9';ctx.font='9px monospace';
+  ctx.fillText('noise',W*0.12,H*0.12);
+  ctx.fillText('denoising',W*0.48,H*0.12);
+  ctx.fillText('structure',W*0.74,H*0.12);
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('reverse process: learned weights refine noise → data',8,H-5);
+}
+
+function drawBoltz(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Energy landscape with balls falling into attractors
+  // draw soft energy wells
+  for(let w=0;w<3;w++){
+    const cx=W*(0.2+w*0.3), cy=H*0.55;
+    for(let r=5;r>0;r--){
+      ctx.beginPath();ctx.arc(cx,cy,r*8,0,Math.PI*2);
+      ctx.fillStyle=`rgba(0,255,65,${0.03+r*0.02})`;ctx.fill();
+    }
+  }
+  // particles settling
+  for(let i=0;i<12;i++){
+    const well=i%3;
+    const cx=W*(0.2+well*0.3);
+    const angle=t*0.001+i*2.1;
+    const rad=12+8*Math.sin(t*0.002+i);
+    const x=cx+Math.cos(angle)*rad;
+    const y=H*0.55+Math.sin(angle)*rad*0.6 - 10*Math.abs(Math.sin(t*0.003+i));
+    ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);
+    ctx.fillStyle='#00cec9';ctx.fill();
+  }
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('Energy E = −Σ w_ij s_i s_j   states fall into attractors',8,H-5);
+}
+
+function drawGNN(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Graph nodes
+  const nodes=[[0.2,0.25],[0.5,0.15],[0.8,0.28],[0.25,0.7],[0.55,0.75],[0.78,0.65],[0.5,0.45]];
+  // edges
+  const edges=[[0,1],[1,2],[0,3],[1,4],[2,5],[3,4],[4,5],[1,6],[3,6],[5,6]];
+  edges.forEach(([a,b],ei)=>{
+    const x1=W*nodes[a][0],y1=H*nodes[a][1];
+    const x2=W*nodes[b][0],y2=H*nodes[b][1];
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle='rgba(0,206,201,0.35)';ctx.lineWidth=1.5;ctx.stroke();
+    // message particle
+    const p=((t*0.0018)+ei*0.13)%1;
+    const px=x1+(x2-x1)*p, py=y1+(y2-y1)*p;
+    ctx.beginPath();ctx.arc(px,py,2.8,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,255,65,${0.5+0.5*Math.sin(p*Math.PI)})`;ctx.fill();
+  });
+  // nodes
+  nodes.forEach(([nx,ny],i)=>{
+    const pulse=0.4+0.6*Math.sin(t*0.004+i);
+    ctx.beginPath();ctx.arc(W*nx,H*ny,8,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,255,65,${0.3+0.4*pulse})`;ctx.fill();
+    ctx.strokeStyle='#00cec9';ctx.lineWidth=2;ctx.stroke();
+  });
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('messages m_ij along edges → node update (aggregate + weight)',8,H-5);
+}
+
+function drawSpike(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Membrane potential traces + spikes
+  for(let n=0;n<4;n++){
+    const baseY=H*(0.2+n*0.18);
+    ctx.beginPath();
+    for(let i=0;i<100;i++){
+      const x=W*(0.05+i/100*0.7);
+      let y=baseY + Math.sin(i*0.3+t*0.005+n)*6;
+      // spike events
+      if(Math.sin(i*0.15+t*0.008+n*2)>0.92) y-=18;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=`rgba(0,255,65,${0.5+0.3*Math.sin(t*0.002+n)})`;ctx.lineWidth=1.5;ctx.stroke();
+    // threshold line
+    ctx.beginPath();ctx.moveTo(W*0.05,baseY-12);ctx.lineTo(W*0.75,baseY-12);
+    ctx.strokeStyle='rgba(0,206,201,0.25)';ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);
+  }
+  // event dots on right
+  for(let i=0;i<8;i++){
+    const y=H*(0.18+i*0.09);
+    const on=Math.sin(t*0.006+i*1.7)>0.3;
+    ctx.beginPath();ctx.arc(W*0.88,y,5,0,Math.PI*2);
+    ctx.fillStyle=on?'#00ff41':'rgba(0,255,65,0.15)';ctx.fill();
+  }
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('V integrates weighted spikes → fire when V > θ (event-driven)',8,H-5);
+}
+
+function drawHybrid(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Left CNN path
+  ctx.fillStyle='rgba(0,255,65,0.08)';ctx.fillRect(W*0.05,H*0.15,W*0.28,H*0.55);
+  ctx.strokeStyle='rgba(0,255,65,0.3)';ctx.strokeRect(W*0.05,H*0.15,W*0.28,H*0.55);
+  ctx.fillStyle='#00ff41';ctx.font='9px monospace';ctx.fillText('CNN path',W*0.08,H*0.13);
+  // local kernels
+  for(let i=0;i<3;i++){
+    const y=H*(0.25+i*0.15);
+    ctx.strokeStyle='#00ff41';ctx.lineWidth=1.5;ctx.strokeRect(W*0.1,y,30,22);
+    const p=((t*0.002)+i*0.3)%1;
+    ctx.beginPath();ctx.arc(W*0.1+5+p*20,y+11,3,0,Math.PI*2);ctx.fillStyle='#00ff41';ctx.fill();
+  }
+  // Right Attention path
+  ctx.fillStyle='rgba(0,206,201,0.08)';ctx.fillRect(W*0.67,H*0.15,W*0.28,H*0.55);
+  ctx.strokeStyle='rgba(0,206,201,0.3)';ctx.strokeRect(W*0.67,H*0.15,W*0.28,H*0.55);
+  ctx.fillStyle='#00cec9';ctx.font='9px monospace';ctx.fillText('Attn path',W*0.7,H*0.13);
+  for(let i=0;i<4;i++){
+    const y=H*(0.25+i*0.12);
+    ctx.beginPath();ctx.arc(W*0.78,y,6,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,206,201,${0.4+0.4*Math.sin(t*0.003+i)})`;ctx.fill();
+  }
+  // Fusion center
+  ctx.beginPath();ctx.arc(W*0.5,H*0.45,16,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,255,65,0.25)';ctx.fill();
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#00ff41';ctx.font='9px monospace';ctx.textAlign='center';
+  ctx.fillText('FUSE',W*0.5,H*0.47);
+  ctx.textAlign='left';
+  // flowing streams into fusion
+  for(let side=0;side<2;side++){
+    for(let i=0;i<3;i++){
+      const p=((t*0.0015)+i*0.25+side*0.1)%1;
+      const x0=side===0?W*0.33:W*0.67;
+      const x=x0+(W*0.5-x0)*p;
+      const y=H*(0.3+i*0.12);
+      ctx.beginPath();ctx.arc(x,y+(H*0.45-y)*p,2.5,0,Math.PI*2);
+      ctx.fillStyle=side===0?'#00ff41':'#00cec9';ctx.fill();
+    }
+  }
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('local conv features + global attention → fused representation',8,H-5);
+}
+
+function drawSystemOne(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Shared state bar at top
+  ctx.fillStyle='rgba(0,255,65,0.12)';ctx.fillRect(W*0.06,H*0.1,W*0.88,16);
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=1;ctx.strokeRect(W*0.06,H*0.1,W*0.88,16);
+  ctx.fillStyle='#00ff41';ctx.font='9px monospace';ctx.fillText('SHARED STATE  (encoded once)',W*0.08,H*0.1+12);
+  // Parallel decision heads
+  const qs=[{n:'Choice',c:'#00ff41'},{n:'Score',c:'#00cec9'},{n:'Noul',c:'#7ee787'},{n:'Router',c:'#58a6ff'}];
+  qs.forEach((q,i)=>{
+    const x=W*(0.1+i*0.22);
+    const y=H*0.42 + Math.sin(t*0.003+i*1.1)*4;
+    // connection from state
+    ctx.beginPath();ctx.moveTo(W*0.5,H*0.26);ctx.lineTo(x+28,y);
+    ctx.strokeStyle=`rgba(0,206,201,0.3)`;ctx.lineWidth=1.2;ctx.stroke();
+    // head box
+    ctx.fillStyle='rgba(0,30,20,0.9)';ctx.fillRect(x,y,58,26);
+    ctx.strokeStyle=q.c;ctx.lineWidth=1.5;ctx.strokeRect(x,y,58,26);
+    ctx.fillStyle=q.c;ctx.font='9px monospace';ctx.fillText(q.n,x+8,y+17);
+    // confidence bar
+    const conf=0.5+0.45*Math.abs(Math.sin(t*0.0025+i*1.4));
+    ctx.fillStyle=q.c;ctx.globalAlpha=0.8;
+    ctx.fillRect(x,y+30,58*conf,5);
+    ctx.globalAlpha=1;
+  });
+  // REA note
+  ctx.fillStyle='#00cec9';ctx.font='9px monospace';
+  ctx.fillText('REA: System0 runs free  ·  System1 routes  ·  System2 only on boundary',8,H*0.78);
+  ctx.fillStyle='#00ff41';ctx.font='10px monospace';
+  ctx.fillText('one pass → parallel typed decisions  (no generation loop)',8,H-5);
+}
+
+
+function drawBeyond(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Central fusion core
+  ctx.beginPath();ctx.arc(W/2,H/2,18,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,255,65,0.35)';ctx.fill();
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=2.5;ctx.stroke();
+  ctx.fillStyle='#00ff41';ctx.font='9px monospace';ctx.textAlign='center';
+  ctx.fillText('FUSION',W/2,H/2+3);
+  // Orbiting capability nodes
+  const nodes=[
+    {l:'Jev',c:'#00ff41'},{l:'REA',c:'#00cec9'},{l:'JEPA',c:'#7ee787'},
+    {l:'SSM',c:'#58a6ff'},{l:'MoE',c:'#d2a8ff'},{l:'PLIS',c:'#ff7b72'}
+  ];
+  nodes.forEach((n,i)=>{
+    const a=i/nodes.length*Math.PI*2 + t*0.0012;
+    const r=38+8*Math.sin(t*0.003+i);
+    const x=W/2+Math.cos(a)*r, y=H/2+Math.sin(a)*r;
+    ctx.beginPath();ctx.moveTo(W/2,H/2);ctx.lineTo(x,y);
+    ctx.strokeStyle=`rgba(0,206,201,0.25)`;ctx.lineWidth=1;ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,20,15,0.9)';ctx.fill();
+    ctx.strokeStyle=n.c;ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle=n.c;ctx.font='8px monospace';ctx.fillText(n.l,x,y+3);
+  });
+  // Speed / Accuracy / Capability arcs
+  ctx.strokeStyle='rgba(0,255,65,0.15)';ctx.lineWidth=8;
+  ctx.beginPath();ctx.arc(W/2,H/2,58,0,Math.PI*1.6);ctx.stroke();
+  ctx.strokeStyle='#00ff41';ctx.lineWidth=3;
+  const prog=(0.5+0.5*Math.sin(t*0.002));
+  ctx.beginPath();ctx.arc(W/2,H/2,58,0,Math.PI*1.6*prog);ctx.stroke();
+  ctx.textAlign='left';
+  ctx.fillStyle='#00ff41';ctx.font='9px monospace';
+  ctx.fillText('merge → extract → beyond  (speed · accuracy · capability)',8,H-5);
+}
+
+function drawPLIS(ctx,W,H,t){
+  ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+  // Expanding instantaneous rings
+  const phase=(t*0.0009)%1;
+  for(let r=0;r<7;r++){
+    const radius=6+r*12+phase*22;
+    const alpha=Math.max(0,0.6-r*0.09-phase*0.35);
+    ctx.beginPath();ctx.arc(W/2,H/2,radius,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(0,255,65,${alpha})`;ctx.lineWidth=1.8;ctx.stroke();
+  }
+  // orbiting data points that are "already present"
+  for(let i=0;i<28;i++){
+    const a=i/28*Math.PI*2 + t*0.0008;
+    const r=8+i*1.1;
+    ctx.beginPath();ctx.arc(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r,2.2,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,206,201,${0.45+0.5*Math.sin(t*0.003+i)})`;ctx.fill();
+  }
+  // center core
+  ctx.beginPath();ctx.arc(W/2,H/2,10,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,255,65,0.7)';ctx.fill();
+  ctx.strokeStyle='#00cec9';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#00ff41';ctx.font='bold 11px monospace';ctx.textAlign='center';
+  ctx.fillText('INSTANT FULL MAP',W/2,H/2+4);
+  ctx.textAlign='left';
+  ctx.font='9px monospace';ctx.fillText('all logical state present at once — zero sequential weight steps',8,H-5);
+}
+
+const animMap={
+  classical:drawClassical, beyond2:"DATA/WEIGHTS: pure logical operators, sparse predictive masks, typed memory slots, zero-copy buses, confidence gates, error-only gradients. Hardware stays outside the decision path.",
+  classicalml:drawClassical, vision:drawVision, recurrent:drawRecurrent,
+  transformer:drawTransformer, ssm:drawSSM, generative:drawGen,
+  boltzmann:drawBoltz, gnn:drawGNN, spiking:drawSpike, hybrid:drawHybrid,
+  systemone:drawSystemOne, beyond:drawBeyond, plis:drawPLIS
+};
+
+const processText={
+  classical:"DATA/WEIGHTS: input vector → weighted sum (W·x + b) → activation σ → next layer. Moving dots = activations traveling along synaptic weight lines.",
+  vision:"DATA/WEIGHTS: image grid scanned by shared kernel (cyan box). Right panels = feature maps produced by convolution weights.",
+  recurrent:"DATA/WEIGHTS: x_t enters; h_t = f(W_h·h_{t-1} + W_x·x_t). Arc = recurrent weight matrix carrying memory across time steps.",
+  transformer:"DATA/WEIGHTS: Q,K,V projections; attention matrix = softmax(QKᵀ/√d); output = Attn·V. All token positions compute in parallel.",
+  ssm:"DATA/WEIGHTS: continuous state evolves h′=Ah+Bx. Vertical bars = selective (input-dependent) parameters controlling what is written/read.",
+  generative:"DATA/WEIGHTS: pure noise is iteratively refined by the learned reverse (denoising) network until structure appears.",
+  boltzmann:"DATA/WEIGHTS: energy landscape E=−Σ w_ij s_i s_j. Particles relax into attractor basins defined by the weight matrix.",
+  gnn:"DATA/WEIGHTS: messages m_ij travel along edges; each node aggregates neighbor messages with learned edge/node weights.",
+  spiking:"DATA/WEIGHTS: membrane potential integrates incoming weighted spikes; neuron fires when V exceeds threshold θ (sparse events).",
+  hybrid:"DATA/WEIGHTS: local CNN path (shared kernels) + global attention path; fusion layer mixes both streams into one representation.",
+  systemone:"DATA/WEIGHTS: shared state encoded once → parallel typed heads (Choice/Score/Noul/Router) return calibrated probs in a single pass. REA never blocks running policy.",
+  beyond2:"DATA/WEIGHTS: pure logical operators, sparse predictive masks, typed memory slots, zero-copy buses, confidence gates, error-only gradients. Hardware stays outside the decision path.",
+  classicalml:"DATA/WEIGHTS: classical statistical / geometric / ensemble rules. No deep weight matrices — closed-form, impurity splits, distances, or sequential residual fits.",
+  beyond:"DATA/WEIGHTS: multi-architecture fusion core. Orbiting modules (Jev/REA/JEPA/SSM/MoE/PLIS) continuously exchange state; only the fused decision/result is emitted. Max speed + accuracy + capability.",
+  plis:"DATA/WEIGHTS: no sequential weight stepping — the entire logical state is instantiated at once (instant complete mapping)."
+}
+
+
+
+// Architecture data with DETAILED descriptions
+
+// Full structured engineering systems for every architecture
+
+// ===== FULL UPGRADE: every architecture has complete engineering system + logic steps =====
+const engMap = {
+1:{core:"Linear threshold unit",layers:"Input weights → Weighted sum → Hard threshold",iface:"Vector → binary class",const:"Linearly separable only",flow:"x → w·x+b → sign → class",meta:["classic","O(d)","online"],steps:[{t:"Receive x",d:"Feature vector in"},{t:"Weighted sum",d:"w·x + b"},{t:"Threshold",d:"Hard decision boundary"}]},
+2:{core:"Universal approximator via layered nonlinearities",layers:"Input → Hidden×L → Output",iface:"Dense tensors",const:"Depth needs residual/careful init",flow:"x → W1x+b1 → σ → … → ŷ",meta:["tabular","prod","backprop"],steps:[{t:"Forward",d:"Dense layers"},{t:"Nonlinearity",d:"ReLU/σ per layer"},{t:"Backprop",d:"Update all weights"}]},
+3:{core:"Local radial kernels around prototypes",layers:"Input → RBF hidden → Linear readout",iface:"Centers + widths",const:"Curse of dimensionality",flow:"x → φ(||x−c||) → Σαφ → y",meta:["local","interp"],steps:[{t:"Distance",d:"||x−c_i||"},{t:"RBF",d:"Gaussian response"},{t:"Readout",d:"Linear mix of bases"}]},
+4:{core:"Distance-to-prototype classification",layers:"Prototypes → Distance → Assignment",iface:"Feature vectors",const:"Prototype placement",flow:"x → ||x−p|| → nearest/soft",meta:["metric"],steps:[{t:"Embed",d:"Feature space"},{t:"Distance",d:"To all prototypes"},{t:"Assign",d:"Nearest or soft label"}]},
+5:{core:"Random hidden + closed-form readout",layers:"Random projection → Linear solve",iface:"Fast train",const:"Random feature quality",flow:"x → random φ → β via LS",meta:["ELM","fast-train"],steps:[{t:"Random map",d:"Fixed random hidden"},{t:"Solve",d:"Least-squares β"},{t:"Predict",d:"φ(x)·β"}]},
+6:{core:"Deep stack of nonlinear layers",layers:"Many dense/conv stages",iface:"High-capacity function",const:"Optimization difficulty",flow:"x → deep f_θ(x) → ŷ",meta:["deep"],steps:[{t:"Stack",d:"Many layers"},{t:"Represent",d:"Hierarchical features"},{t:"Decide",d:"Final head"}]},
+7:{core:"Shared local kernels + hierarchy",layers:"Conv → Act → Pool → … → Head",iface:"NCHW image",const:"Locality bias",flow:"Image → kernels → maps → class",meta:["vision","prod"],steps:[{t:"Convolve",d:"Shared kernels slide"},{t:"Pool",d:"Downsample"},{t:"Head",d:"Classify/detect"}]},
+8:{core:"Residual skips enable extreme depth",layers:"Conv blocks + identity shortcuts",iface:"Image tensors",const:"Still spatial bias",flow:"x → F(x)+x → next",meta:["vision","deep","prod"],steps:[{t:"Block",d:"F(x) residual"},{t:"Skip",d:"Add identity"},{t:"Stage",d:"Next residual stage"}]},
+9:{core:"Dense connectivity between layers",layers:"Each layer sees all preceding",iface:"Feature reuse",const:"Memory growth",flow:"x → [x, F1, F2, …]",meta:["vision"],steps:[{t:"Concat",d:"All prior maps"},{t:"Transform",d:"New features"},{t:"Grow",d:"Channel growth"}]},
+10:{core:"Inception multi-scale parallel paths",layers:"1×1 / 3×3 / 5×5 / pool parallel",iface:"Multi-scale features",const:"Design complexity",flow:"Parallel filters → concat",meta:["vision"],steps:[{t:"Split",d:"Multi kernel sizes"},{t:"Parallel",d:"Concurrent paths"},{t:"Merge",d:"Concatenate"}]},
+11:{core:"Depthwise + pointwise factorization",layers:"DW conv → PW 1×1",iface:"Mobile tensors",const:"Accuracy vs latency tradeoff",flow:"Depthwise → Pointwise → out",meta:["edge","mobile"],steps:[{t:"Depthwise",d:"Per-channel spatial"},{t:"Pointwise",d:"1×1 channel mix"},{t:"Emit",d:"Efficient features"}]},
+12:{core:"MobileNet-family efficient blocks",layers:"Inverted residuals + linear bottlenecks",iface:"On-device images",const:"Quantization sensitive",flow:"Expand → DW → Project",meta:["edge","prod"],steps:[{t:"Expand",d:"1×1 widen"},{t:"DW",d:"Spatial filter"},{t:"Project",d:"Narrow linear"}]},
+13:{core:"Encoder–decoder with skip links",layers:"Down path → Bottleneck → Up + skips",iface:"Dense prediction",const:"Memory for skips",flow:"Encode → decode + skip fuse → mask",meta:["seg","medical","prod"],steps:[{t:"Encode",d:"Multi-scale down"},{t:"Bridge",d:"Bottleneck"},{t:"Decode",d:"Up + skip concat"}]},
+14:{core:"Top-down + lateral multi-scale fusion",layers:"Bottom-up → Top-down → Lateral",iface:"Pyramid features",const:"Alignment cost",flow:"C2–C5 → P2–P5 pyramid",meta:["detect","prod"],steps:[{t:"Bottom-up",d:"Backbone stages"},{t:"Top-down",d:"Upsample semantics"},{t:"Lateral",d:"Fuse levels"}]},
+15:{core:"Vector capsules + dynamic routing",layers:"Primary capsules → Routing → Class capsules",iface:"Pose-aware parts",const:"Compute heavy, limited scale",flow:"u → routing softmax → v capsules",meta:["research"],steps:[{t:"Capsule",d:"Vector entity"},{t:"Route",d:"Dynamic agreement"},{t:"Pose",d:"Equivariant output"}]},
+16:{core:"Global self-attention over patches",layers:"Patch embed → Transformer × N → Head",iface:"Patch tokens",const:"O(n²) tokens",flow:"Image → patches → Attn → rep",meta:["vision","SOTA","prod"],steps:[{t:"Patch",d:"Tokenize image"},{t:"Attend",d:"Global mixing"},{t:"Pool",d:"CLS / mean head"}]},
+17:{core:"Hierarchical shifted windows",layers:"Window Attn → Shift → Merge stages",iface:"Multi-scale tokens",const:"Window design",flow:"Local windows + shift → hierarchy",meta:["vision","prod"],steps:[{t:"Window",d:"Local attention"},{t:"Shift",d:"Cross-window"},{t:"Merge",d:"Downsample stage"}]},
+18:{core:"Spatially-specific channel-agnostic kernels",layers:"Involution ops",iface:"Location-aware filters",const:"Niche adoption",flow:"Spatial kernel per location",meta:["research"],steps:[{t:"Generate",d:"Spatial kernel"},{t:"Apply",d:"Location-specific"},{t:"Mix",d:"Channel agnostic"}]},
+19:{core:"Single-shot grid of boxes + classes",layers:"Backbone → Neck → Detect heads",iface:"Image → boxes",const:"Assignment / NMS",flow:"Features → grid preds → NMS",meta:["detect","realtime","prod"],steps:[{t:"Backbone",d:"Features"},{t:"Head",d:"Box + class grid"},{t:"NMS",d:"Final detections"}]},
+20:{core:"Shared weights over time + hidden state",layers:"Input + recurrent → hidden → out",iface:"Sequences",const:"Vanishing gradients",flow:"h_t = f(Wh_{t-1}+Ux_t)",meta:["seq","classic"],steps:[{t:"Input x_t",d:"Current token/frame"},{t:"Recurrent",d:"Mix with h_{t-1}"},{t:"Emit h_t",d:"State + output"}]},
+21:{core:"Gated cell protects long dependencies",layers:"Input/Forget/Output gates + cell",iface:"Long sequences",const:"Sequential compute",flow:"gates → c_t → h_t",meta:["seq","speech","prod"],steps:[{t:"Gates",d:"i,f,o from x,h"},{t:"Cell",d:"c_t update"},{t:"Hidden",d:"h_t = o·tanh(c)"}]},
+22:{core:"Update + reset gates (simpler LSTM)",layers:"z,r gates → interpolated h",iface:"Sequences",const:"Slightly less capacity",flow:"z,r → h_t mix",meta:["seq","efficient"],steps:[{t:"Reset",d:"r gate"},{t:"Update",d:"z gate"},{t:"Interp",d:"h_t from candidate"}]},
+23:{core:"Forward + backward full context",layers:"Bi-directional recurrent",iface:"Non-causal sequences",const:"Not for online",flow:"→h + ←h → concat",meta:["nlp"],steps:[{t:"Forward",d:"Left-to-right"},{t:"Backward",d:"Right-to-left"},{t:"Merge",d:"Concat context"}]},
+24:{core:"Fixed random reservoir + trained readout",layers:"Reservoir dynamics → Linear read",iface:"Fast train",const:"Reservoir design",flow:"x → fixed RNN → W_out y",meta:["reservoir"],steps:[{t:"Drive",d:"Input into reservoir"},{t:"Dynamics",d:"Fixed recurrent"},{t:"Read",d:"Train only readout"}]},
+25:{core:"Spiking reservoir + trained readout",layers:"Liquid states → Readout",iface:"Event / spike input",const:"Neuromorphic mapping",flow:"spikes → liquid → read",meta:["neuromorphic"],steps:[{t:"Spike in",d:"Events"},{t:"Liquid",d:"Spiking dynamics"},{t:"Readout",d:"Trained linear"}]},
+26:{core:"Controller + differentiable external memory",layers:"Controller → Read/Write heads → Memory",iface:"Tape-like memory",const:"Hard to train",flow:"controller ↔ memory R/W",meta:["memory","research"],steps:[{t:"Controller",d:"Issue commands"},{t:"Address",d:"Content/location"},{t:"R/W",d:"Memory ops"}]},
+27:{core:"Advanced memory addressing + allocation",layers:"Controller + temporal links + allocation",iface:"Complex memory",const:"Complex training",flow:"content + location + alloc",meta:["memory","research"],steps:[{t:"Address",d:"Content + location"},{t:"Allocate",d:"Free slots"},{t:"Link",d:"Temporal order"}]},
+28:{core:"Exponential gating + matrix memory",layers:"sLSTM / mLSTM blocks",iface:"Long sequences",const:"Newer ecosystem",flow:"exp gates + matrix state",meta:["2024+","LM"],steps:[{t:"Gate",d:"Exponential gates"},{t:"Matrix",d:"mLSTM state"},{t:"Mix",d:"Block output"}]},
+29:{core:"Scaled dot-product self-attention + FFN",layers:"MHA → AddNorm → FFN → AddNorm",iface:"Token sequences",const:"O(n²)",flow:"QKV → Attn → FFN",meta:["nlp","prod","foundation"],steps:[{t:"QKV",d:"Linear projections"},{t:"Attend",d:"softmax(QKᵀ/√d)V"},{t:"FFN",d:"Per-token MLP"}]},
+30:{core:"Soft alignment between sequences",layers:"Encoder states → scores → context",iface:"Seq2seq",const:"Superseded by self-attn",flow:"score → α → context vector",meta:["alignment"],steps:[{t:"Score",d:"h_i vs s_j"},{t:"Softmax",d:"Alignment weights"},{t:"Context",d:"Weighted sum"}]},
+31:{core:"Segment recurrence + relative positions",layers:"Transformer-XL recurrence",iface:"Long docs",const:"Segment design",flow:"cache prev segment → relative attn",meta:["long"],steps:[{t:"Cache",d:"Prev segment"},{t:"Relative",d:"Position bias"},{t:"Attend",d:"Extended context"}]},
+32:{core:"Sliding window + global tokens",layers:"Local window + global attn",iface:"Long documents",const:"Window size tradeoff",flow:"window + global → sparse attn",meta:["long","nlp"],steps:[{t:"Window",d:"Local context"},{t:"Global",d:"Special tokens"},{t:"Sparse",d:"Efficient matrix"}]},
+33:{core:"Random + window + global sparse pattern",layers:"BigBird sparse attention",iface:"Very long seq",const:"Pattern design",flow:"three sparse components",meta:["long"],steps:[{t:"Random",d:"Random links"},{t:"Window",d:"Local"},{t:"Global",d:"Key tokens"}]},
+34:{core:"FAVOR+ random features ≈ softmax",layers:"Performer linear attention",iface:"Long sequences",const:"Approximation quality",flow:"random features → linear attn",meta:["efficient"],steps:[{t:"Features",d:"Random map"},{t:"Linear",d:"Q',K' kernels"},{t:"Attn",d:"O(n) attention"}]},
+35:{core:"Conditional expert routing for sparse compute",layers:"Router → Top-k experts → Combine",iface:"Same as dense",const:"Load balance",flow:"token → router → sparse experts",meta:["sparse","scale","prod"],steps:[{t:"Route",d:"Expert scores"},{t:"Select",d:"Top-k experts"},{t:"Combine",d:"Weighted sum"}]},
+36:{core:"Efficient attention variants / linearizers",layers:"Kernel / low-rank / sparse attn",iface:"Long context",const:"Quality vs speed",flow:"approx attention → FFN",meta:["efficient"],steps:[{t:"Approx",d:"Kernel/low-rank"},{t:"Mix",d:"Efficient context"},{t:"FFN",d:"Standard"}]},
+37:{core:"Selective continuous state-space",layers:"Input proj → Selective SSM → Out",iface:"Linear-time long seq",const:"Tooling maturity",flow:"x → (Δ,B,C) → h'=Ah+Bx → y",meta:["linear","long","prod"],steps:[{t:"Select",d:"Input-dependent Δ,B,C"},{t:"Evolve",d:"Continuous state"},{t:"Read",d:"y = Ch"}]},
+38:{core:"Structured state space for long range",layers:"S4 / Hippo-inspired SSM",iface:"Long signals",const:"Complex init",flow:"HiPPO → SSM → conv/recurrent",meta:["long","signal"],steps:[{t:"Init",d:"HiPPO structure"},{t:"SSM",d:"State evolve"},{t:"View",d:"Conv or recurrent"}]},
+39:{core:"Mamba-style selective SSM blocks",layers:"Selective SSM + conv + gate",iface:"Language / audio / genomics",const:"Still evolving",flow:"selective scan → gated out",meta:["Mamba","prod"],steps:[{t:"Project",d:"Input splits"},{t:"Scan",d:"Selective SSM"},{t:"Gate",d:"Output gate"}]},
+40:{core:"Linear RNNs / state space hybrids",layers:"Linear recurrent units",iface:"Fast sequences",const:"Expressivity limits",flow:"linear state update",meta:["efficient"],steps:[{t:"Linear",d:"State transition"},{t:"Input",d:"Add drive"},{t:"Read",d:"Output map"}]},
+41:{core:"Edge-optimized sequential models",layers:"Tiny RNN/SSM/1D-CNN",iface:"On-device streams",const:"Capacity",flow:"stream → small state → act",meta:["edge"],steps:[{t:"Sense",d:"Stream in"},{t:"State",d:"Tiny update"},{t:"Act",d:"Local decision"}]},
+42:{core:"Efficient long-context sequence models",layers:"Hybrid SSM/Attn/MoE",iface:"Long context apps",const:"Routing complexity",flow:"long x → efficient mix → y",meta:["long","efficient"],steps:[{t:"Chunk",d:"Long input"},{t:"Efficient mix",d:"SSM/sparse"},{t:"Head",d:"Task output"}]},
+43:{core:"Encoder–decoder bottleneck reconstruction",layers:"Encoder → Latent → Decoder",iface:"Any vector/map",const:"Bottleneck capacity",flow:"x → z → x̂",meta:["unsup"],steps:[{t:"Encode",d:"Compress to z"},{t:"Latent",d:"Bottleneck"},{t:"Decode",d:"Reconstruct"}]},
+44:{core:"Probabilistic latent + KL regularizer",layers:"Enc → μ,σ → Sample → Dec",iface:"Generative latent",const:"Posterior collapse",flow:"q(z|x) → z → p(x|z)",meta:["gen","latent"],steps:[{t:"Encode",d:"μ,σ"},{t:"Sample",d:"z ~ q"},{t:"Decode",d:"p(x|z)"}]},
+45:{core:"Denoising as pretext for representation",layers:"Corrupt → Encode → Reconstruct clean",iface:"Self-supervised",const:"Corruption design",flow:"x̃ → enc → clean x",meta:["SSL"],steps:[{t:"Corrupt",d:"Noise/mask"},{t:"Encode",d:"Representation"},{t:"Restore",d:"Predict clean"}]},
+46:{core:"Sparse activity penalties for interpretable codes",layers:"Encoder + sparsity penalty → Dec",iface:"Sparse codes",const:"Hyperparameter sensitivity",flow:"x → sparse z → x̂",meta:["interpret"],steps:[{t:"Encode",d:"Overcomplete"},{t:"Sparsify",d:"Penalty / lifetime"},{t:"Decode",d:"Reconstruct"}]},
+47:{core:"Adversarial generator vs discriminator",layers:"G(z) vs D(x)",iface:"Noise → samples",const:"Instability, mode collapse",flow:"z → G → fake; D real/fake",meta:["gen"],steps:[{t:"Generate",d:"G(z)"},{t:"Discriminate",d:"D scores"},{t:"Adversary",d:"Minimax update"}]},
+48:{core:"Conditional / controllable generation",layers:"G(z,c) conditioned",iface:"Class/text/image condition",const:"Condition strength",flow:"(z,c) → G → sample",meta:["gen","control"],steps:[{t:"Condition",d:"c embedding"},{t:"Generate",d:"G(z,c)"},{t:"Align",d:"Match condition"}]},
+49:{core:"Iterative denoising of noise to data",layers:"Noise schedule → Denoiser → Decode",iface:"Noise + cond → sample",const:"Step count / distillation",flow:"x_T → … → x_0",meta:["gen","prod","SOTA"],steps:[{t:"Noise",d:"x_T ~ N"},{t:"Denoise",d:"Learned reverse"},{t:"Sample",d:"x_0 clean"}]},
+50:{core:"Video / temporal generative models",layers:"Temporal denoiser or auto-regressive",iface:"Video tensors",const:"Compute + memory",flow:"noise/video → temporal gen",meta:["video","gen"],steps:[{t:"Temporal",d:"Time-aware model"},{t:"Generate",d:"Frame sequence"},{t:"Coherence",d:"Temporal consistency"}]},
+51:{core:"Explicit density / flow / autoregressive",layers:"Invertible or factored density",iface:"Exact likelihood",const:"Architecture constraints",flow:"x → log p(x) tractable",meta:["density"],steps:[{t:"Factor",d:"Density path"},{t:"Compute",d:"log-likelihood"},{t:"Sample",d:"Invertible or AR"}]},
+52:{core:"3D-aware generative models",layers:"NeRF / Gaussian / 3D GAN family",iface:"3D scenes / objects",const:"View consistency cost",flow:"latent → 3D rep → render",meta:["3d","gen"],steps:[{t:"Latent",d:"3D code"},{t:"Represent",d:"NeRF/Gaussians"},{t:"Render",d:"Novel views"}]},
+53:{core:"Energy minima as associative memory",layers:"Symmetric W → energy descent",iface:"Pattern completion",const:"Spurious attractors",flow:"s → E(s) → attractor",meta:["associative"],steps:[{t:"Clamp",d:"Partial pattern"},{t:"Descend",d:"Energy minimize"},{t:"Recall",d:"Attractor state"}]},
+54:{core:"Stochastic recurrent generative energy model",layers:"Visible + hidden stochastic units",iface:"Binary patterns",const:"Slow sampling",flow:"Gibbs / energy → samples",meta:["research"],steps:[{t:"Energy",d:"Define E"},{t:"Sample",d:"Stochastic updates"},{t:"Learn",d:"Approx gradients"}]},
+55:{core:"Bipartite visible–hidden RBM",layers:"Visible ↔ Hidden (no lateral)",iface:"CD training",const:"Limited depth",flow:"v ↔ h contrastive",meta:["classic"],steps:[{t:"Up",d:"v → h"},{t:"Down",d:"h → v recon"},{t:"CD",d:"Contrastive update"}]},
+56:{core:"Stacked RBMs then fine-tune",layers:"Greedy layerwise → Optional backprop",iface:"Deep generative init",const:"Largely historical",flow:"RBM stack → fine-tune",meta:["classic","historical"],steps:[{t:"Layerwise",d:"Train RBM"},{t:"Stack",d:"Next RBM on hidden"},{t:"Fine-tune",d:"Optional supervised"}]},
+57:{core:"Undirected multi-layer Boltzmann",layers:"Deep undirected energy",iface:"Rich generative",const:"Very hard to train",flow:"multi-layer energy model",meta:["research"],steps:[{t:"Energy",d:"Deep undirected"},{t:"Infer",d:"Approximate posteriors"},{t:"Learn",d:"Difficult gradients"}]},
+58:{core:"Message passing on graphs",layers:"MSG → AGG → UPD → READOUT",iface:"Nodes/edges/features",const:"Over-smoothing",flow:"m_ij → aggregate → h'",meta:["graph","prod"],steps:[{t:"Message",d:"m_ij = MSG(h_i,h_j)"},{t:"Aggregate",d:"Pool neighbors"},{t:"Update",d:"h_i ← UPD"}]},
+59:{core:"Spectral/spatial graph convolution",layers:"Normalized aggregate + transform",iface:"Graph signals",const:"Homophily bias",flow:"H' = σ(Â H W)",meta:["graph"],steps:[{t:"Normalize",d:"Â adjacency"},{t:"Aggregate",d:"Neighbor features"},{t:"Transform",d:"Weight + act"}]},
+60:{core:"Attention over graph neighbors",layers:"GAT attention coefficients",iface:"Weighted neighbors",const:"Compute on dense graphs",flow:"α_ij → weighted aggregate",meta:["graph"],steps:[{t:"Score",d:"Attention e_ij"},{t:"Softmax",d:"α_ij"},{t:"Aggregate",d:"Weighted sum"}]},
+61:{core:"Sample + aggregate inductive GNN",layers:"Neighbor sample → Aggregate → Update",iface:"Large / dynamic graphs",const:"Sample variance",flow:"sample N(v) → AGG → h",meta:["graph","prod"],steps:[{t:"Sample",d:"Fixed-size neighbors"},{t:"Aggregate",d:"Mean/pool/LSTM"},{t:"Update",d:"Inductive embed"}]},
+62:{core:"General message-passing framework",layers:"MSG + UPD + READOUT abstraction",iface:"Molecules / graphs",const:"Design of MSG/UPD",flow:"general MPNN template",meta:["chemistry","graph"],steps:[{t:"MSG",d:"Edge messages"},{t:"UPD",d:"Node update"},{t:"Readout",d:"Graph-level"}]},
+63:{core:"Event-driven sparse spikes",layers:"Integrate → Threshold → Reset",iface:"Spike trains / events",const:"Training difficulty",flow:"V += w·s → fire if >θ",meta:["neuromorphic","edge"],steps:[{t:"Integrate",d:"Weighted spikes"},{t:"Threshold",d:"V > θ?"},{t:"Fire/Reset",d:"Emit + reset"}]},
+64:{core:"Stable categories while remaining plastic",layers:"Resonance / match → Orient / learn",iface:"Incremental classes",const:"Vigilance tuning",flow:"match → resonate or new category",meta:["lifelong"],steps:[{t:"Match",d:"Compare input"},{t:"Vigilance",d:"Accept or reject"},{t:"Learn",d:"Update or new node"}]},
+65:{core:"Topology-preserving competitive map",layers:"Competitive grid + neighborhood",iface:"2D map of data",const:"Grid size / learning rate",flow:"BMU → neighborhood update",meta:["viz"],steps:[{t:"Compete",d:"Best matching unit"},{t:"Neighbor",d:"Topological update"},{t:"Map",d:"Preserve topology"}]},
+66:{core:"Supervised prototype adaptation",layers:"Prototypes move toward/away",iface:"Interpretable classes",const:"Prototype count",flow:"winner → pull/push",meta:["interpretable"],steps:[{t:"Winner",d:"Nearest prototype"},{t:"Pull/Push",d:"Label-dependent"},{t:"Decide",d:"Nearest label"}]},
+67:{core:"Shared-weight twins on pairs",layers:"Twin encoders → Distance/metric",iface:"Pairs / triples",const:"Pair mining",flow:"(x1,x2) → ||f1−f2||",meta:["metric","prod"],steps:[{t:"Encode",d:"Shared f(x)"},{t:"Distance",d:"Metric head"},{t:"Loss",d:"Contrastive/triplet"}]},
+68:{core:"Continuous-depth ODE dynamics",layers:"ODE solver as depth",iface:"Irregular time / continuous",const:"Solver cost",flow:"dh/dt = f_θ(h,t)",meta:["continuous"],steps:[{t:"Define",d:"f_θ dynamics"},{t:"Solve",d:"ODE integration"},{t:"Adjoint",d:"Memory-efficient grad"}]},
+69:{core:"PDE residual + BCs in the loss",layers:"NN as surrogate field",iface:"Coordinates → field",const:"Hard PDEs",flow:"u_θ → residual(PDE)+BC",meta:["physics","sim"],steps:[{t:"Collocate",d:"Sample domain"},{t:"Residual",d:"PDE operator"},{t:"BC/IC",d:"Boundary loss"}]},
+70:{core:"Learn operators between function spaces",layers:"Branch/Trunk or Fourier operator",iface:"Function → function",const:"Operator data needed",flow:"input func → operator net → output func",meta:["physics","mesh-free"],steps:[{t:"Encode",d:"Input function"},{t:"Operator",d:"Learn mapping"},{t:"Decode",d:"Output function"}]},
+71:{core:"Local conv bias + global attention",layers:"Conv stem + Transformer stages / fusion",iface:"Images / video",const:"Design space large",flow:"local ↔ global → fused",meta:["hybrid","vision"],steps:[{t:"Local",d:"CNN features"},{t:"Global",d:"Attention tokens"},{t:"Fuse",d:"Combined rep"}]},
+72:{core:"Contrastive / generative multi-modal alignment",layers:"Vision enc + Text enc + shared space",iface:"Image-text (and more)",const:"Data scale",flow:"(I,T) → aligned space",meta:["multimodal","prod"],steps:[{t:"Encode",d:"Each modality"},{t:"Align",d:"Contrastive/gen"},{t:"Use",d:"Retrieval / gen"}]},
+73:{core:"Hierarchical nested modules",layers:"Nested optimization / multi-scale modules",iface:"Multi-level abstraction",const:"Research stage",flow:"inner loops → outer abstraction",meta:["research"],steps:[{t:"Inner",d:"Local optimize"},{t:"Nest",d:"Higher module"},{t:"Abstract",d:"Multi-scale"}]},
+74:{core:"Neural + symbolic + evolutionary search",layers:"Neuro-symbolic hybrid + evo",iface:"Programs / rules + nets",const:"Search cost",flow:"neural propose → symbolic verify → evo",meta:["neuro-symbolic"],steps:[{t:"Propose",d:"Neural candidate"},{t:"Verify",d:"Symbolic check"},{t:"Evolve",d:"Search better"}]},
+75:{core:"Pure logical compute; hardware never intervenes",layers:"L1 Instant Map → L2 State Field → L3 Transform → L4 Result → L5 Optional Render",iface:"Any input → complete logical result",const:"Ideal; physical ≈ PILS",flow:"Input ↦ instant full state → pure logical ops → result exists",meta:["ideal","zero-hardware-compute","frictionless"],steps:[{t:"Instant Map",d:"Lossless presence of all data"},{t:"State Field",d:"Entire logical field present"},{t:"Transform",d:"Pure operators only"},{t:"Result",d:"Complete answer exists"},{t:"Render?",d:"Optional external only"}]},
+76:{core:"Single-pass typed probabilistic decisions",layers:"Shared state encoder → Parallel typed heads → Calibration",iface:"State + schemas → typed probs",const:"Schema must be known",flow:"State → one encode → all questions parallel → calibrated",meta:["System-One","fast","2026"],steps:[{t:"Encode",d:"Shared state once"},{t:"Heads",d:"Choice/Score/Noul parallel"},{t:"Calibrate",d:"Typed probabilities"}]},
+77:{core:"Async brain-cerebellum; never block running policy",layers:"Sys0 reactive · Sys1 router+memory · Sys2 judge",iface:"Policies + boundaries + budget",const:"Boundary design critical",flow:"Sys0 runs → boundary → router → escalate only if needed",meta:["embodied","async","2026"],steps:[{t:"Sys0",d:"Reactive policy free"},{t:"Boundary",d:"Sys1 checks route memory"},{t:"Escalate?",d:"Sys2 only if needed"},{t:"Resume",d:"Never block Sys0"}]},
+78:{core:"Predict representations, not pixels/tokens",layers:"Context enc · Target enc (EMA) · Predictor",iface:"Context → target embedding",const:"Control still research",flow:"visible → predict target emb → distance",meta:["world-model","SSL"],steps:[{t:"Context",d:"Encode visible"},{t:"Predict",d:"Guess target emb"},{t:"Loss",d:"Distance in emb space"}]},
+79:{core:"Any backbone → typed decision model",layers:"Backbone + pointer/logit/LoRA head",iface:"Jev-style interface",const:"Calibration quality",flow:"State+options → backbone → typed probs",meta:["open","decision"],steps:[{t:"Backbone",d:"Encode state"},{t:"Head",d:"Typed readout"},{t:"Probs",d:"Calibrated options"}]},
+80:{core:"Jev decisions × REA routing × PLIS mapping",layers:"Instant Map → State → Typed heads + Route memory → Select",iface:"State → decision + route in one logical step",const:"Route memory quality",flow:"Map → State → (Jev ∥ REA) → engine/action",meta:["control-plane","ASI","zero-friction"],steps:[{t:"Instant Map",d:"PLIS lossless presence"},{t:"Typed decide",d:"Jev heads parallel"},{t:"Route",d:"REA memory selects"},{t:"Act",d:"Zero-friction handoff"}]},
+81:{core:"Predict almost everything; process only errors",layers:"World model → Inside-out predict → Sparse MoE verify → Error boundary",iface:"Streams; only deltas leave",const:"World-model accuracy bottleneck",flow:"Predict field → sparse verify → emit errors only",meta:["100TB/s","sparse","PILS"],steps:[{t:"Predict",d:"World model forecasts field"},{t:"Verify",d:"Sparse MoE checks uncertain"},{t:"Emit",d:"Only prediction errors"},{t:"Update",d:"Close the loop"}]},
+82:{core:"World-model futures + typed decisions on them",layers:"JEPA predictor + Attention + Jev heads on futures",iface:"History → futures + choices",const:"Long-horizon error",flow:"Context → future reps → typed decisions",meta:["planning","forecast+choose"],steps:[{t:"Forecast",d:"Predict future embeddings"},{t:"Attend",d:"Mix futures globally"},{t:"Decide",d:"Typed heads on futures"},{t:"Plan",d:"Coherent action"}]},
+83:{core:"Event-driven sparsity + pure logical inter-event fabric",layers:"Event front-end → GNN fabric → REA Sys0 → PLIS rules between events",iface:"Events → logical actions",const:"Event representation",flow:"Event → spike → message → policy → logical idle",meta:["edge","always-on","ultra-low-power"],steps:[{t:"Event",d:"Spike/sensor in"},{t:"Message",d:"GNN fabric update"},{t:"Policy",d:"Sys0 reacts"},{t:"Idle",d:"Pure logical fabric until next event"}]},
+84:{core:"Multi-scale hybrids under one typed logical control plane",layers:"CNN-Transformer stem → Nested/MoE → System-One heads → PLIS discipline",iface:"Vision/language/control/logic unified",const:"Unified training complexity",flow:"Multi-modal → multi-scale → experts → typed control (no hardware in decision)",meta:["unified","multi-domain","control"],steps:[{t:"Features",d:"Multi-scale CNN+Transformer"},{t:"Experts",d:"MoE + nested modules"},{t:"Decide",d:"System-One typed heads"},{t:"Discipline",d:"PLIS: hardware never in decision path"}]},
+85:{core:"Ordinary least squares linear fit",layers:"Features -> Linear weights -> Continuous prediction",iface:"x -> y_hat in R",const:"Assumes linearity",flow:"y_hat = w·x + b (closed-form or GD)",meta:["regression","interpretable","baseline"],steps:[{t:"Design matrix",d:"Build X"},{t:"Solve",d:"w via normal eq or GD"},{t:"Predict",d:"y_hat = Xw + b"}]},
+86:{core:"Linear scores passed through sigmoid",layers:"Linear -> Sigmoid -> Probability",iface:"x -> p in [0,1]",const:"Linear decision boundary",flow:"p = sigmoid(w·x + b)",meta:["classification","probability","baseline"],steps:[{t:"Linear score",d:"z = w·x + b"},{t:"Sigmoid",d:"p = 1/(1+exp(-z))"},{t:"Threshold",d:"Decide class"}]},
+87:{core:"Recursive axis-aligned splits minimizing impurity",layers:"Root -> Internal splits -> Leaves",iface:"Mixed features -> class/value",const:"High variance alone",flow:"Gini/entropy split -> leaf prediction",meta:["interpretable","tree"],steps:[{t:"Choose split",d:"Best feature & threshold"},{t:"Recurse",d:"Left / right child"},{t:"Leaf",d:"Majority or mean"}]},
+88:{core:"Bagging of decorrelated trees",layers:"Bootstrap samples -> Many trees -> Vote/average",iface:"Same as tree",const:"Less interpretable than single tree",flow:"y_hat = mode/mean of tree votes",meta:["ensemble","tabular","prod"],steps:[{t:"Bootstrap",d:"Sample with replacement"},{t:"Grow trees",d:"Random feature subsets"},{t:"Aggregate",d:"Majority or mean"}]},
+89:{core:"Sequential residual-correcting trees",layers:"F0 -> add eta*h1 -> ... -> Fm",iface:"Tabular features -> strong predictor",const:"Needs careful regularization",flow:"Fm(x) = F{m-1}(x) + eta * hm(x)",meta:["ensemble","SOTA-tabular","XGBoost","LightGBM","CatBoost"],steps:[{t:"Init",d:"F0 baseline"},{t:"Fit residual",d:"hm on negative gradient"},{t:"Add",d:"F <- F + eta*hm"}]},
+90:{core:"Instance-based local voting",layers:"Store data -> Find k neighbors -> Vote",iface:"Distance space",const:"Slow at large n, curse of dimensionality",flow:"y_hat = mode of k nearest labels",meta:["non-parametric","simple"],steps:[{t:"Distance",d:"Compute to all train"},{t:"Select k",d:"Nearest neighbors"},{t:"Vote",d:"Majority / average"}]},
+91:{core:"Expectation-maximization style centroid clustering",layers:"Assign -> Update centroids -> Repeat",iface:"Unlabeled vectors -> cluster ids",const:"Needs k, sensitive to init/scale",flow:"mu_j = mean of points in cluster",meta:["clustering","unsupervised"],steps:[{t:"Init",d:"Place k centroids"},{t:"Assign",d:"Nearest centroid"},{t:"Update",d:"Recompute means"}]},
+92:{core:"Maximum-margin separator (+ kernels)",layers:"Support vectors define hyperplane",iface:"High-dim features",const:"Scaling important, kernel choice",flow:"max margin s.t. y_i (w·x_i + b) >= 1",meta:["margin","kernel","classic"],steps:[{t:"Optimize",d:"Quadratic program / SMO"},{t:"Support vectors",d:"Critical points"},{t:"Decide",d:"Sign of w·x + b"}]},
+93:{core:"Bayes with conditional independence",layers:"Prior + likelihood under independence",iface:"Sparse high-dim (text)",const:"Independence assumption",flow:"P(y|x) proportional to P(y) * product P(x_i|y)",meta:["probabilistic","text","fast"],steps:[{t:"Prior",d:"Class frequencies"},{t:"Likelihood",d:"Feature given class"},{t:"Posterior",d:"Argmax y"}]},
+94:{core:"Variance-maximizing orthogonal projection",layers:"Eigen-decomposition of covariance",iface:"High-dim -> low-dim",const:"Linear only",flow:"X -> XW (top eigenvectors)",meta:["dim-reduction","preprocessing"],steps:[{t:"Covariance",d:"Compute Sigma"},{t:"Eigen",d:"Top-k eigenvectors"},{t:"Project",d:"X_proj = XW"}]},
+95:{core:"Reweight misclassified examples each round",layers:"Weak learners + adaptive weights",iface:"Binary classification",const:"Sensitive to noise",flow:"alpha-weighted sum of weak learners",meta:["boosting","classic"],steps:[{t:"Weight",d:"Up-weight errors"},{t:"Weak learn",d:"Train ht"},{t:"Combine",d:"alpha-weighted vote"}]},
+96:{core:"Random partitions isolate anomalies faster",layers:"Isolation trees -> path length score",iface:"Unlabeled -> anomaly score",const:"Needs contamination sense",flow:"shorter path => more anomalous",meta:["anomaly","unsupervised"],steps:[{t:"Build",d:"Random isolation trees"},{t:"Path length",d:"How quick to isolate"},{t:"Score",d:"Anomaly score"}]},
+97:{core:"Density-connected components",layers:"Core points -> Expand clusters -> Mark noise",iface:"Spatial / density data",const:"eps & minPts sensitive",flow:"density-reachable -> cluster or noise",meta:["clustering","density"],steps:[{t:"Core",d:"Points with enough neighbors"},{t:"Expand",d:"Density-reachable set"},{t:"Noise",d:"Unassigned points"}]},
+98:{core:"Causal graph + PLIS instant mapping",layers:"Causal discovery -> Logical do-operators -> Counterfactual field",iface:"Observations + interventions -> effects",const:"Causal graph quality",flow:"Map -> intervene logically -> read counterfactuals",meta:["causal","PLIS","decision"],steps:[{t:"Map",d:"Instant state presence"},{t:"Intervene",d:"Pure logical do()"},{t:"Read",d:"Counterfactual result"}]},
+99:{core:"Predict importance then sparsely activate",layers:"World model -> Importance scores -> Top-k MoE + tokens",iface:"High-rate streams",const:"World-model accuracy",flow:"Predict -> sparsify -> expert compute",meta:["sparse","100TB/s","MoE"],steps:[{t:"Predict",d:"Importance field"},{t:"Select",d:"Top-k only"},{t:"Compute",d:"Sparse experts"}]},
+100:{core:"Typed multi-scale memory with async access",layers:"Episodic / Semantic / Procedural / Route slots",iface:"Typed read/write",const:"Slot allocation policy",flow:"Type-routed store and recall under REA",meta:["memory","REA","PLIS"],steps:[{t:"Type",d:"Select memory bank"},{t:"Access",d:"Async REA read/write"},{t:"Present",d:"PLIS lossless working set"}]},
+101:{core:"Shared logical address space, zero copies",layers:"Logical bus + module endpoints",iface:"Any engine to any engine",const:"Address discipline",flow:"Write once -> all readers see instantly",meta:["zero-copy","HLIR"],steps:[{t:"Publish",d:"Write to logical address"},{t:"Notify",d:"Instant visibility"},{t:"Consume",d:"Zero-copy read"}]},
+102:{core:"Confidence-gated early exit cascade",layers:"Shallow -> mid -> deep stages with exit gates",iface:"Variable compute per input",const:"Calibration of confidence",flow:"Easy exit early; hard continue",meta:["adaptive","efficiency","System-One"],steps:[{t:"Shallow",d:"Fast pass"},{t:"Gate",d:"Confidence check"},{t:"Continue or exit",d:"Depth only if needed"}]},
+103:{core:"Continuous state + residual diffusion",layers:"SSM backbone -> Uncertainty map -> Local diffusion",iface:"Sequences / fields",const:"Uncertainty estimation",flow:"Predict state -> diffuse only residuals",meta:["SSM","diffusion","efficient"],steps:[{t:"SSM",d:"Continuous state evolve"},{t:"Uncertainty",d:"Where prediction is weak"},{t:"Diffuse",d:"Refine residuals only"}]},
+104:{core:"Many agents, one PLIS substrate",layers:"Agent policies + shared logical field + consensus",iface:"Multi-agent goals",const:"Consensus rule design",flow:"Local act -> logical consensus -> coherent field",meta:["multi-agent","PLIS","swarm"],steps:[{t:"Act",d:"Local agent policy"},{t:"Share",d:"Write into PLIS field"},{t:"Consensus",d:"Pure logical agreement"}]},
+105:{core:"Logical execution graph, late hardware bind",layers:"Logical plan -> Device-agnostic IR -> Final bind",iface:"Any substrate",const:"Runtime must respect PLIS rules",flow:"Plan logically -> bind only at actuation",meta:["portable","HOR","PLIS"],steps:[{t:"Plan",d:"Pure logical graph"},{t:"Lower",d:"Device-agnostic IR"},{t:"Bind",d:"Hardware only at end"}]},
+106:{core:"Gradients only on error subspaces",layers:"Full field -> Error mask -> Sparse update",iface:"Online or offline training",const:"Error detection quality",flow:"Predict -> mask errors -> update only those regions",meta:["efficient","sparse-update"],steps:[{t:"Predict",d:"Forward field"},{t:"Mask",d:"Error subspace"},{t:"Update",d:"Gradient only there"}]},
+107:{core:"History collapsed to one logical snapshot",layers:"Instant Map of past -> Snapshot tensor -> Attn/SSM",iface:"Very long context",const:"Snapshot fidelity",flow:"Map history -> single snapshot -> process",meta:["long-context","PLIS","constant-time"],steps:[{t:"Map",d:"Instant history presence"},{t:"Snapshot",d:"Collapse to logical frame"},{t:"Process",d:"Attn or SSM on snapshot"}]},
+108:{core:"Unified lattice of control primitives",layers:"HLIR + PSS + THM + ZCLB + ADC under one surface",iface:"Perception to actuation",const:"Integration complexity",flow:"Single typed control lattice",meta:["unified","ASI","control-plane"],steps:[{t:"Perceive",d:"Multi-scale features"},{t:"Remember",d:"Typed hierarchical memory"},{t:"Decide",d:"HLIR typed + route"},{t:"Act",d:"Zero-copy handoff"}]}
+};
+
+
+const cats=[
+{title:"Classical ML → Neural Bridge",key:"classicalml",items:[
+[85,"Linear Regression","Straight-line fit via least squares. Formula: ŷ = wx + b. Real-world: house price vs size, baseline tabular regression, highly interpretable coefficients."],
+[86,"Logistic Regression","Linear model + sigmoid for probability. Formula: p = σ(wx + b). Real-world: binary classification (spam, credit, medical), probability-calibrated decisions."],
+[87,"Decision Tree","Axis-aligned recursive splits (Gini / entropy). Real-world: interpretable rules, Titanic-style survival, feature importance, mixed data types."],
+[88,"Random Forest","Bagging of many trees + majority / average vote. Formula: ŷ = mode(h₁…hₙ). Real-world: robust tabular baseline, reduces overfitting vs single tree."],
+[89,"Gradient Boosting (GBM / XGBoost / LightGBM / CatBoost)","Sequential trees that fix residual errors. Formula: Fₘ = Fₘ₋₁ + η hₘ. Real-world: dominant tabular SOTA (XGBoost/LightGBM/CatBoost), Kaggle king, production ranking & risk models."],
+[90,"K-Nearest Neighbors (KNN)","Vote / average of k nearest training points. Formula: ŷ = mode{yᵢ : i ∈ Nₖ(x)}. Real-world: simple non-parametric baseline, recommendation, anomaly flags."],
+[91,"K-Means Clustering","Iterative centroid assignment + update. Formula: μⱼ = mean of points in cluster Cⱼ. Real-world: customer segmentation, image compression, initialization for other models."],
+[92,"Support Vector Machine (SVM)","Maximum-margin hyperplane (+ kernel trick). Real-world: high-dimensional text, small-medium datasets, still strong when features are engineered."],
+[93,"Naive Bayes","Bayes rule under feature independence. Real-world: fast text classification, spam filters, baseline for high-dimensional sparse data."],
+[94,"Principal Component Analysis (PCA)","Linear orthogonal projection maximizing variance. Real-world: dimensionality reduction, visualization, noise filtering, preprocessing for other models."],
+[95,"AdaBoost","Adaptive boosting: re-weight misclassified examples. Real-world: classic ensemble, face detection (Viola-Jones era), interpretable boosting precursor."],
+[96,"Isolation Forest","Random partitioning to isolate anomalies. Real-world: fraud, intrusion, outlier detection with few assumptions."],
+[97,"DBSCAN","Density-based clustering with core / border / noise. Real-world: arbitrary-shaped clusters, automatic outlier marking, geospatial grouping."]
+]},
+{title:"Classical & Foundational",key:"classical",items:[
+[1,"Perceptron","Single-layer binary classifier: weighted sum + threshold. Learns linear boundaries via the perceptron rule. Real-world: early spam filters, simple credit approve/deny, industrial binary sensors, teaching demos of linear separability."],
+[2,"Multilayer Perceptron (MLP)","Fully connected layers with nonlinear activations; universal approximator; trained by backprop. Real-world: tabular scoring (credit, churn), MLP heads on top of CNNs/Transformers, recommendation rankers, small on-device classifiers."],
+[3,"Radial Basis Function Network","Hidden units are radial basis (e.g. Gaussian) around prototypes; output is linear mix of RBFs. Real-world: function approximation, time-series interpolation, control systems, anomaly detection with local kernels."],
+[4,"ADALINE","Adaptive Linear Neuron — linear activation with LMS weight updates. Precursor to modern gradient methods. Real-world: adaptive noise cancellation, early adaptive equalizers in telecom, signal filtering textbooks."],
+[5,"Extreme Learning Machine (ELM)","Random fixed hidden weights; only output layer solved by least squares — very fast train. Real-world: rapid prototyping on embedded devices, online learning for sensor streams, baseline for tabular tasks."],
+[6,"Highway Network","Learnable gates decide transform vs carry-forward, enabling very deep feedforward nets. Real-world: inspiration for residual/gating designs; used in deep speech and language experiments before ResNet/LSTM dominance."]
+]},
+{title:"Convolutional & Vision",key:"vision",items:[
+[7,"Convolutional Neural Network (CNN)","Shared filters slide over space; pooling builds hierarchy. Translation-friendly via weight sharing. Real-world: ImageNet classifiers, face unlock, medical X-ray/CT screening, autonomous driving perception, document OCR."],
+[8,"Deep Residual Network (ResNet)","Skip connections learn F(x)+x so gradients flow through 100+ layers. Real-world: backbone for detection/segmentation (Faster R-CNN, Mask R-CNN), hospital imaging pipelines, industrial visual inspection."],
+[9,"DenseNet","Each layer gets concatenated maps from all earlier layers — strong reuse, fewer params. Real-world: medical segmentation, fine-grained recognition, efficient feature extractors when memory allows."],
+[10,"Inception / GoogLeNet","Parallel 1×1/3×3/5×5 convs fused in one block; 1×1 bottlenecks cut cost. Real-world: mobile vision demos, Google’s early production vision, multi-scale product recognition."],
+[11,"EfficientNet / EfficientNetV2","Compound scale depth, width, resolution together for accuracy per FLOP. Real-world: mobile photo apps, edge cameras, AutoML-derived production classifiers, efficient fine-tuning bases."],
+[12,"MobileNet Family","Depthwise + pointwise convolutions for latency and size on phones. Real-world: on-device ML Kit, AR filters, real-time portrait mode, IoT cameras, browser TF.js demos."],
+[13,"U-Net","Encoder–decoder with skip links for precise localization. Real-world: biomedical cell/organ segmentation, satellite land-cover maps, defect masks in manufacturing, background removal."],
+[14,"Feature Pyramid Network (FPN)","Top-down + lateral multi-scale feature pyramids. Real-world: object detection (RetinaNet, Mask R-CNN), remote sensing, retail shelf detection at many object sizes."],
+[15,"Capsule Network (CapsNet)","Vector capsules + dynamic routing encode pose/part–whole. Real-world: research on viewpoint-robust recognition, digit/object pose experiments; limited large-scale production so far."],
+[16,"Vision Transformer (ViT)","Image patches as tokens in a Transformer; global attention. Real-world: CLIP/SigLIP vision towers, SAM, modern SOTA classifiers, backbone for multimodal LLMs."],
+[17,"Swin Transformer","Hierarchical windows with shifts — efficient local+cross-window attention. Real-world: detection/segmentation backbones, video models, production vision stacks needing multi-scale features."],
+[18,"Involutional Neural Network (INN)","Spatial-specific, channel-agnostic kernels (inverse of conv). Real-world: research on location-aware filters; niche efficiency studies vs standard CNNs."],
+[19,"YOLO Family","Single-shot grid predicts boxes + classes — real-time detection. Real-world: traffic cameras, sports analytics, warehouse robotics, open-source security cams, edge YOLO deployments."]
+]},
+{title:"Recurrent & Sequential",key:"recurrent",items:[
+[20,"Recurrent Neural Network (RNN)","Hidden state updates from input + previous state; shared weights over time. Real-world: early language models, sequential sensor forecasting; largely replaced by LSTM/GRU/Transformers for long range."],
+[21,"Long Short-Term Memory (LSTM)","Input/forget/output gates protect cell state for long dependencies. Real-world: speech recognition (pre-Transformer), machine translation, stock/energy load forecasting, handwriting recognition."],
+[22,"Gated Recurrent Unit (GRU)","Update + reset gates; simpler, fewer params than LSTM. Real-world: mobile sequential models, streaming analytics, dialogue state, lighter alternative where LSTM was overkill."],
+[23,"Bidirectional RNN / BiLSTM / BiGRU","Forward + backward passes for full context (non-causal). Real-world: NER, POS tagging, speech transcription offline, sentiment with full-sentence context."],
+[24,"Echo State Network (ESN)","Fixed random reservoir; train only readout — fast. Real-world: chaotic time-series prediction, reservoir computing hardware demos, low-data dynamical system modeling."],
+[25,"Liquid State Machine (LSM)","Spiking reservoir; readout trained on liquid states. Real-world: neuromorphic research, event-camera pipelines, bio-inspired temporal coding experiments."],
+[26,"Neural Turing Machine (NTM)","Controller + differentiable external memory read/write. Real-world: algorithmic learning research (copy, sort); conceptual ancestor of memory-augmented agents."],
+[27,"Differentiable Neural Computer (DNC)","Advanced memory addressing (content + location) and allocation. Real-world: graph reasoning demos, bAbI-style QA research, memory-augmented planning experiments."],
+[28,"xLSTM","Extended LSTM with exponential gating and matrix memory (2024+). Real-world: language modeling benchmarks competing with Transformers; long-sequence research and open checkpoints."]
+]},
+{title:"Transformer & Attention",key:"transformer",items:[
+[29,"Transformer","Self-attention (Q,K,V) + FFN; parallel over sequence. Real-world: GPT/BERT/T5 family, almost all modern LLMs, code models, vision/language towers, production search and chat."],
+[30,"Attention Network","Soft alignment (Bahdanau) between decoder and encoder states. Real-world: classic neural MT, speech-to-text attention, interpretable alignment visualizations in seq2seq."],
+[31,"Transformer-XL","Segment recurrence + relative positions for longer context. Real-world: long-document LM research, character-level modeling, basis for later long-context designs."],
+[32,"Longformer","Sliding-window + global token sparse attention. Real-world: long document classification, contract/legal NLP, scientific paper models."],
+[33,"BigBird","Sparse attention (random + window + global) with theory support. Real-world: genomics sequences, long-text QA, efficient alternatives to full attention."],
+[34,"Performer","FAVOR+ random features approximate softmax attention in linear time. Real-world: very long sequence experiments, protein/DNA modeling, scalable attention prototypes."],
+[35,"Mixture of Experts (MoE)","Router activates a few expert FFNs per token — scale params without full compute. Real-world: Mixtral, DeepSeek-V3, Gemini-scale MoE, Grok-style sparse LLMs, production cost control."],
+[36,"Sparse / Linear Attention Variants","Linformer, Reformer, etc. — reduce quadratic cost. Real-world: long-context prototypes, edge Transformers, research into sub-quadratic production stacks."]
+]},
+{title:"State-Space & Hybrid Sequence",key:"ssm",items:[
+[37,"Mamba / Mamba-2","Selective SSM with input-dependent dynamics; linear-time scan. Real-world: long-context LMs, audio/speech, DNA, time-series; hybrids like Jamba, Nemotron-Mamba stacks."],
+[38,"Gated DeltaNet","Delta-rule gated linear attention; strong in-context learning speed. Real-world: efficient LM research, long-context baselines next to Mamba/Transformers."],
+[39,"Hybrid Attention–SSM Architectures","Interleave attention + SSM (Jamba, Samba, Nemotron hybrids). Real-world: production long-context LLMs balancing quality and memory (256k–1M context)."],
+[40,"State Space Models (General)","Continuous dynamical systems (A,B,C) discretized for deep nets. Real-world: S4/S5 audio and vision, control-inspired sequence models, scientific signal processing."],
+[41,"RWKV / RWKV-X","RNN-style, Transformer-parallel train, linear inference. Real-world: CPU-friendly LMs, edge chat, unlimited-context recurrent inference demos."],
+[42,"RetNet / Linear Attention Hybrids","Retention for parallel train + recurrent inference. Real-world: efficient LM research, multi-scale retention variants in open models."]
+]},
+{title:"Autoencoders & Generative",key:"generative",items:[
+[43,"Autoencoder (AE)","Encoder compresses; decoder reconstructs — unsupervised representation. Real-world: dimensionality reduction, denoising pipelines, anomaly detection on industrial sensors."],
+[44,"Variational Autoencoder (VAE)","Probabilistic latent + KL to prior; reparameterization trick. Real-world: molecule design, image interpolation, disentangled representation research, speech synthesis latents."],
+[45,"Denoising Autoencoder (DAE)","Corrupt input, reconstruct clean — robust features. Real-world: pretraining, image restoration, robust embedding learning under noise."],
+[46,"Sparse Autoencoder (SAE)","Sparsity penalty for interpretable codes. Real-world: mechanistic interpretability of LLMs (feature dictionaries), sparse coding analysis."],
+[47,"Generative Adversarial Network (GAN)","Generator vs discriminator adversarial game. Real-world: StyleGAN faces, data augmentation, super-resolution, deepfake research, synthetic retail imagery."],
+[48,"StyleGAN / Progressive GAN","Style-based generator + progressive growing for high-res control. Real-world: avatar generation, film/VFX concept art, controllable face editing products."],
+[49,"Diffusion Models (DDPM, Latent)","Forward noise, learned reverse denoise. Real-world: Stable Diffusion, Midjourney-class tools, video diffusion, audio generation, product design mockups."],
+[50,"Diffusion Transformer (DiT)","Transformer backbone for diffusion — scales cleanly. Real-world: Sora-class video research, high-end image generators, unified multimodal diffusion."],
+[51,"Normalizing Flows","Invertible maps with exact likelihood. Real-world: density estimation, anomaly scores, scientific simulation surrogates, audio vocoders (Glow-ish)."],
+[52,"Neural Radiance Fields (NeRF)","MLP maps 3D position + view → color/density. Real-world: novel view synthesis, 3D content capture, AR assets, photogrammetry alternatives."]
+]},
+{title:"Boltzmann & Energy-Based",key:"boltzmann",items:[
+[53,"Hopfield Network","Symmetric weights; energy minima as memories — pattern completion. Real-world: associative memory demos, modern continuous Hopfield links to attention, optimization research."],
+[54,"Boltzmann Machine","Stochastic recurrent generative model with hidden units. Real-world: foundational theory; rarely used raw in production due to slow training."],
+[55,"Restricted Boltzmann Machine (RBM)","Bipartite visible–hidden; contrastive divergence. Real-world: Netflix-style collaborative filtering history, DNN pretraining era, dimensionality reduction."],
+[56,"Deep Belief Network (DBN)","Stacked RBMs, greedy layerwise then fine-tune. Real-world: historical deep learning breakthroughs (speech/vision pre-2012), still cited in representation learning."],
+[57,"Deep Boltzmann Machine (DBM)","Undirected multi-layer BM — rich but hard to train. Real-world: research generative models; mostly superseded by VAEs/GANs/diffusion."]
+]},
+{title:"Graph Neural Networks",key:"gnn",items:[
+[58,"Graph Neural Network (GNN)","Message passing on nodes/edges for graph data. Real-world: molecule property prediction, fraud rings, knowledge graphs, recommendation graphs."],
+[59,"Graph Convolutional Network (GCN)","Spectral/spatial graph conv with normalized aggregation. Real-world: citation networks, semi-supervised node classification, baseline for drug discovery."],
+[60,"Graph Attention Network (GAT)","Attention over neighbors for learnable edge importance. Real-world: social graphs, biological interaction nets, explainable neighbor weighting."],
+[61,"GraphSAGE","Sample + aggregate neighborhoods — inductive for new nodes. Real-world: large-scale Pinterest-like recommendations, dynamic user-item graphs, web-scale graphs."],
+[62,"Message Passing Neural Network (MPNN)","General MSG + UPDATE + READOUT framework. Real-world: quantum chemistry (molecules as graphs), materials property models, unified GNN design."]
+]},
+{title:"Spiking, Neuromorphic & Specialized",key:"spiking",items:[
+[63,"Spiking Neural Network (SNN)","Discrete spikes; event-driven and energy-lean on neuromorphic chips. Real-world: Loihi/TrueNorth research, event-camera robotics, ultra-low-power always-on sensing."],
+[64,"Adaptive Resonance Theory (ART)","Stable categories while staying plastic — stability–plasticity. Real-world: incremental clustering, adaptive industrial classifiers, lifelong learning research."],
+[65,"Self-Organizing Map (SOM)","Topology-preserving competitive grid (Kohonen). Real-world: data visualization, customer segmentation maps, exploratory analytics dashboards."],
+[66,"Learning Vector Quantization (LVQ)","Supervised prototypes moved toward/away from samples. Real-world: interpretable classifiers, handwriting systems, prototype-based medical triage tools."],
+[67,"Siamese Network","Twin shared-weight nets on pairs for similarity. Real-world: face verification, signature matching, few-shot image retrieval, duplicate product detection."],
+[68,"Neural ODEs","Continuous-depth dynamics via ODEs; adjoint memory-efficient training. Real-world: irregular time series, physics-aligned models, continuous normalizing flows."],
+[69,"Physics-Informed Neural Networks (PINNs)","PDE residuals + BCs in the loss. Real-world: fluid/thermal simulation surrogates, structural engineering, climate/weather research models."],
+[70,"Neural Operators (DeepONet, FNO)","Learn operators between function spaces; mesh-invariant. Real-world: PDE solution operators, weather emulators, engineering design optimization loops."]
+]},
+{title:"Modern Hybrid & Emerging",key:"hybrid",items:[
+[71,"CNN-Transformer Hybrids","Conv locality + Transformer global context. Real-world: CoAtNet-style classifiers, efficient detectors, video backbones balancing data efficiency and range."],
+[72,"Multimodal Architectures (CLIP-style)","Contrastive or generative alignment of text/image (and more). Real-world: CLIP/SigLIP search, image captioning, multimodal RAG, content moderation, creative tools."],
+[73,"Nested Learning / Hope Architecture","Hierarchical nested modules for multi-scale abstraction. Real-world: research on deep optimization hierarchies; experimental multi-level reasoning systems."],
+[74,"Neuro-Symbolic Evolutionary Networks","Neural nets + symbols + evolution/search. Real-world: program synthesis research, scientific discovery assistants, hybrid planners with verifiable rules."]
+]},
+{title:"System-One, Decision & Routed Agents",key:"systemone",items:[
+[76,"Jev (System One Decision Model)","Non-autoregressive typed decision engine: unstructured state + predefined questions → calibrated probabilities over fixed options in one forward pass. No token generation. Real-world: support ticket routing, agent memory triage, high-speed classification gates, TypeSafe System One models (2026)."],
+[77,"REA (Routed Embodied Agent)","Asynchronous brain–cerebellum runtime. Golden rule: no running policy waits on the slow brain. System 0 (reactive policies) + System 1 (router + route memory) + System 2 (deliberative judge). Real-world: embodied agents, robotics control loops, frictionless hybrid logical control planes."],
+[78,"JEPA (Joint Embedding Predictive Architecture)","Predicts in embedding/representation space instead of pixels or tokens. Context encoder + target encoder (EMA) + predictor. Real-world: world models (I-JEPA, V-JEPA, VL-JEPA), efficient self-supervised learning, planning in latent space (LeCun line)."],
+[79,"LLM-as-Jev / Typed Decision Heads","Turn any LLM or encoder into a one-pass typed decision model via pointer heads, LoRA, or logit readout over fixed options. Real-world: open reproductions of Jev-style interfaces, low-cost agent judges, calibrated routing without free-form generation."]
+]},
+{title:"Beyond — Next-Gen Fusion Architectures",key:"beyond",items:[
+[80,"Hyper-Logical Instant Router (HLIR)","Merges Jev one-pass typed decisions + REA never-block routing + PLIS Instant Mapping Gate. State is mapped once; parallel calibrated decisions + route memory decide the path in zero sequential friction. Real-world track: ultimate control plane for multi-engine ASI systems — speed of Jev, discipline of REA, lossless presence of PLIS."],
+[81,"Predictive Sparse Substrate (PSS)","Fuses PILS inside-out prediction + Mamba/SSM continuous state + Sparse MoE + JEPA world-model core. Only prediction errors cross any boundary; the bulk of the field is predicted and sparsely verified. Real-world track: extreme throughput (100 TB/s class) content pipelines with near-zero wasted compute."],
+[82,"Parallel Typed World Model (PTWM)","JEPA-style embedding prediction + Transformer global attention + Jev-style typed readout heads. Predicts future representations and simultaneously emits calibrated decisions over those futures. Real-world track: planning agents that both forecast and choose in one coherent pass."],
+[83,"Event-Driven Logical Fabric (EDLF)","Spiking / event-driven sparsity + GNN message passing + REA System-0 reactive policies + PLIS pure-logical rules. Computation only occurs on events; the fabric remains fully logical between spikes. Real-world track: ultra-low-power always-on sensing + instant logical response when events arrive."],
+[84,"Omni-Fusion Control Plane (OFCP)","CNN-Transformer hybrids + Nested Learning hierarchies + MoE experts + System-One decision heads + PLIS mapping discipline. Multi-scale local-to-global features feed a typed control plane that never lets hardware intervene in the decision path. Real-world track: single fabric that can handle vision, language, control and pure logic under one routing regime."]
+]},
+{title:"Pure Logical Architecture",key:"plis",items:[
+[75,"Pure Logical Instant Substrate (PLIS)","Fully logical compute plane: instant lossless mapping of any input; hardware never intervenes in reasoning — only optional render. Real-world: design ideal for frictionless AI; guides PILS-style systems that minimize physical data movement via prediction and sparsity."]
+]}
+];
+
+
+// Capability tags per architecture id (real-world oriented)
+const tagMap={
+  1:['classic'],2:['tabular','prod'],3:['signal'],4:['signal','classic'],5:['edge','fast'],6:['deep'],
+  7:['vision','prod'],8:['vision','prod'],9:['vision'],10:['vision'],11:['vision','edge'],12:['vision','edge'],
+  13:['vision','medical'],14:['vision','detect'],15:['vision','research'],16:['vision','prod'],17:['vision','prod'],
+  18:['vision','research'],19:['vision','realtime','prod'],
+  20:['seq'],21:['seq','speech','prod'],22:['seq','edge'],23:['nlp'],24:['timeseries','research'],25:['neuromorphic'],
+  26:['memory','research'],27:['memory','research'],28:['seq','lm'],
+  29:['nlp','prod','lm'],30:['nlp','mt'],31:['nlp','long'],32:['nlp','long'],33:['nlp','long'],34:['nlp','long'],
+  35:['lm','prod','sparse'],36:['nlp','efficient'],
+  37:['seq','long','prod'],38:['seq','efficient'],39:['lm','long','prod'],40:['seq','signal'],41:['seq','edge'],42:['seq','efficient'],
+  43:['unsup'],44:['gen','molecules'],45:['unsup'],46:['interpret'],47:['gen','prod'],48:['gen','prod'],
+  49:['gen','prod'],50:['gen','video'],51:['density'],52:['3d','prod'],
+  53:['memory'],54:['research'],55:['classic'],56:['classic'],57:['research'],
+  58:['graph','prod'],59:['graph'],60:['graph'],61:['graph','prod'],62:['graph','chemistry'],
+  63:['neuromorphic','edge'],64:['lifelong'],65:['viz'],66:['interpretable'],67:['metric','prod'],
+  68:['timeseries','physics'],69:['physics','sim'],70:['physics','sim'],
+  71:['vision','hybrid'],72:['multimodal','prod'],73:['research'],74:['neuro-symbolic','research'],
+  75:['logical','ideal'],
+  76:['decision','prod','fast'],77:['embodied','router','hybrid'],78:['worldmodel','ssl'],79:['decision','open'],
+  80:['decision','router','logical','fast'],81:['sparse','ssm','worldmodel','throughput'],82:['worldmodel','decision','planning'],
+  83:['neuromorphic','event','logical','edge'],84:['hybrid','multiscale','control','logical']
+};
+const tagClass={prod:'prod',edge:'edge',gen:'gen',research:'res',realtime:'prod',lm:'prod',medical:'prod',vision:'',nlp:'',seq:'',graph:'',multimodal:'prod'};
+
+// Build DOM
+const content=document.getElementById('content');
+const canvases=[];
+const chipBox=document.getElementById('catChips');
+cats.forEach((cat,ci)=>{
+  // chip
+  if(chipBox){
+    const chip=document.createElement('button');
+    chip.className='chip';chip.type='button';
+    chip.textContent=cat.title.split('&')[0].trim().split(' ')[0];
+    chip.title=cat.title;
+    chip.dataset.cat=cat.key;
+    chip.onclick=()=>{
+      document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+      chip.classList.add('on');
+      document.getElementById('searchBox').value='';
+      // scroll to category
+      const el=document.querySelector('.cat[data-key="'+cat.key+'"]');
+      if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+      filterArch(cat.key);
+    };
+    chipBox.appendChild(chip);
+  }
+  const lab=document.createElement('div');
+  lab.className='cat';lab.dataset.key=cat.key;
+  lab.id='cat-'+cat.key;
+  lab.textContent=cat.title+' ('+cat.items.length+')';
+  content.appendChild(lab);
+  const grid=document.createElement('div');grid.className='grid';grid.dataset.key=cat.key;
+  cat.items.forEach(([n,name,desc])=>{
+    const card=document.createElement('div');card.className='card';
+    card.dataset.n=n;card.dataset.key=cat.key;
+    card.dataset.search=(name+' '+desc+' '+cat.title).toLowerCase();
+    const tags=(tagMap[n]||[]).map(t=>{
+      const cls=tagClass[t]||'';
+      return '<span class="tag '+cls+'">'+t+'</span>';
+    }).join('');
+    const eng = (typeof engMap !== 'undefined' && engMap[n]) ? engMap[n] : null;
+    const steps = eng && eng.steps ? eng.steps : [
+      {t:'Input', d:'Receive data / state'},
+      {t:'Transform', d: (eng && eng.core) || processText[cat.key] || 'Core computation'},
+      {t:'Output', d:'Emit result / decision'}
+    ];
+    const flowStr = (eng && eng.flow) || processText[cat.key] || '';
+    const metaArr = (eng && eng.meta) || [cat.title, '#'+n];
+
+    card.innerHTML = `
+      <div class="num">${n}</div>
+      <div class="anim-wrap"><canvas data-k="${cat.key}"></canvas></div>
+      <div class="name">${name}</div>
+      <div class="tags">${tags}</div>
+      <div class="desc">${desc}</div>
+      <div class="process">${processText[cat.key]||''}</div>
+      <div class="logic-panel" data-arch="${n}">
+        <div class="logic-tabs">
+          <button class="logic-tab on" data-view="logic">Logic</button>
+          <button class="logic-tab" data-view="live">Live Data</button>
+          <button class="logic-tab" data-view="code">Structure</button>
+          <button class="logic-tab" data-view="iface">Interfaces</button>
+        </div>
+        <div class="logic-view on" data-view="logic">
+          <div class="logic-controls">
+            <button class="logic-btn" data-action="step">▶ Step Logic</button>
+            <button class="logic-btn" data-action="run">⚡ Run All</button>
+            <button class="logic-btn" data-action="reset">↺ Reset</button>
+          </div>
+          <div class="logic-steps">
+            ${steps.map((s,i)=>`<div class="logic-step" data-step="${i}">
+              <div class="step-num">${i+1}</div>
+              <div class="step-body"><div class="step-title">${s.t}</div><div class="step-desc">${s.d}</div></div>
+            </div>`).join('')}
+          </div>
+        </div>
+        <div class="logic-view" data-view="live">
+          <div class="live-data">
+            <div class="live-metric"><div class="val" data-metric="throughput">—</div><div class="lbl">Throughput</div></div>
+            <div class="live-metric"><div class="val" data-metric="latency">—</div><div class="lbl">Latency</div></div>
+            <div class="live-metric"><div class="val" data-metric="accuracy">—</div><div class="lbl">Accuracy</div></div>
+            <div class="live-metric"><div class="val" data-metric="sparsity">—</div><div class="lbl">Sparsity</div></div>
+          </div>
+          <div class="logic-controls">
+            <button class="logic-btn" data-action="sim">↻ Simulate Live Values</button>
+          </div>
+        </div>
+        <div class="logic-view" data-view="code">
+          <div class="code-like">${flowStr.replace(/</g,'&lt;')}</div>
+          <div class="eng-meta" style="margin-top:8px">${metaArr.map(m=>'<span class="eng-chip">'+m+'</span>').join('')}</div>
+        </div>
+        <div class="logic-view" data-view="iface">
+          <div class="iface-row">
+            <span class="iface-pill">In: ${(eng&&eng.iface)||'tensor / state'}</span>
+          </div>
+          <div style="font-size:0.68rem;color:#aaa;margin-top:6px">
+            <b style="color:#00cec9">Core:</b> ${(eng&&eng.core)||'See process note'}<br>
+            <b style="color:#00cec9">Layers:</b> ${(eng&&eng.layers)||'—'}<br>
+            <b style="color:#00cec9">Constraints:</b> ${(eng&&eng.const)||'—'}
+          </div>
+        </div>
+      </div>
+      <div class="detail">#${n} of 108 · ${cat.title}</div>`;
+
+    // Interactive handlers
+    card.onclick = (e)=>{
+      if(e.target.closest('.logic-tab, .logic-btn, button, a')) return;
+      card.classList.toggle('expanded');
+      if(card.classList.contains('expanded')) initLogicPanel(card);
+    };
+    grid.appendChild(card);
+    canvases.push(card.querySelector('canvas'));
+  });
+  content.appendChild(grid);
+});
+// All chip
+if(chipBox){
+  const all=document.createElement('button');all.className='chip on';all.type='button';all.textContent='All';
+  all.onclick=()=>{document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));all.classList.add('on');document.getElementById('searchBox').value='';filterArch();};
+  chipBox.insertBefore(all, chipBox.firstChild);
+}
+
+let activeCap=null;
+function filterCap(btn){
+  const cap=btn.dataset.cap;
+  if(activeCap===cap){ activeCap=null; btn.classList.remove('on'); }
+  else {
+    activeCap=cap;
+    document.querySelectorAll('#capChips .chip').forEach(c=>c.classList.remove('on'));
+    btn.classList.add('on');
+  }
+  document.querySelectorAll('#catChips .chip').forEach(c=>c.classList.remove('on'));
+  const all=document.querySelector('#catChips .chip');
+  if(all && !activeCap) all.classList.add('on');
+  filterArch();
+}
+function filterArch(forceKey){
+  const q=(document.getElementById('searchBox').value||'').toLowerCase().trim();
+  let shown=0;
+  document.querySelectorAll('.card').forEach(card=>{
+    const matchKey=!forceKey || card.dataset.key===forceKey;
+    const matchQ=!q || card.dataset.search.includes(q);
+    const tags=(tagMap[Number(card.dataset.n)]||[]).join(' ');
+    const matchCap=!activeCap || tags.includes(activeCap) || (activeCap==='nlp' && (tags.includes('nlp')||tags.includes('lm'))) || (activeCap==='long' && tags.includes('long'));
+    const show=matchKey && matchQ && matchCap;
+    card.classList.toggle('hidden', !show);
+    if(show) shown++;
+  });
+  // hide empty category headers/grids
+  document.querySelectorAll('.cat').forEach(lab=>{
+    const key=lab.dataset.key;
+    const grid=document.querySelector('.grid[data-key="'+key+'"]');
+    const any=grid && [...grid.querySelectorAll('.card')].some(c=>!c.classList.contains('hidden'));
+    lab.classList.toggle('hidden', !any);
+    if(grid) grid.classList.toggle('hidden', !any);
+  });
+  const mc=document.getElementById('matchCount');
+  if(mc) mc.textContent=shown+' shown';
+}
+
+// Animation engine — only paint visible canvases
+function sizeCanvas(c){
+  const box=c.parentElement;
+  if(!box) return [200,100];
+  const w=Math.max(box.clientWidth||280, 200);
+  const h=Math.max(box.clientHeight||120, 100);
+  if(c._w!==w||c._h!==h){
+    c.width=w*2; c.height=h*2;
+    c.style.width=w+'px'; c.style.height=h+'px';
+    c._w=w; c._h=h;
+  }
+  return [w,h];
+}
+const visibleCanvas=new Set();
+if('IntersectionObserver' in window){
+  const io=new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting) visibleCanvas.add(en.target);
+      else visibleCanvas.delete(en.target);
+    });
+  }, {root:null, rootMargin:'80px', threshold:0.05});
+  canvases.forEach(c=>io.observe(c));
+} else {
+  canvases.forEach(c=>visibleCanvas.add(c));
+}
+function frame(t){
+  const list=visibleCanvas.size?visibleCanvas:canvases;
+  list.forEach(c=>{
+    if(c.closest && c.closest('.card.hidden')) return;
+    const [w,h]=sizeCanvas(c);
+    const fn=animMap[c.dataset.k];
+    if(!fn)return;
+    const ctx=c.getContext('2d');
+    ctx.setTransform(2,0,0,2,0,0);
+    fn(ctx,w,h,t);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setTimeout(()=>canvases.forEach(sizeCanvas),50);
+setTimeout(()=>canvases.forEach(sizeCanvas),200);
+setTimeout(()=>canvases.forEach(sizeCanvas),600);
+addEventListener('resize',()=>canvases.forEach(sizeCanvas));
+
+
+// PLIS / PILS text
+document.getElementById('plisL').innerHTML=[
+["Layer 0","Instant Mapping Gate","Any input mapped instantly and completely into Logical State. Nothing missed."],
+["Layer 1","Logical State Field","Full simultaneous presence of all mapped information as pure logical structure."],
+["Layer 2","Logical Transformation Engine","Pure logical operations only — no hardware in the computational path."],
+["Layer 3","Complete Result State","Outcome fully determined when transformation ends."],
+["Layer 4","Optional External Renderer","Displays result only; cannot affect computation."]
+].map(([a,b,c])=>`<div class="layer"><div class="layer-num">${a}</div><div class="layer-name">${b}</div><div class="layer-desc">${c}</div></div>`).join('');
+document.getElementById('plisF').textContent='Input → Instant Mapping (0) → Logical State Field (1) → Transformation Engine (2) → Result State (3) → (Optional) Renderer (4)';
+document.getElementById('plisR').innerHTML=["Computing only in Layers 1–3","Hardware forbidden from intervening","Mapping instantaneous and total","No sequential loading or partial data","State always complete","Result final before any render"].map(x=>`<li>${x}</li>`).join('');
+document.getElementById('pilsL').innerHTML=[
+["0","Anticipatory Mapping","Only prediction errors pass forward","Performer + Mamba"],
+["1","Sparse Logical State","Updated only by errors","Neural ODE + SSM"],
+["2","World Model Core","Predicts next states inside-out","Transformer-XL + Mamba + GNN"],
+["3","Sparse MoE","Relevant experts only","MoE + Sparse Attention"],
+["4","Memory & Reasoning","Episodic + semantic + working","DNC + Hopfield"],
+["5","Output Synthesis","All modalities from latent","DiT + VAE"],
+["6","Renderer","Display only","Interface"]
+].map(([a,b,c,d])=>`<div class="layer"><div class="layer-num">Layer ${a}</div><div class="layer-name">${b}</div><div class="layer-desc">${c} · <span style="color:#00ff41">${d}</span></div></div>`).join('');
+
+// ========== HiFi TECH AUTO TOUR + SCREEN RECORD ==========
+let hifiOn=false, hifiIdx=0, hifiTimer=null, hifiScanTimer=null;
+let asOn=false, asT=null;
+let mediaRecorder=null, recordedChunks=[], isRecording=false, displayStream=null;
+const TOUR_MS = 3000; // per card
+const TOTAL_CARDS = 108;
+
+function setHifiUI(on){
+  document.getElementById('hifiHud').classList.toggle('on', on);
+  document.getElementById('hifiVig').classList.toggle('on', on);
+  document.getElementById('hifiScan').classList.toggle('on', on);
+  ['hc1','hc2','hc3','hc4'].forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.toggle('on', on); });
+  const btn=document.getElementById('btnHifi');
+  if(btn){ btn.classList.toggle('hifi-active', on); btn.classList.toggle('active', on); }
+}
+
+function clearHifiFocus(){
+  document.querySelectorAll('.card').forEach(c=>{
+    c.classList.remove('hifi-focus','hifi-dim','expanded');
+  });
+}
+
+function hifiFocusCard(idx){
+  const cards=[...document.querySelectorAll('.card')];
+  if(!cards.length) return false;
+  if(idx >= cards.length){
+    // TOUR COMPLETE
+    finishTour();
+    return false;
+  }
+  const i = idx;
+  clearHifiFocus();
+  cards.forEach((c,j)=>{ if(j!==i) c.classList.add('hifi-dim'); });
+  const card = cards[i];
+  card.classList.add('hifi-focus','expanded');
+  card.scrollIntoView({behavior:'smooth', block:'center'});
+  const nameEl = card.querySelector('.name');
+  const hn=document.getElementById('hifiName');
+  const hc=document.getElementById('hifiCount');
+  if(hn) hn.textContent = nameEl ? nameEl.textContent : '—';
+  if(hc) hc.textContent = (i+1) + '/' + cards.length;
+  // scan sweep
+  const scan = document.getElementById('hifiScan');
+  if(scan){
+    const rect = card.getBoundingClientRect();
+    scan.style.top = rect.top + 'px';
+    scan.style.opacity = '1';
+    let y = rect.top;
+    const endY = rect.bottom;
+    if(hifiScanTimer) cancelAnimationFrame(hifiScanTimer);
+    function sweep(){
+      y += 5;
+      scan.style.top = y + 'px';
+      if(y < endY) hifiScanTimer = requestAnimationFrame(sweep);
+      else scan.style.opacity = '0';
+    }
+    requestAnimationFrame(sweep);
+  }
+  hifiIdx = i;
+  return true;
+}
+
+function finishTour(){
+  hifiOn = false;
+  clearInterval(hifiTimer);
+  hifiTimer = null;
+  setHifiUI(false);
+  clearHifiFocus();
+  const st=document.getElementById('st');
+  if(st) st.textContent = '✓ Tour complete — all 108 architectures';
+  const hud=document.getElementById('hifiHud');
+  if(hud){
+    hud.classList.add('on');
+    const hn=document.getElementById('hifiName');
+    const hc=document.getElementById('hifiCount');
+    if(hn) hn.textContent = 'TOUR COMPLETE';
+    if(hc) hc.textContent = '108/108';
+    setTimeout(()=>hud.classList.remove('on'), 4000);
+  }
+  // auto-stop recording if active
+  if(isRecording) stopRecording(true);
+  // brief celebration flash
+  document.querySelectorAll('.card').forEach((c,i)=>{
+    setTimeout(()=>c.classList.add('hifi-focus'), i*8);
+    setTimeout(()=>c.classList.remove('hifi-focus'), 800+i*8);
+  });
+}
+
+function toggleHifi(){
+  if(hifiOn){
+    // manual stop
+    hifiOn = false;
+    clearInterval(hifiTimer);
+    hifiTimer = null;
+    setHifiUI(false);
+    clearHifiFocus();
+    document.getElementById('st').textContent = '108 architectures · live process animations';
+    if(isRecording) stopRecording(false);
+    return;
+  }
+  // start
+  if(asOn){ asOn=false; clearInterval(asT); document.getElementById('btnAS').classList.remove('active'); }
+  hifiOn = true;
+  setHifiUI(true);
+  document.getElementById('st').textContent = '◆ HiFi Auto Tour running…';
+  hifiIdx = 0;
+  hifiFocusCard(0);
+  hifiTimer = setInterval(()=>{
+    hifiIdx++;
+    if(!hifiFocusCard(hifiIdx)){
+      // finished inside hifiFocusCard -> finishTour already called
+    }
+  }, TOUR_MS);
+}
+
+// ----- High-quality screen recording -----
+async function startRecording(){
+  try{
+    displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: {
+        displaySurface: 'browser',
+        frameRate: 30,
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
+      },
+      audio: false,
+      preferCurrentTab: true,
+      selfBrowserSurface: 'include'
+    });
+    recordedChunks = [];
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : (MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm');
+    mediaRecorder = new MediaRecorder(displayStream, {
+      mimeType: mime,
+      videoBitsPerSecond: 8_000_000 // high quality ~8 Mbps
+    });
+    mediaRecorder.ondataavailable = e => { if(e.data && e.data.size) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedChunks, { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'NN_Architectures_HiFi_Tour_' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.webm';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      recordedChunks = [];
+      if(displayStream){ displayStream.getTracks().forEach(t=>t.stop()); displayStream=null; }
+      isRecording = false;
+      const btn=document.getElementById('btnRec');
+      if(btn){ btn.classList.remove('rec-on'); btn.textContent='● Record Tour'; }
+      const hud=document.getElementById('hifiHud');
+      if(hud) hud.classList.remove('recording');
+      document.getElementById('st').textContent = '✓ Recording saved (WebM, high quality)';
+    };
+    // if user stops sharing from browser UI
+    displayStream.getVideoTracks()[0].onended = () => {
+      if(isRecording && mediaRecorder && mediaRecorder.state!=='inactive') mediaRecorder.stop();
+    };
+    mediaRecorder.start(1000); // timeslice for reliability
+    isRecording = true;
+    const btn=document.getElementById('btnRec');
+    if(btn){ btn.classList.add('rec-on'); btn.textContent='■ Stop & Save'; }
+    const hud=document.getElementById('hifiHud');
+    if(hud) hud.classList.add('recording');
+    document.getElementById('st').textContent = '● Recording… select this tab if prompted';
+    return true;
+  }catch(err){
+    console.error(err);
+    document.getElementById('st').textContent = 'Recording cancelled or not allowed';
+    isRecording = false;
+    return false;
+  }
+}
+
+function stopRecording(fromTourEnd){
+  if(mediaRecorder && mediaRecorder.state!=='inactive'){
+    mediaRecorder.stop();
+  } else {
+    isRecording = false;
+    const btn=document.getElementById('btnRec');
+    if(btn){ btn.classList.remove('rec-on'); btn.textContent='● Record Tour'; }
+    if(displayStream){ displayStream.getTracks().forEach(t=>t.stop()); displayStream=null; }
+  }
+  if(!fromTourEnd) document.getElementById('st').textContent = 'Recording stopped';
+}
+
+async function toggleRecord(){
+  if(isRecording){
+    stopRecording(false);
+    return;
+  }
+  const ok = await startRecording();
+  if(ok && !hifiOn){
+    // auto-start tour when recording begins
+    toggleHifi();
+  }
+}
+
+function toggleAS(){
+  asOn=!asOn;
+  document.getElementById('btnAS').classList.toggle('active',asOn);
+  if(asOn){
+    if(hifiOn) toggleHifi();
+    document.getElementById('st').textContent='Auto-scrolling…';
+    asT=setInterval(()=>{
+      window.scrollBy({top: 2.2, behavior:'auto'});
+      if(innerHeight+scrollY>=document.body.offsetHeight-40) window.scrollTo({top:0, behavior:'smooth'});
+    },
+{title:"Beyond / ASI Innovation Track",key:"beyond2",items:[
+[98,"Causal Instant Graph (CIG)","Causal discovery fused with PLIS instant mapping. Interventions are pure logical operators; counterfactuals resolve at decision speed with zero sequential lag."],
+[99,"Sparse Predictive MoE Fabric (SPMF)","World-model first predicts importance; only top-k experts and tokens materialise. Extreme sparsity for 100TB/s-class streams while keeping accuracy."],
+[100,"Typed Hierarchical Memory (THM)","Multi-scale typed memory (episodic / semantic / procedural / route). REA async access + PLIS lossless presence of the active working set."],
+[101,"Zero-Copy Logical Bus (ZCLB)","All engines share one logical address space. No tensor copies, no serialisation between modules. Instant hand-off under HLIR routing."],
+[102,"Adaptive Depth Cascade (ADC)","Confidence-gated early exit. Easy inputs leave at shallow depth; hard inputs continue. System-One speed + System-Two depth only when required."],
+[103,"Continuous State Diffuser (CSD)","SSM continuous state + diffusion-style refinement applied only to residual uncertainty regions. Predict first, correct only the errors."],
+[104,"Multi-Agent Logical Swarm (MALS)","Many lightweight agents share a single PLIS substrate. Coordination via pure logical consensus — no inter-agent message latency inside the fabric."],
+[105,"Hardware-Oblivious Runtime (HOR)","Execution graph is pure logical. Physical devices bind only at final render/actuation. Portable ASI control plane across any substrate."],
+[106,"Error-Only Gradient Field (EOGF)","Updates restricted to prediction-error subspaces. Vast majority of the field stays frozen → extreme energy and compute efficiency at scale."],
+[107,"Temporal Instant Snapshot (TIS)","Long history collapsed into one logical snapshot via instant mapping. Subsequent attention/SSM runs on the snapshot, giving near-constant time over very long context."],
+[108,"Unified Control Lattice (UCL)","Integration of HLIR + PSS + THM + ZCLB + ADC into one lattice. Single typed control surface spanning perception, memory, decision and actuation."]
+]},
+ 28);
+  } else {
+    clearInterval(asT);
+    document.getElementById('st').textContent='108 architectures · live process animations';
+  }
+}
+
+addEventListener('scroll',()=>{
+  const h=document.documentElement.scrollHeight-innerHeight;
+  document.getElementById('sp').style.width=(scrollY/Math.max(h,1)*100)+'%';
+});
+
+addEventListener('keydown', e=>{
+  if(e.code==='Space' && e.target===document.body){ e.preventDefault(); toggleHifi(); }
+  if(e.code==='ArrowRight' && hifiOn){ hifiIdx++; hifiFocusCard(hifiIdx); }
+  if(e.code==='ArrowLeft' && hifiOn){ hifiIdx=Math.max(0,hifiIdx-1); hifiFocusCard(hifiIdx); }
+  if(e.code==='KeyR' && e.target===document.body){ e.preventDefault(); toggleRecord(); }
+});
+
+// ===== Interactive Logic Engine (modern web-dev style) =====
+function initLogicPanel(card){
+  if(card.dataset.logicInit) return;
+  card.dataset.logicInit = '1';
+  const panel = card.querySelector('.logic-panel');
+  if(!panel) return;
+
+  // Tab switching
+  panel.querySelectorAll('.logic-tab').forEach(tab=>{
+    tab.onclick = (e)=>{
+      e.stopPropagation();
+      panel.querySelectorAll('.logic-tab').forEach(t=>t.classList.remove('on'));
+      panel.querySelectorAll('.logic-view').forEach(v=>v.classList.remove('on'));
+      tab.classList.add('on');
+      const view = panel.querySelector('.logic-view[data-view="'+tab.dataset.view+'"]');
+      if(view) view.classList.add('on');
+    };
+  });
+
+  // Step / Run / Reset
+  let stepIdx = -1;
+  const steps = panel.querySelectorAll('.logic-step');
+  panel.querySelectorAll('.logic-btn').forEach(btn=>{
+    btn.onclick = (e)=>{
+      e.stopPropagation();
+      const act = btn.dataset.action;
+      if(act==='reset'){
+        stepIdx = -1;
+        steps.forEach(s=>s.classList.remove('active'));
+      } else if(act==='step'){
+        stepIdx = (stepIdx + 1) % steps.length;
+        steps.forEach(s=>s.classList.remove('active'));
+        if(steps[stepIdx]) steps[stepIdx].classList.add('active');
+      } else if(act==='run'){
+        stepIdx = -1;
+        let i = 0;
+        const runNext = ()=>{
+          steps.forEach(s=>s.classList.remove('active'));
+          if(i < steps.length){
+            steps[i].classList.add('active');
+            stepIdx = i;
+            i++;
+            setTimeout(runNext, 420);
+          }
+        };
+        runNext();
+      } else if(act==='sim'){
+        simulateLiveMetrics(panel);
+      }
+    };
+  });
+
+  // Initial live metrics
+  simulateLiveMetrics(panel);
+}
+
+function simulateLiveMetrics(panel){
+  const n = parseInt(panel.dataset.arch||'0',10);
+  // Deterministic-ish but live-feeling values based on arch id + time
+  const t = Date.now()/1000;
+  const seed = n * 1.7;
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  const fmt = (v,d=1)=> (Math.round(v*10**d)/10**d).toFixed(d);
+
+  const metrics = {
+    throughput: fmt(clamp(12 + (n%20)*4.3 + Math.sin(t+seed)*8, 2, 180)) + (n>=80?' TB/s':' GB/s'),
+    latency: fmt(clamp(0.4 + (n%15)*0.7 + Math.cos(t*1.3+seed)*0.5, 0.1, 48),2) + ' ms',
+    accuracy: fmt(clamp(88 + (n%12)*0.9 + Math.sin(t*0.7)*3, 72, 99.6),1) + '%',
+    sparsity: fmt(clamp( (n%10)*7 + Math.abs(Math.sin(t+seed))*25, 0, 97),0) + '%'
+  };
+  // Special high values for Beyond + PLIS family
+  if(n===75 || n>=80){
+    metrics.throughput = fmt(40 + Math.sin(t)*15,0) + ' TB/s';
+    metrics.latency = fmt(0.08 + Math.random()*0.12,2) + ' ms';
+    metrics.accuracy = fmt(97 + Math.sin(t)*1.5,1) + '%';
+    metrics.sparsity = fmt(70 + Math.abs(Math.cos(t))*20,0) + '%';
+  }
+  Object.keys(metrics).forEach(k=>{
+    const el = panel.querySelector('[data-metric="'+k+'"]');
+    if(el) el.textContent = metrics[k];
+  });
+}
+
+// Also init any already-expanded cards (e.g. after Expand All)
+document.addEventListener('click', e=>{
+  if(e.target.closest('.ctrl-btn') && e.target.textContent.includes('Expand')){
+    setTimeout(()=>{
+      document.querySelectorAll('.card.expanded').forEach(c=>initLogicPanel(c));
+    }, 50);
+  }
+});
+
+</script>
+</body>
+</html>

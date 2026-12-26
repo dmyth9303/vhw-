@@ -1,0 +1,17 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SYSTEM INFO — Aether OS enhancement program
+# Displays engine and system information
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn main() -> Int
+  print "═══ System Information ═══"
+  let engines = engines()
+  let ecount = len(engines)
+  print "Registered engines: " ++ str(ecount)
+  let i = 0
+  while i < ecount
+    let name = get(get(engines, i), "name")
+    print "  Engine: " ++ str(name)
+    i += 1
+  print "System info gathered."
+  return 0

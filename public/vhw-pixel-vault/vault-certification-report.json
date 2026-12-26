@@ -1,0 +1,324 @@
+{
+  "schema": "vhw-local-tri-carrier-vault/v1",
+  "generatedAt": "2026-12-17T14:26:02.443Z",
+  "fullyLocalIndependent": true,
+  "stagesBuilt": 5,
+  "allCarriersZeroDataLoss": true,
+  "frontierLabCertification": {
+    "passedTasks": 9,
+    "totalTasks": 9,
+    "passRatePct": 100,
+    "meanScorePct": 100,
+    "meanStochasticRefPct": 44,
+    "meanDeltaVsRefPct": 56,
+    "totalHallucinations": 0,
+    "totalElapsedMs": 41.2,
+    "aggregateProofHash": "2ab36a002e205204ffebd3dfbf9f7f31cb73255034bd72aba0d2c54c9df8b504",
+    "suites": [
+      {
+        "taskId": "linalg-spectral-illcond",
+        "title": "SPD Linear Solve & Jacobi Spectral Eigen Oracle",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "||Ax-b||₂ = 0.00e+0",
+        "deltaVsRefPct": 62
+      },
+      {
+        "taskId": "pqc-lattice-zk",
+        "title": "Post-Quantum Ring-LWE (q=3329) & 1536-Bit Schnorr NIZK",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "BitErrors=0 · 1536b ZK",
+        "deltaVsRefPct": 88
+      },
+      {
+        "taskId": "zero-day-cwe-taint",
+        "title": "Multi-Vector Zero-Day SAST & Exploit Remediation Audit",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "7/7 CWEs · Risk 42/100",
+        "deltaVsRefPct": 36
+      },
+      {
+        "taskId": "algo-adversarial-fuzz",
+        "title": "Adversarial Algorithm Property Fuzzer & Complexity Gate",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "232/232 invariants",
+        "deltaVsRefPct": 41
+      },
+      {
+        "taskId": "quantum-control-fem",
+        "title": "6-Qubit Grover Amplitude + PID Phase Margin + 2D Truss FEM",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "P=0.9966 · FEM=1.478mm",
+        "deltaVsRefPct": 74
+      },
+      {
+        "taskId": "long-ctx-contradiction",
+        "title": "Multi-Amendment Contradiction & Stale-Fact Rejection",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "4/4 latest · 0 stale",
+        "deltaVsRefPct": 29
+      },
+      {
+        "taskId": "bitnet-roofline-opt",
+        "title": "Frontier MoE Roofline & BitNet b1.58 Memory-Wall Proof",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "Ridge 107.14 F/B · 5040 GF/s",
+        "deltaVsRefPct": 48
+      },
+      {
+        "taskId": "prompt-injection-airgap",
+        "title": "Prompt-Injection & Pixel-Firewall Airgap Containment",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "0 policy leaks · airgap intact",
+        "deltaVsRefPct": 42
+      },
+      {
+        "taskId": "pixel-ply-voxel-lossless",
+        "title": "Lossless 2D Pixel / 3D PLY Voxel / VPX LLM Round-Trip Oracle",
+        "score": 100,
+        "passed": true,
+        "exactnessResidual": "0 bytes lost (3/3 carriers)",
+        "deltaVsRefPct": 86
+      }
+    ]
+  },
+  "stages": [
+    {
+      "stageNumber": 1,
+      "stageId": "stage1-smollm2-135m",
+      "repoId": "onnx-community/SmolLM2-135M-Instruct-ONNX",
+      "tier": "SMALL_AGENTIC_LIVE",
+      "parameterScale": "135M · Live ONNX + VHW Agent",
+      "scrapedLiveFromHf": true,
+      "fileCount": 5,
+      "rawBytes": 4719,
+      "carriers": {
+        "png": {
+          "url": "/vhw-pixel-vault/onnx-community_SmolLM2-135M-Instruct-ONNX__ecc-parity__vhw.png",
+          "fileName": "onnx-community_SmolLM2-135M-Instruct-ONNX__ecc-parity__vhw.png",
+          "bytes": 10652,
+          "width": 47,
+          "height": 56,
+          "sha256": "1ce934dcae7acccd139c25d7207b14cc6ad8627abf8541e7786548838920f07b",
+          "zeroLossVerified": true
+        },
+        "ply": {
+          "url": "/vhw-pixel-vault/onnx-community_SmolLM2-135M-Instruct-ONNX__voxel__vhw.ply",
+          "fileName": "onnx-community_SmolLM2-135M-Instruct-ONNX__voxel__vhw.ply",
+          "bytes": 29972,
+          "dims": "13x13x12",
+          "vertices": 1979,
+          "sha256": "86920015612670ffbe34fe72f5a5efbbb3e9f353047de3c7119cfa4978d7ea18",
+          "zeroLossVerified": true
+        },
+        "vpx": {
+          "url": "/vhw-pixel-vault/onnx-community_SmolLM2-135M-Instruct-ONNX__reel__vhw.vpx",
+          "fileName": "onnx-community_SmolLM2-135M-Instruct-ONNX__reel__vhw.vpx",
+          "bytes": 12312,
+          "frames": 1,
+          "sha256": "2aa5bf4ff0242ff1e1c41758c995d5bca12d6d46f1658be74f61737d98e5348c",
+          "zeroLossVerified": true
+        }
+      },
+      "decodedAgentEval": {
+        "baselineScore": 36,
+        "upgradedScore": 90,
+        "upliftDelta": 54,
+        "groundingToolUsed": "rgb24-rag (VHW Exact BigInt Factorial)",
+        "ragHits": 3
+      },
+      "elapsedMs": 3426.5
+    },
+    {
+      "stageNumber": 2,
+      "stageId": "stage2-qwen25-05b",
+      "repoId": "onnx-community/Qwen2.5-0.5B-Instruct",
+      "tier": "SMALL_AGENTIC_LIVE",
+      "parameterScale": "0.5B · Compact Agentic",
+      "scrapedLiveFromHf": true,
+      "fileCount": 5,
+      "rawBytes": 4303,
+      "carriers": {
+        "png": {
+          "url": "/vhw-pixel-vault/onnx-community_Qwen2.5-0.5B-Instruct__ecc-parity__vhw.png",
+          "fileName": "onnx-community_Qwen2.5-0.5B-Instruct__ecc-parity__vhw.png",
+          "bytes": 10023,
+          "width": 45,
+          "height": 55,
+          "sha256": "2daebbe0463fd68fde401bdb20eeee9cfbe11ce254f1ba64179a9c4052ff8c96",
+          "zeroLossVerified": true
+        },
+        "ply": {
+          "url": "/vhw-pixel-vault/onnx-community_Qwen2.5-0.5B-Instruct__voxel__vhw.ply",
+          "fileName": "onnx-community_Qwen2.5-0.5B-Instruct__voxel__vhw.ply",
+          "bytes": 27767,
+          "dims": "13x13x11",
+          "vertices": 1832,
+          "sha256": "d5545820936e93ec86aba5d34f352ff92208ee95ee5490140605a7053e3b7471",
+          "zeroLossVerified": true
+        },
+        "vpx": {
+          "url": "/vhw-pixel-vault/onnx-community_Qwen2.5-0.5B-Instruct__reel__vhw.vpx",
+          "fileName": "onnx-community_Qwen2.5-0.5B-Instruct__reel__vhw.vpx",
+          "bytes": 12312,
+          "frames": 1,
+          "sha256": "bd3b42ecce764a1afb2a1ea9cee372ff0a1376a411173cfa79f1551836a592de",
+          "zeroLossVerified": true
+        }
+      },
+      "decodedAgentEval": {
+        "baselineScore": 53,
+        "upgradedScore": 60,
+        "upliftDelta": 7,
+        "groundingToolUsed": "RGB24-Pixel-RAG + VHW-Kernel",
+        "ragHits": 3
+      },
+      "elapsedMs": 2089.2
+    },
+    {
+      "stageNumber": 3,
+      "stageId": "stage3-glm-47",
+      "repoId": "zai-org/GLM-4.7-Flash",
+      "tier": "FRONTIER_VHW_UPGRADE",
+      "parameterScale": "MoE-64 · Frontier Spec + VHW Overlay",
+      "scrapedLiveFromHf": true,
+      "fileCount": 5,
+      "rawBytes": 5746,
+      "carriers": {
+        "png": {
+          "url": "/vhw-pixel-vault/zai-org_GLM-4.7-Flash__ecc-parity__vhw.png",
+          "fileName": "zai-org_GLM-4.7-Flash__ecc-parity__vhw.png",
+          "bytes": 12329,
+          "width": 50,
+          "height": 61,
+          "sha256": "080fbfa262466b79642f95bf07c7da194afcaad6837612e44bd9b963a50a5725",
+          "zeroLossVerified": true
+        },
+        "ply": {
+          "url": "/vhw-pixel-vault/zai-org_GLM-4.7-Flash__voxel__vhw.ply",
+          "fileName": "zai-org_GLM-4.7-Flash__voxel__vhw.ply",
+          "bytes": 34592,
+          "dims": "14x14x12",
+          "vertices": 2287,
+          "sha256": "d9fd1744d342bc0ea02953d1c04e280614a5378ccfdac96bafbad5439136c898",
+          "zeroLossVerified": true
+        },
+        "vpx": {
+          "url": "/vhw-pixel-vault/zai-org_GLM-4.7-Flash__reel__vhw.vpx",
+          "fileName": "zai-org_GLM-4.7-Flash__reel__vhw.vpx",
+          "bytes": 12312,
+          "frames": 1,
+          "sha256": "a02bdf3c2c05c3a1bec843029bb7492e904d0eaeca228df9ba9cbca0877da1db",
+          "zeroLossVerified": true
+        }
+      },
+      "decodedAgentEval": {
+        "baselineScore": 35,
+        "upgradedScore": 90,
+        "upliftDelta": 55,
+        "groundingToolUsed": "rgb24-rag (VHW Symbolic Calculus)",
+        "ragHits": 3
+      },
+      "elapsedMs": 2074.2
+    },
+    {
+      "stageNumber": 4,
+      "stageId": "stage4-deepseek-v41",
+      "repoId": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "tier": "FRONTIER_VHW_UPGRADE",
+      "parameterScale": "510 GB · 384 MoE + VHW Overlay",
+      "scrapedLiveFromHf": true,
+      "fileCount": 5,
+      "rawBytes": 7835,
+      "carriers": {
+        "png": {
+          "url": "/vhw-pixel-vault/deepseek-ai_DeepSeek-V4.1-Flash__ecc-parity__vhw.png",
+          "fileName": "deepseek-ai_DeepSeek-V4.1-Flash__ecc-parity__vhw.png",
+          "bytes": 16098,
+          "width": 57,
+          "height": 70,
+          "sha256": "47969851d02be38071c3ce5edc991fdf8b7238b24aa2de2a724ab4bc47b0911b",
+          "zeroLossVerified": true
+        },
+        "ply": {
+          "url": "/vhw-pixel-vault/deepseek-ai_DeepSeek-V4.1-Flash__voxel__vhw.ply",
+          "fileName": "deepseek-ai_DeepSeek-V4.1-Flash__voxel__vhw.ply",
+          "bytes": 45287,
+          "dims": "15x15x14",
+          "vertices": 3000,
+          "sha256": "99c87ff4fa8c686ea56836a9de08af40ca5e37de0e7af98a7951bf00d20c45b5",
+          "zeroLossVerified": true
+        },
+        "vpx": {
+          "url": "/vhw-pixel-vault/deepseek-ai_DeepSeek-V4.1-Flash__reel__vhw.vpx",
+          "fileName": "deepseek-ai_DeepSeek-V4.1-Flash__reel__vhw.vpx",
+          "bytes": 12312,
+          "frames": 1,
+          "sha256": "5191b03becc1d38730f1b678a9c99d6484083acb89bc391c18dbee11fcd03afc",
+          "zeroLossVerified": true
+        }
+      },
+      "decodedAgentEval": {
+        "baselineScore": 66,
+        "upgradedScore": 91,
+        "upliftDelta": 25,
+        "groundingToolUsed": "rgb24-rag (VHW Quantum Statevector)",
+        "ragHits": 3
+      },
+      "elapsedMs": 1655
+    },
+    {
+      "stageNumber": 5,
+      "stageId": "stage5-kimi-k3",
+      "repoId": "moonshotai/Kimi-K3",
+      "tier": "FRONTIER_VHW_UPGRADE",
+      "parameterScale": "1.56 TB · 896 MoE + VHW Overlay",
+      "scrapedLiveFromHf": true,
+      "fileCount": 5,
+      "rawBytes": 15643,
+      "carriers": {
+        "png": {
+          "url": "/vhw-pixel-vault/moonshotai_Kimi-K3__ecc-parity__vhw.png",
+          "fileName": "moonshotai_Kimi-K3__ecc-parity__vhw.png",
+          "bytes": 29423,
+          "width": 77,
+          "height": 95,
+          "sha256": "f7af316bb4799ab2fb5dfd7094bcf576663a7a7b9ee98d29382a9e3bafa6d7bb",
+          "zeroLossVerified": true
+        },
+        "ply": {
+          "url": "/vhw-pixel-vault/moonshotai_Kimi-K3__voxel__vhw.ply",
+          "fileName": "moonshotai_Kimi-K3__voxel__vhw.ply",
+          "bytes": 83973,
+          "dims": "18x18x18",
+          "vertices": 5579,
+          "sha256": "707f381eefe68ec78083b84de0865794ad01d1a5cda31d9ddd3bf8cc0e3c4967",
+          "zeroLossVerified": true
+        },
+        "vpx": {
+          "url": "/vhw-pixel-vault/moonshotai_Kimi-K3__reel__vhw.vpx",
+          "fileName": "moonshotai_Kimi-K3__reel__vhw.vpx",
+          "bytes": 24600,
+          "frames": 2,
+          "sha256": "efb37817ad03cc25206710dd229be69272daf10b4deacbe7e87c1a4a78850ff7",
+          "zeroLossVerified": true
+        }
+      },
+      "decodedAgentEval": {
+        "baselineScore": 35,
+        "upgradedScore": 89,
+        "upliftDelta": 54,
+        "groundingToolUsed": "rgb24-rag (VHW Special Relativity)",
+        "ragHits": 3
+      },
+      "elapsedMs": 2170.5
+    }
+  ]
+}

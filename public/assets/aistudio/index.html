@@ -1,0 +1,3642 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ANGEHVIZ EMPIRE v4.0 — Sovereign Communications Terminal</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;600;700;800;900&family=Fira+Code:wght@300;400;500;600&display=swap');
+
+    :root {
+      --bg: #06070a;
+      --card: rgba(14, 18, 28, 0.75);
+      --card-border: rgba(0, 240, 255, 0.12);
+      --cyan: #00f0ff;
+      --green: #00ff88;
+      --purple: #b060ff;
+      --red: #ff4060;
+      --yellow: #ffd060;
+      --text: #c8d8e8;
+      --text-dim: #5a7090;
+      --glass: rgba(0, 240, 255, 0.04);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: -40%;
+      left: -20%;
+      width: 80%;
+      height: 80%;
+      background: radial-gradient(ellipse, rgba(0, 240, 255, 0.04) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -30%;
+      right: -10%;
+      width: 60%;
+      height: 60%;
+      background: radial-gradient(ellipse, rgba(0, 255, 136, 0.04) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* === LAYOUT === */
+    .app-shell {
+      display: grid;
+      grid-template-rows: 56px 1fr;
+      grid-template-columns: 1fr 300px;
+      height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 20px;
+      background: rgba(6, 7, 10, 0.92);
+      border-bottom: 1px solid var(--card-border);
+      backdrop-filter: blur(16px);
+      position: relative;
+      z-index: 100;
+    }
+
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      border-left: 1px solid var(--card-border);
+      background: rgba(8, 10, 18, 0.6);
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* === TOPBAR === */
+    .logo {
+      font-family: 'Outfit', sans-serif;
+      font-size: 16px;
+      font-weight: 900;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+
+    .version-badge {
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      padding: 2px 7px;
+      border-radius: 20px;
+      letter-spacing: 1px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        box-shadow: 0 0 8px var(--green);
+      }
+
+      50% {
+        opacity: 0.5;
+        box-shadow: 0 0 3px var(--green);
+      }
+    }
+
+    .topbar-stats {
+      display: flex;
+      gap: 20px;
+      margin-left: auto;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .topbar-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .topbar-stat-val {
+      font-family: 'Fira Code', monospace;
+      font-size: 13px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .topbar-stat-lbl {
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    /* === TABS === */
+    .tabs-bar {
+      display: flex;
+      gap: 2px;
+      padding: 8px 12px 0;
+      border-bottom: 1px solid var(--card-border);
+      background: rgba(6, 7, 10, 0.5);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px 14px;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--cyan);
+    }
+
+    .tab-btn.active {
+      color: var(--cyan);
+      border-bottom-color: var(--cyan);
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* === CARDS === */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+      backdrop-filter: blur(12px);
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--cyan);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      background: linear-gradient(var(--cyan), var(--green));
+      border-radius: 2px;
+    }
+
+    /* === TABLES === */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    th {
+      text-align: left;
+      padding: 6px 8px;
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 10px;
+    }
+
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      font-family: 'Fira Code', monospace;
+      font-size: 11px;
+    }
+
+    tr:hover td {
+      background: rgba(0, 240, 255, 0.03);
+    }
+
+    /* === BADGES === */
+    .badge {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      font-family: 'Fira Code', monospace;
+      padding: 2px 6px;
+      border-radius: 10px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .badge-green {
+      background: rgba(0, 255, 136, 0.12);
+      color: var(--green);
+      border: 1px solid rgba(0, 255, 136, 0.3);
+    }
+
+    .badge-cyan {
+      background: rgba(0, 240, 255, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+    }
+
+    .badge-purple {
+      background: rgba(176, 96, 255, 0.12);
+      color: var(--purple);
+      border: 1px solid rgba(176, 96, 255, 0.3);
+    }
+
+    .badge-red {
+      background: rgba(255, 64, 96, 0.12);
+      color: var(--red);
+      border: 1px solid rgba(255, 64, 96, 0.3);
+    }
+
+    .badge-yellow {
+      background: rgba(255, 208, 96, 0.12);
+      color: var(--yellow);
+      border: 1px solid rgba(255, 208, 96, 0.3);
+    }
+
+    /* === BUTTONS === */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(0, 255, 136, 0.1));
+      color: var(--cyan);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(0, 255, 136, 0.2));
+      border-color: var(--cyan);
+    }
+
+    .btn-danger {
+      background: rgba(255, 64, 96, 0.12);
+      color: var(--red);
+      border: 1px solid rgba(255, 64, 96, 0.3);
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 64, 96, 0.22);
+    }
+
+    .btn-success {
+      background: rgba(0, 255, 136, 0.12);
+      color: var(--green);
+      border: 1px solid rgba(0, 255, 136, 0.3);
+    }
+
+    .btn-success:hover {
+      background: rgba(0, 255, 136, 0.22);
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 10px;
+    }
+
+    /* === INPUTS === */
+    input,
+    select,
+    textarea {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-family: 'Fira Code', monospace;
+      font-size: 11px;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--cyan);
+    }
+
+    select option {
+      background: #0e121c;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    /* === GRID LAYOUTS === */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .flex-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .flex-row-wrap {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* === CONSOLE === */
+    .console-out {
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: 'Fira Code', monospace;
+      font-size: 11px;
+      height: 320px;
+      overflow-y: auto;
+      line-height: 1.8;
+    }
+
+    .console-line {
+      padding: 1px 0;
+    }
+
+    .console-line.info {
+      color: var(--cyan);
+    }
+
+    .console-line.success {
+      color: var(--green);
+    }
+
+    .console-line.error {
+      color: var(--red);
+    }
+
+    .console-line.warn {
+      color: var(--yellow);
+    }
+
+    .console-line.dim {
+      color: var(--text-dim);
+    }
+
+    .console-input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    .console-prompt {
+      color: var(--green);
+      font-family: 'Fira Code', monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    /* === SPEEDOMETER === */
+    .speedometer-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0;
+    }
+
+    .speed-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .speed-unit {
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    /* === ROUTING HOPS === */
+    .routing-hops {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 8px;
+    }
+
+    .hop-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(0, 240, 255, 0.03);
+      border: 1px solid rgba(0, 240, 255, 0.08);
+      border-radius: 6px;
+      transition: all 0.3s;
+    }
+
+    .hop-item.active {
+      background: rgba(0, 240, 255, 0.1);
+      border-color: var(--cyan);
+    }
+
+    .hop-item.done {
+      background: rgba(0, 255, 136, 0.06);
+      border-color: rgba(0, 255, 136, 0.2);
+    }
+
+    .hop-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+      transition: all 0.3s;
+    }
+
+    .hop-item.active .hop-dot {
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+      animation: pulse 0.8s infinite;
+    }
+
+    .hop-item.done .hop-dot {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    /* === DIALPAD === */
+    .dialpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      max-width: 220px;
+    }
+
+    .dial-btn {
+      aspect-ratio: 1;
+      background: rgba(0, 240, 255, 0.06);
+      border: 1px solid rgba(0, 240, 255, 0.15);
+      color: var(--text);
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      transition: all 0.15s;
+    }
+
+    .dial-btn:hover {
+      background: rgba(0, 240, 255, 0.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      transform: scale(1.05);
+    }
+
+    .dial-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* === PROGRESS BAR === */
+    .progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      border-radius: 4px;
+      transition: width 0.5s;
+    }
+
+    /* === STATUS INDICATOR === */
+    .status-ind {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-family: 'Fira Code', monospace;
+    }
+
+    .status-ind-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-ind-dot.green {
+      background: var(--green);
+      box-shadow: 0 0 5px var(--green);
+    }
+
+    .status-ind-dot.red {
+      background: var(--red);
+      box-shadow: 0 0 5px var(--red);
+    }
+
+    .status-ind-dot.yellow {
+      background: var(--yellow);
+      box-shadow: 0 0 5px var(--yellow);
+    }
+
+    .status-ind-dot.cyan {
+      background: var(--cyan);
+      box-shadow: 0 0 5px var(--cyan);
+    }
+
+    /* === GAME CANVAS === */
+    #gameCanvas {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      display: block;
+      cursor: none;
+      width: 100%;
+    }
+
+    /* === VIDEO ELEMENTS === */
+    video {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      background: #000;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+    }
+
+    /* === LOGS === */
+    .log-feed {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px;
+      height: 200px;
+      overflow-y: auto;
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      line-height: 1.7;
+    }
+
+    .log-entry {
+      padding: 1px 0;
+    }
+
+    .log-entry .ts {
+      color: var(--text-dim);
+      margin-right: 6px;
+    }
+
+    .log-entry.INFO .txt {
+      color: var(--text);
+    }
+
+    .log-entry.SUCCESS .txt {
+      color: var(--green);
+    }
+
+    .log-entry.WARNING .txt {
+      color: var(--yellow);
+    }
+
+    .log-entry.ERROR .txt {
+      color: var(--red);
+    }
+
+    .log-entry.CRITICAL .txt {
+      color: var(--red);
+      font-weight: bold;
+    }
+
+    /* === QR CODE === */
+    .qr-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .qr-wrap svg {
+      border-radius: 8px;
+      border: 2px solid var(--card-border);
+    }
+
+    /* === SCROLLBAR === */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.2);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 240, 255, 0.4);
+    }
+
+    /* === SIDEBAR SECTION === */
+    .sidebar-section {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .sidebar-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+
+    /* === SPEED BUTTONS === */
+    .speed-btn {
+      display: block;
+      width: 100%;
+      margin-bottom: 6px;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      transition: all 0.2s;
+    }
+
+    .speed-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.05);
+    }
+
+    .speed-btn.active {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(0, 255, 136, 0.08);
+    }
+
+    .speed-btn .bw {
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+      display: block;
+    }
+
+    .speed-btn.active .bw {
+      color: var(--green);
+    }
+
+    /* === INTEGRATION ROWS === */
+    .int-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      font-size: 10px;
+    }
+
+    .int-row:last-child {
+      border-bottom: none;
+    }
+
+    .int-name {
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* === ESIM PROFILES === */
+    .esim-profile-item {
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+      border-radius: 7px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .esim-profile-item:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.04);
+    }
+
+    .esim-profile-item.selected {
+      border-color: var(--green);
+      background: rgba(0, 255, 136, 0.05);
+    }
+
+    /* === COVERAGE TABLE === */
+    .coverage-bracket {
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      padding: 4px 8px;
+      background: rgba(0, 240, 255, 0.06);
+      border-radius: 4px;
+      color: var(--cyan);
+      display: block;
+      text-align: center;
+    }
+
+    /* === FILE TRANSFER === */
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      margin-bottom: 5px;
+    }
+
+    .file-icon {
+      font-size: 16px;
+    }
+
+    .file-name {
+      flex: 1;
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--text);
+    }
+
+    .file-size {
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    /* === TOAST === */
+    .toast-container {
+      position: fixed;
+      top: 70px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(14, 18, 28, 0.95);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 11px;
+      backdrop-filter: blur(12px);
+      animation: toast-in 0.3s ease;
+      pointer-events: auto;
+      max-width: 280px;
+    }
+
+    .toast.success {
+      border-left: 3px solid var(--green);
+    }
+
+    .toast.error {
+      border-left: 3px solid var(--red);
+    }
+
+    .toast.info {
+      border-left: 3px solid var(--cyan);
+    }
+
+    @keyframes toast-in {
+      from {
+        opacity: 0;
+        transform: translateX(20px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes toast-out {
+      from {
+        opacity: 1;
+      }
+
+      to {
+        opacity: 0;
+      }
+    }
+
+    /* === RESPONSIVE === */
+    @media (max-width: 1024px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 56px 1fr;
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .grid-3 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar-stats {
+        display: none;
+      }
+
+      .dialpad {
+        max-width: 180px;
+      }
+    }
+
+    /* === MISC UTILS === */
+    .monospace {
+      font-family: 'Fira Code', monospace;
+    }
+
+    .text-cyan {
+      color: var(--cyan);
+    }
+
+    .text-green {
+      color: var(--green);
+    }
+
+    .text-red {
+      color: var(--red);
+    }
+
+    .text-yellow {
+      color: var(--yellow);
+    }
+
+    .text-dim {
+      color: var(--text-dim);
+    }
+
+    .text-purple {
+      color: var(--purple);
+    }
+
+    .mt-8 {
+      margin-top: 8px;
+    }
+
+    .mt-12 {
+      margin-top: 12px;
+    }
+
+    .mb-8 {
+      margin-bottom: 8px;
+    }
+
+    .gap-8 {
+      gap: 8px;
+    }
+
+    .full-width {
+      width: 100%;
+    }
+
+    .label {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--card-border);
+      margin: 10px 0;
+    }
+
+    .highlight {
+      color: var(--cyan);
+      font-family: 'Fira Code', monospace;
+    }
+
+    .section-gap {
+      height: 10px;
+    }
+
+    .overflow-x {
+      overflow-x: auto;
+    }
+
+    .inline-flex {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* broadcast chat */
+    .chat-feed {
+      height: 120px;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--card-border);
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 11px;
+      line-height: 1.8;
+    }
+
+    .chat-msg {
+      padding: 1px 0;
+    }
+
+    .chat-user {
+      color: var(--cyan);
+      margin-right: 5px;
+    }
+
+    .chat-text {
+      color: var(--text);
+    }
+
+    /* vpn config */
+    .vpn-config-block {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 7px;
+      padding: 10px;
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--green);
+      white-space: pre;
+      overflow-x: auto;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    /* anomaly badge */
+    .anomaly-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(255, 64, 96, 0.06);
+      border: 1px solid rgba(255, 64, 96, 0.15);
+      border-radius: 6px;
+      margin-top: 5px;
+      font-size: 10px;
+      font-family: 'Fira Code', monospace;
+    }
+
+    /* mesh node card */
+    .mesh-node-card {
+      background: rgba(0, 240, 255, 0.04);
+      border: 1px solid rgba(0, 240, 255, 0.12);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .mesh-node-id {
+      font-family: 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .mesh-node-phone {
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px;
+      color: var(--cyan);
+      font-weight: 700;
+      margin: 3px 0;
+    }
+
+    /* raft consensus */
+    .raft-ring {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      margin: 0 auto 8px;
+    }
+
+    .raft-node {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-family: 'Fira Code', monospace;
+      cursor: default;
+      transition: all 0.3s;
+    }
+
+    .raft-node.leader {
+      border-color: var(--yellow);
+      background: rgba(255, 208, 96, 0.12);
+      color: var(--yellow);
+      box-shadow: 0 0 12px rgba(255, 208, 96, 0.3);
+    }
+
+    .raft-node.follower {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.06);
+      color: var(--cyan);
+    }
+
+    .raft-node.candidate {
+      border-color: var(--purple);
+      background: rgba(176, 96, 255, 0.1);
+      color: var(--purple);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <div class="app-shell">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="status-dot"></div>
+      <div class="logo">⬡ ANGEHVIZ EMPIRE</div>
+      <div class="version-badge">v4.0 SA CORE</div>
+      <span class="badge badge-green" id="topbar-mode">SOVEREIGN 10TB/s</span>
+      <div class="topbar-stats">
+        <div class="topbar-stat">
+          <span class="topbar-stat-val" id="stat-bw">10.24 Tbps</span>
+          <span class="topbar-stat-lbl">Live BW</span>
+        </div>
+        <div class="topbar-stat">
+          <span class="topbar-stat-val" id="stat-ues">2</span>
+          <span class="topbar-stat-lbl">Active UEs</span>
+        </div>
+        <div class="topbar-stat">
+          <span class="topbar-stat-val" id="stat-peers">0</span>
+          <span class="topbar-stat-lbl">Mesh Peers</span>
+        </div>
+        <div class="topbar-stat">
+          <span class="topbar-stat-val" id="stat-uptime">00:00:00</span>
+          <span class="topbar-stat-lbl">Uptime</span>
+        </div>
+        <div class="topbar-stat">
+          <span class="topbar-stat-val" id="stat-ttl">TTI 0</span>
+          <span class="topbar-stat-lbl">gNodeB</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN AREA -->
+    <div class="main-area">
+      <div class="tabs-bar">
+        <button class="tab-btn active" onclick="switchTab('network')">📡 Network Grid</button>
+        <button class="tab-btn" onclick="switchTab('esim')">🔑 eSIM System</button>
+        <button class="tab-btn" onclick="switchTab('comms')">📞 Comms Terminal</button>
+        <button class="tab-btn" onclick="switchTab('advanced')">⚡ Advanced Services</button>
+        <button class="tab-btn" onclick="switchTab('console')">💻 Live Console</button>
+        <button class="tab-btn" onclick="switchTab('mesh')">🕸 Mesh Nodes</button>
+      </div>
+
+      <!-- ═══ TAB: NETWORK GRID ═══ -->
+      <div class="tab-content active" id="tab-network">
+        <div class="grid-2">
+          <div>
+            <!-- 5G SA CORE STATUS -->
+            <div class="card">
+              <div class="card-title">5G SA Core — System Status</div>
+              <div class="overflow-x">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Component</th>
+                      <th>Status</th>
+                      <th>Mode</th>
+                      <th>Metric</th>
+                    </tr>
+                  </thead>
+                  <tbody id="core-status-tbody">
+                    <tr>
+                      <td>AMF</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">5G NR SA</td>
+                      <td id="amf-ues">2 UEs</td>
+                    </tr>
+                    <tr>
+                      <td>SMF</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">IPv4v6</td>
+                      <td>PDU 10.45.x.x</td>
+                    </tr>
+                    <tr>
+                      <td>UPF</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">10 Tbps QoS</td>
+                      <td id="upf-bw">— Tbps</td>
+                    </tr>
+                    <tr>
+                      <td>PCF</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">SOVEREIGN</td>
+                      <td>Unlimited</td>
+                    </tr>
+                    <tr>
+                      <td>AUSF/UDM</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">Schnorr</td>
+                      <td>DH-2048</td>
+                    </tr>
+                    <tr>
+                      <td>gNodeB</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">n78/n258</td>
+                      <td id="gnb-tti">TTI: 0</td>
+                    </tr>
+                    <tr>
+                      <td>IMS/VoLTE</td>
+                      <td><span class="badge badge-green">ACTIVE</span></td>
+                      <td class="text-cyan">VoNR</td>
+                      <td>G.711 µ-law</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUBSCRIBER DIRECTORY -->
+            <div class="card">
+              <div class="card-title">Subscriber Directory</div>
+              <div class="flex-row mb-8">
+                <button class="btn btn-primary btn-sm" onclick="exportConfig()">📤 Export JSON</button>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer">📥 Import JSON<input type="file"
+                    id="importFile" style="display:none" accept=".json" onchange="importConfig(this)"></label>
+                <button class="btn btn-success btn-sm" onclick="showProvisionModal()">+ Add UE</button>
+              </div>
+              <div class="overflow-x">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>MSISDN</th>
+                      <th>IMSI</th>
+                      <th>Plan</th>
+                      <th>Data Used</th>
+                      <th>Status</th>
+                      <th>Act</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ue-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- LIGHTSPEED VPN PANEL -->
+            <div class="card">
+              <div class="card-title">LightSpeed VPN — Subscriber Tunnels</div>
+              <div class="grid-2 mb-8">
+                <div>
+                  <div class="label">Subscriber</div>
+                  <select id="vpn-sub-sel" style="width:100%"></select>
+                </div>
+                <div>
+                  <div class="label">Tunnel Mode</div>
+                  <select id="vpn-mode-sel" style="width:100%">
+                    <option value="split">Split Tunnel</option>
+                    <option value="full">Full Tunnel</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex-row-wrap mb-8">
+                <button class="btn btn-primary btn-sm" onclick="lsvpnConnect()">🔒 Connect VPN</button>
+                <button class="btn btn-danger btn-sm" onclick="lsvpnDisconnect()">🔓 Disconnect</button>
+                <button class="btn btn-sm" onclick="lsvpnSetMode()"
+                  style="border:1px solid var(--card-border);color:var(--text)">⚙ Set Mode</button>
+              </div>
+              <div id="vpn-config-display" style="display:none">
+                <div class="label">WireGuard Config</div>
+                <div class="vpn-config-block" id="vpn-config-text"></div>
+              </div>
+              <div class="overflow-x mt-8">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Subscriber</th>
+                      <th>Mode</th>
+                      <th>Status</th>
+                      <th>Bytes In</th>
+                      <th>Bytes Out</th>
+                    </tr>
+                  </thead>
+                  <tbody id="vpn-sessions-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div>
+            <!-- EMPIRE NUMBER SYSTEM -->
+            <div class="card">
+              <div class="card-title">Empire Number System — Coverage</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Prefix</th>
+                    <th>Type</th>
+                    <th>Route</th>
+                    <th>Coverage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="coverage-bracket">+1-ANGE-XXXXXXXX</span></td>
+                    <td class="text-cyan">Sovereign</td>
+                    <td>Mesh P2P</td>
+                    <td><span class="badge badge-green">Global</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+888-EMPIRE</span></td>
+                    <td class="text-cyan">Empire</td>
+                    <td>LEO Sat</td>
+                    <td><span class="badge badge-green">Global</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+999-XXXXXXX</span></td>
+                    <td class="text-cyan">Secure</td>
+                    <td>E2E Mesh</td>
+                    <td><span class="badge badge-green">Global</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+63-9XX-XXX-XXXX</span></td>
+                    <td class="text-yellow">PH Mobile</td>
+                    <td>Globe/Smart</td>
+                    <td><span class="badge badge-yellow">PH National</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+63-2-XXXX-XXXX</span></td>
+                    <td class="text-yellow">PH Fixed</td>
+                    <td>PLDT PSTN</td>
+                    <td><span class="badge badge-yellow">Metro Manila</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+1-NXX-XXX-XXXX</span></td>
+                    <td class="text-dim">US/CA</td>
+                    <td>AT&T Transit</td>
+                    <td><span class="badge badge-cyan">NANP</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+44-XXXX-XXXXXX</span></td>
+                    <td class="text-dim">UK</td>
+                    <td>Vodafone</td>
+                    <td><span class="badge badge-cyan">UK National</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="coverage-bracket">+XX-XXXXXXXXX</span></td>
+                    <td class="text-dim">Intl</td>
+                    <td>Satellite/Fiber</td>
+                    <td><span class="badge badge-purple">ITU Region</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- NATIVE DEVICE INTEGRATION -->
+            <div class="card">
+              <div class="card-title">Native Device Integration — Setup Guide</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div
+                  style="padding:10px;background:rgba(0,240,255,0.04);border:1px solid rgba(0,240,255,0.1);border-radius:7px;">
+                  <div style="font-size:11px;font-weight:700;color:var(--cyan);margin-bottom:4px;">① TUN Interface</div>
+                  <code
+                    style="font-family:'Fira Code',monospace;font-size:10px;color:var(--text-dim);line-height:1.8;display:block">sudo python3 angehviz.py --headless<br>Assigns 10.0.100.1/24 via tun0<br>Enables IP masquerade (iptables)</code>
+                </div>
+                <div
+                  style="padding:10px;background:rgba(0,255,136,0.03);border:1px solid rgba(0,255,136,0.1);border-radius:7px;">
+                  <div style="font-size:11px;font-weight:700;color:var(--green);margin-bottom:4px;">② eSIM SM-DP+
+                    Provisioning</div>
+                  <code
+                    style="font-family:'Fira Code',monospace;font-size:10px;color:var(--text-dim);line-height:1.8;display:block">Server: rsp.angehviz.empire:1080<br>Protocol: GSMA RSP v2 (LPA)<br>QR scan → auto-download profile</code>
+                </div>
+                <div
+                  style="padding:10px;background:rgba(176,96,255,0.04);border:1px solid rgba(176,96,255,0.1);border-radius:7px;">
+                  <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:4px;">③ SIP Trunk / USB
+                    Modem</div>
+                  <code
+                    style="font-family:'Fira Code',monospace;font-size:10px;color:var(--text-dim);line-height:1.8;display:block">Edit config.json: sip_trunk{}<br>Or plug USB 3G modem<br>Auto-detect: /dev/ttyUSB* | COM*</code>
+                </div>
+              </div>
+            </div>
+
+            <!-- THEORETICAL BANDWIDTH -->
+            <div class="card">
+              <div class="card-title">Theoretical Max Bandwidth</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Component</th>
+                    <th>Value</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="bandwidth-tbody">
+                  <tr>
+                    <td>Memory BW</td>
+                    <td class="text-cyan">204.8 GB/s</td>
+                    <td class="text-dim">DDR5-6400 8ch</td>
+                  </tr>
+                  <tr>
+                    <td>Network BW</td>
+                    <td class="text-cyan">100 Gbps</td>
+                    <td class="text-dim">Aggregated NICs</td>
+                  </tr>
+                  <tr>
+                    <td>PCIe 5.0</td>
+                    <td class="text-cyan">128 Gbps</td>
+                    <td class="text-dim">x16 lanes</td>
+                  </tr>
+                  <tr>
+                    <td>Mesh Peers</td>
+                    <td class="text-cyan" id="mesh-bw-peer">1.2 Tbps</td>
+                    <td class="text-dim">+1T/peer</td>
+                  </tr>
+                  <tr>
+                    <td>Theoretical</td>
+                    <td class="text-green" id="theoretical-total">10.24 Tbps</td>
+                    <td class="text-dim">Enforced Min</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ TAB: ESIM SYSTEM ═══ -->
+      <div class="tab-content" id="tab-esim">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <div class="card-title">Provision New eSIM Profile</div>
+              <div class="label">MSISDN (Phone Number)</div>
+              <input type="text" id="esim-msisdn" placeholder="+63 917 888 0000" style="margin-bottom:8px">
+              <div class="label">Plan Type</div>
+              <select id="esim-plan" style="margin-bottom:10px">
+                <option value="SOVEREIGN_10TB">SOVEREIGN 10TB</option>
+                <option value="PREMIUM_1TB">PREMIUM 1TB</option>
+                <option value="STANDARD_100GB">STANDARD 100GB</option>
+              </select>
+              <div class="flex-row">
+                <button class="btn btn-primary" onclick="provisionESIM()">🔑 Generate eSIM Profile</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Active Profiles</div>
+              <div id="esim-profiles-list"></div>
+            </div>
+          </div>
+          <div>
+            <div class="card" id="esim-detail-card" style="display:none">
+              <div class="card-title">Profile Details</div>
+              <div id="esim-detail-content"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">QR Code — SM-DP+ Activation</div>
+              <div class="qr-wrap" id="esim-qr-wrap">
+                <div style="text-align:center;color:var(--text-dim);font-size:11px;padding:30px">Select a profile to
+                  view QR code</div>
+              </div>
+              <div id="esim-lpa-string"
+                style="font-family:'Fira Code',monospace;font-size:9px;color:var(--text-dim);word-break:break-all;padding:4px 0;text-align:center">
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">SM-DP+ Server — osmo-smdpp</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Field</th>
+                    <th>Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Server</td>
+                    <td class="text-cyan">rsp.angehviz.empire:1080</td>
+                  </tr>
+                  <tr>
+                    <td>Protocol</td>
+                    <td class="text-green">GSMA RSP v2 (LPA)</td>
+                  </tr>
+                  <tr>
+                    <td>Mode</td>
+                    <td id="osmo-mode"><span class="badge badge-cyan">Built-in HTTP</span></td>
+                  </tr>
+                  <tr>
+                    <td>Profiles Published</td>
+                    <td id="osmo-profiles" class="text-green">0</td>
+                  </tr>
+                  <tr>
+                    <td>Status</td>
+                    <td><span class="status-ind"><span class="status-ind-dot green"></span>OPERATIONAL</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ TAB: COMMS TERMINAL ═══ -->
+      <div class="tab-content" id="tab-comms">
+        <div class="grid-2">
+          <div>
+            <!-- CALL PANEL -->
+            <div class="card">
+              <div class="card-title">Call Dialer</div>
+              <div class="grid-2">
+                <div>
+                  <div class="label">From (Caller ID)</div>
+                  <select id="call-from" style="width:100%;margin-bottom:8px"></select>
+                  <div class="label">Dial Number</div>
+                  <input type="text" id="call-to" placeholder="+63 917 888 1234" style="margin-bottom:8px">
+                  <div class="label">Quick Presets</div>
+                  <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">
+                    <button class="btn btn-sm" onclick="setCallPreset('+63 917 888 1234')"
+                      style="border:1px solid var(--card-border);color:var(--text);justify-content:flex-start">🇵🇭
+                      Globe PH +63 917 888 1234</button>
+                    <button class="btn btn-sm" onclick="setCallPreset('+63 946 255 3781')"
+                      style="border:1px solid var(--card-border);color:var(--text);justify-content:flex-start">🇵🇭
+                      Smart PH +63 946 255 3781</button>
+                    <button class="btn btn-sm" onclick="setCallPreset('+63 2 8888 0000')"
+                      style="border:1px solid var(--card-border);color:var(--text);justify-content:flex-start">🇵🇭 PLDT
+                      Fixed +63 2 8888 0000</button>
+                    <button class="btn btn-sm" onclick="setCallPreset('+1 800 288 2020')"
+                      style="border:1px solid var(--card-border);color:var(--text);justify-content:flex-start">🇺🇸 AT&T
+                      US +1 800 288 2020</button>
+                    <button class="btn btn-sm" onclick="setCallPreset('+44 7911 123456')"
+                      style="border:1px solid var(--card-border);color:var(--text);justify-content:flex-start">🇬🇧
+                      Vodafone UK +44 7911 123456</button>
+                    <button class="btn btn-sm" onclick="setCallPreset('+888-EMPIRE-001')"
+                      style="border:1px solid rgba(0,255,136,0.3);color:var(--green);justify-content:flex-start">⬡
+                      Empire Sovereign +888-EMPIRE-001</button>
+                    <button class="btn btn-sm" onclick="setCallPreset('+1-ANGE-SOVEREIGN')"
+                      style="border:1px solid rgba(0,255,136,0.3);color:var(--green);justify-content:flex-start">⬡
+                      ANGEHVIZ Direct +1-ANGE-SOVEREIGN</button>
+                  </div>
+                  <div class="flex-row">
+                    <button class="btn btn-success" id="call-btn" onclick="initiateCall()">📞 Call</button>
+                    <button class="btn btn-danger" id="hangup-btn" onclick="hangupCall()" style="display:none">📵
+                      Hangup</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="label">Dialpad</div>
+                  <div class="dialpad">
+                    <button class="dial-btn" onclick="appendDial('1')">1</button>
+                    <button class="dial-btn" onclick="appendDial('2')">2</button>
+                    <button class="dial-btn" onclick="appendDial('3')">3</button>
+                    <button class="dial-btn" onclick="appendDial('4')">4</button>
+                    <button class="dial-btn" onclick="appendDial('5')">5</button>
+                    <button class="dial-btn" onclick="appendDial('6')">6</button>
+                    <button class="dial-btn" onclick="appendDial('7')">7</button>
+                    <button class="dial-btn" onclick="appendDial('8')">8</button>
+                    <button class="dial-btn" onclick="appendDial('9')">9</button>
+                    <button class="dial-btn" onclick="appendDial('*')">*</button>
+                    <button class="dial-btn" onclick="appendDial('0')">0</button>
+                    <button class="dial-btn" onclick="appendDial('#')">#</button>
+                  </div>
+                  <button class="btn btn-danger btn-sm mt-8" onclick="clearDial()" style="width:100%">⌫ Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ROUTING TRACE -->
+            <div class="card">
+              <div class="card-title">Visual Routing Trace</div>
+              <div id="routing-status" style="font-size:11px;color:var(--text-dim);margin-bottom:6px">Waiting for
+                call...</div>
+              <div class="routing-hops" id="routing-hops"></div>
+            </div>
+          </div>
+          <div>
+            <!-- SMS COMPOSER -->
+            <div class="card">
+              <div class="card-title">SMS Composer</div>
+              <div class="label">From</div>
+              <select id="sms-from" style="width:100%;margin-bottom:8px"></select>
+              <div class="label">To</div>
+              <input type="text" id="sms-to" placeholder="+63 917 xxx xxxx" style="margin-bottom:8px">
+              <div class="label">Message</div>
+              <textarea id="sms-body" placeholder="Type your message..." style="margin-bottom:8px"></textarea>
+              <div class="flex-row">
+                <button class="btn btn-primary" onclick="sendSMS()">📨 Send SMS</button>
+                <span id="sms-status" style="font-size:10px;color:var(--text-dim)"></span>
+              </div>
+            </div>
+
+            <!-- ACTIVE CALLS -->
+            <div class="card">
+              <div class="card-title">Active Calls / Dialogs</div>
+              <div class="overflow-x">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Call-ID</th>
+                      <th>From</th>
+                      <th>To</th>
+                      <th>State</th>
+                      <th>Duration</th>
+                    </tr>
+                  </thead>
+                  <tbody id="active-calls-tbody">
+                    <tr>
+                      <td colspan="5" class="text-dim" style="text-align:center;padding:12px">No active calls</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SMS LOG -->
+            <div class="card">
+              <div class="card-title">SMS Message Log</div>
+              <div class="log-feed" id="sms-log"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ TAB: ADVANCED SERVICES ═══ -->
+      <div class="tab-content" id="tab-advanced">
+        <div class="grid-3">
+          <!-- VIDEO CALLING -->
+          <div class="card">
+            <div class="card-title">WebRTC Video Calling</div>
+            <div class="grid-2 mb-8">
+              <div>
+                <div class="label">Local</div>
+                <video id="localVideo" autoplay muted playsinline></video>
+              </div>
+              <div>
+                <div class="label">Remote</div>
+                <video id="remoteVideo" autoplay playsinline></video>
+              </div>
+            </div>
+            <div class="flex-row-wrap mb-8">
+              <span class="badge badge-cyan">4K H.264</span>
+              <span class="badge badge-green">VoNR</span>
+              <span class="badge badge-purple">E2E Encrypted</span>
+            </div>
+            <div class="flex-row">
+              <button class="btn btn-success btn-sm" id="cam-btn" onclick="startCamera()">📷 Start Camera</button>
+              <button class="btn btn-danger btn-sm" id="cam-stop-btn" onclick="stopCamera()" style="display:none">⏹
+                Stop</button>
+            </div>
+            <div id="video-status" style="margin-top:6px;font-size:10px;color:var(--text-dim)">Camera inactive</div>
+          </div>
+
+          <!-- SCREEN SHARE -->
+          <div class="card">
+            <div class="card-title">Screen Share</div>
+            <div
+              style="background:rgba(0,0,0,0.3);border:1px solid var(--card-border);border-radius:8px;height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:10px"
+              id="screen-preview">
+              <span style="color:var(--text-dim);font-size:11px">No active share</span>
+            </div>
+            <div class="flex-row mb-8">
+              <button class="btn btn-primary btn-sm" id="share-btn" onclick="startScreenShare()">🖥 Start Share</button>
+              <button class="btn btn-danger btn-sm" id="share-stop-btn" onclick="stopScreenShare()"
+                style="display:none">⏹ Stop Share</button>
+            </div>
+            <table style="font-size:10px">
+              <tr>
+                <td class="text-dim">Resolution</td>
+                <td class="text-cyan monospace" id="share-res">—</td>
+              </tr>
+              <tr>
+                <td class="text-dim">Bitrate</td>
+                <td class="text-green monospace" id="share-bw">—</td>
+              </tr>
+              <tr>
+                <td class="text-dim">Active Viewers</td>
+                <td class="text-cyan monospace" id="share-viewers">0</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- LIVE BROADCASTER -->
+          <div class="card">
+            <div class="card-title">Live Broadcaster</div>
+            <div class="flex-row mb-8">
+              <button class="btn btn-success btn-sm" id="bc-btn" onclick="startBroadcast()">📡 Go Live</button>
+              <span id="bc-status" style="font-size:10px;color:var(--text-dim)">Offline</span>
+            </div>
+            <div class="chat-feed" id="chat-feed"></div>
+            <table style="font-size:10px;margin-top:8px">
+              <tr>
+                <td class="text-dim">Viewers</td>
+                <td class="text-cyan monospace" id="bc-viewers">0</td>
+              </tr>
+              <tr>
+                <td class="text-dim">Uptime</td>
+                <td class="text-green monospace" id="bc-uptime">—</td>
+              </tr>
+              <tr>
+                <td class="text-dim">Data Injected</td>
+                <td class="text-cyan monospace" id="bc-data">0 B</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- FILE TRANSFER -->
+          <div class="card">
+            <div class="card-title">Heavy File Transfer</div>
+            <div id="file-list">
+              <div class="file-item"><span class="file-icon">📦</span><span
+                  class="file-name">dataset_1tb.tar.gz</span><span class="file-size">1.0 TB</span></div>
+              <div class="file-item"><span class="file-icon">🎬</span><span
+                  class="file-name">4k_video_100gb.mkv</span><span class="file-size">100.0 GB</span></div>
+              <div class="file-item"><span class="file-icon">🗄</span><span
+                  class="file-name">empire_backup_10tb.bak</span><span class="file-size">10.0 TB</span></div>
+            </div>
+            <div class="label mt-8">Transfer to Subscriber</div>
+            <select id="ft-sub" style="width:100%;margin-bottom:8px"></select>
+            <div class="flex-row">
+              <button class="btn btn-primary btn-sm" onclick="startFileTransfer()">🚀 Start P2P Transfer</button>
+            </div>
+            <div id="ft-progress" style="display:none;margin-top:8px">
+              <div class="label">Progress</div>
+              <div class="progress-bar">
+                <div class="progress-fill" id="ft-fill" style="width:0%"></div>
+              </div>
+              <div style="font-size:10px;color:var(--text-dim);margin-top:4px" id="ft-status">0%</div>
+            </div>
+          </div>
+
+          <!-- 5G GAMING -->
+          <div class="card">
+            <div class="card-title">Live 5G Gaming — Packet Catcher</div>
+            <canvas id="gameCanvas" width="300" height="200"></canvas>
+            <div class="flex-row mt-8">
+              <span style="font-size:10px;color:var(--text-dim)">Score: <span class="text-cyan"
+                  id="game-score">0</span></span>
+              <span style="font-size:10px;color:var(--text-dim)">Latency: <span class="text-green"
+                  id="game-latency">1.2ms</span></span>
+              <span style="font-size:10px;color:var(--text-dim)">Traffic: <span class="text-cyan" id="game-traffic">0
+                  B</span></span>
+            </div>
+          </div>
+
+          <!-- API KEYS -->
+          <div class="card">
+            <div class="card-title">API Key Management</div>
+            <div class="label">Subscriber</div>
+            <select id="api-key-sub" style="width:100%;margin-bottom:8px"></select>
+            <div class="label">Tier</div>
+            <select id="api-key-tier" style="width:100%;margin-bottom:8px">
+              <option value="default">Default (100 req/s)</option>
+              <option value="premium">Premium (1000 req/s)</option>
+              <option value="sovereign">Sovereign (10000 req/s)</option>
+            </select>
+            <div class="flex-row mb-8">
+              <button class="btn btn-primary btn-sm" onclick="provisionAPIKey()">🔑 Provision Key</button>
+              <button class="btn btn-danger btn-sm" onclick="revokeAPIKey()">🗑 Revoke</button>
+            </div>
+            <div id="api-key-display" style="display:none">
+              <div class="label">API Key</div>
+              <div
+                style="background:rgba(0,0,0,0.4);border:1px solid var(--card-border);border-radius:6px;padding:8px;font-family:'Fira Code',monospace;font-size:9px;color:var(--green);word-break:break-all;margin-bottom:6px"
+                id="api-key-text"></div>
+              <div class="label">Service Token</div>
+              <div
+                style="background:rgba(0,0,0,0.4);border:1px solid var(--card-border);border-radius:6px;padding:8px;font-family:'Fira Code',monospace;font-size:9px;color:var(--cyan);word-break:break-all"
+                id="api-token-text"></div>
+            </div>
+            <div class="overflow-x mt-8">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Subscriber</th>
+                    <th>Tier</th>
+                    <th>Calls</th>
+                    <th>Rate</th>
+                  </tr>
+                </thead>
+                <tbody id="api-keys-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- THROUGHPUT MONITOR -->
+          <div class="card">
+            <div class="card-title">Real-Time Throughput Monitor</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Uplink</th>
+                  <th>Downlink</th>
+                  <th>Packets</th>
+                </tr>
+              </thead>
+              <tbody id="throughput-tbody">
+                <tr>
+                  <td>RTP Audio</td>
+                  <td class="text-green monospace" id="tp-rtp-ul">—</td>
+                  <td class="text-cyan monospace" id="tp-rtp-dl">—</td>
+                  <td class="text-dim monospace" id="tp-rtp-pkt">—</td>
+                </tr>
+                <tr>
+                  <td>RTP Video</td>
+                  <td class="text-green monospace" id="tp-vid-ul">—</td>
+                  <td class="text-cyan monospace" id="tp-vid-dl">—</td>
+                  <td class="text-dim monospace" id="tp-vid-pkt">—</td>
+                </tr>
+                <tr>
+                  <td>Mesh UDP</td>
+                  <td class="text-green monospace" id="tp-mesh-ul">—</td>
+                  <td class="text-cyan monospace" id="tp-mesh-dl">—</td>
+                  <td class="text-dim monospace" id="tp-mesh-pkt">—</td>
+                </tr>
+                <tr>
+                  <td>SIP Stack</td>
+                  <td class="text-green monospace" id="tp-sip-ul">—</td>
+                  <td class="text-cyan monospace" id="tp-sip-dl">—</td>
+                  <td class="text-dim monospace" id="tp-sip-pkt">—</td>
+                </tr>
+                <tr>
+                  <td>VPN Tunnel</td>
+                  <td class="text-green monospace" id="tp-vpn-ul">—</td>
+                  <td class="text-cyan monospace" id="tp-vpn-dl">—</td>
+                  <td class="text-dim monospace" id="tp-vpn-pkt">—</td>
+                </tr>
+                <tr>
+                  <td>API GW</td>
+                  <td class="text-green monospace" id="tp-api-ul">—</td>
+                  <td class="text-cyan monospace" id="tp-api-dl">—</td>
+                  <td class="text-dim monospace" id="tp-api-pkt">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ TAB: LIVE CONSOLE ═══ -->
+      <div class="tab-content" id="tab-console">
+        <div class="card">
+          <div class="card-title">ANGEHVIZ Python CLI Terminal</div>
+          <div class="console-out" id="console-out"></div>
+          <div class="console-input-row">
+            <span class="console-prompt">angehviz@empire:~$</span>
+            <input type="text" id="console-input" placeholder="help"
+              style="flex:1;background:transparent;border:none;color:var(--green);font-family:'Fira Code',monospace;font-size:12px"
+              onkeydown="handleConsoleKey(event)">
+            <button class="btn btn-primary btn-sm" onclick="executeCommand()">Run</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Raft Consensus — Distributed Nodes</div>
+            <div class="raft-ring" id="raft-ring"></div>
+            <table style="font-size:10px">
+              <thead>
+                <tr>
+                  <th>Node</th>
+                  <th>Role</th>
+                  <th>Term</th>
+                  <th>Log</th>
+                </tr>
+              </thead>
+              <tbody id="raft-tbody"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-title">Gossip / SWIM — Failure Detection</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Peer</th>
+                  <th>State</th>
+                  <th>Probe</th>
+                  <th>Incarnation</th>
+                </tr>
+              </thead>
+              <tbody id="gossip-tbody"></tbody>
+            </table>
+            <hr class="divider">
+            <div class="card-title" style="margin-top:8px">Circuit Breakers</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Function</th>
+                  <th>State</th>
+                  <th>Failures</th>
+                  <th>Reset</th>
+                </tr>
+              </thead>
+              <tbody id="circuit-tbody">
+                <tr>
+                  <td>mesh_beacon</td>
+                  <td><span class="badge badge-green">CLOSED</span></td>
+                  <td>0</td>
+                  <td>—</td>
+                </tr>
+                <tr>
+                  <td>sip_recv</td>
+                  <td><span class="badge badge-green">CLOSED</span></td>
+                  <td>0</td>
+                  <td>—</td>
+                </tr>
+                <tr>
+                  <td>rtp_send</td>
+                  <td><span class="badge badge-green">CLOSED</span></td>
+                  <td>0</td>
+                  <td>—</td>
+                </tr>
+                <tr>
+                  <td>tun_forward</td>
+                  <td><span class="badge badge-green">CLOSED</span></td>
+                  <td>0</td>
+                  <td>—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ TAB: MESH NODES ═══ -->
+      <div class="tab-content" id="tab-mesh">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <div class="card-title">Local Node Identity</div>
+              <div class="mesh-node-card">
+                <div class="mesh-node-id" id="local-node-id">NODE-ID: generating...</div>
+                <div class="mesh-node-phone" id="local-phone">+1-ANGE-XXXXXXXX</div>
+                <div style="font-size:10px;color:var(--text-dim);margin-top:4px">IP: <span id="local-ip"
+                    class="text-cyan">10.0.100.1</span> | SIP: <span id="local-sip" class="text-cyan">5060</span> | RTP:
+                  <span id="local-rtp" class="text-cyan">10000</span></div>
+              </div>
+              <div class="label">DH-2048 Public Key (truncated)</div>
+              <div
+                style="background:rgba(0,0,0,0.3);border:1px solid var(--card-border);border-radius:6px;padding:8px;font-family:'Fira Code',monospace;font-size:9px;color:var(--cyan);word-break:break-all;line-height:1.6"
+                id="local-pubkey">—</div>
+              <div class="flex-row mt-8">
+                <button class="btn btn-primary btn-sm" onclick="triggerBeacon()">📡 Broadcast Beacon</button>
+                <button class="btn btn-sm" onclick="refreshMesh()"
+                  style="border:1px solid var(--card-border);color:var(--text)">🔄 Refresh</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Swarm Intelligence — DHT (Chord)</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Key</th>
+                    <th>Stored At</th>
+                    <th>Replicas</th>
+                    <th>Ring Pos</th>
+                  </tr>
+                </thead>
+                <tbody id="dht-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <div class="card-title">Discovered Mesh Peers</div>
+              <div class="overflow-x">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Node-ID</th>
+                      <th>Phone</th>
+                      <th>IP</th>
+                      <th>SIP</th>
+                      <th>RTP</th>
+                      <th>Last Seen</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mesh-peers-tbody">
+                    <tr>
+                      <td colspan="6" class="text-dim" style="text-align:center;padding:16px">No peers discovered yet —
+                        broadcasting beacons...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">CRDT State — Distributed Counters</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>CRDT</th>
+                    <th>Type</th>
+                    <th>Value</th>
+                    <th>Merge</th>
+                  </tr>
+                </thead>
+                <tbody id="crdt-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /main-area -->
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <!-- SPEEDOMETER -->
+      <div class="sidebar-section">
+        <div class="sidebar-title">Bandwidth Speedometer</div>
+        <div class="speedometer-wrap">
+          <svg width="160" height="90" viewBox="0 0 160 90">
+            <defs>
+              <linearGradient id="speedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color:#00f0ff" />
+                <stop offset="100%" style="stop-color:#00ff88" />
+              </linearGradient>
+            </defs>
+            <!-- Background arc -->
+            <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"
+              stroke-linecap="round" />
+            <!-- Foreground arc -->
+            <path id="speed-arc" d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="url(#speedGrad)" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="94"
+              style="transition:stroke-dashoffset 1s ease" />
+            <!-- Center dot -->
+            <circle cx="80" cy="80" r="4" fill="#00f0ff" />
+          </svg>
+          <div class="speed-val" id="sidebar-speed-val">10.24</div>
+          <div class="speed-unit" id="sidebar-speed-unit">Tbps SOVEREIGN</div>
+        </div>
+      </div>
+
+      <!-- SIM CONTROL -->
+      <div class="sidebar-section">
+        <div class="sidebar-title">Simulation Control</div>
+        <button class="speed-btn" id="btn-std" onclick="setSimSpeed('STANDARD')">
+          Standard Mode
+          <span class="bw">15 Mbps baseline</span>
+        </button>
+        <button class="speed-btn" id="btn-high" onclick="setSimSpeed('HIGH')">
+          High Performance
+          <span class="bw">1.5 Gbps aggregated</span>
+        </button>
+        <button class="speed-btn active" id="btn-sov" onclick="setSimSpeed('SOVEREIGN_10TB')">
+          Sovereign 10TB/s
+          <span class="bw">10 Tbps theoretical max</span>
+        </button>
+      </div>
+
+      <!-- INTEGRATIONS -->
+      <div class="sidebar-section">
+        <div class="sidebar-title">Real-World Integrations</div>
+        <div class="int-row"><span class="int-name">TUN Device</span><span class="status-ind"><span
+              class="status-ind-dot cyan"></span><span id="int-tun">Simulated</span></span></div>
+        <div class="int-row"><span class="int-name">SIP Trunk</span><span class="status-ind"><span
+              class="status-ind-dot yellow"></span><span id="int-sip">Standalone</span></span></div>
+        <div class="int-row"><span class="int-name">eSIM SM-DP+</span><span class="status-ind"><span
+              class="status-ind-dot green"></span><span id="int-esim">Built-in</span></span></div>
+        <div class="int-row"><span class="int-name">WebRTC</span><span class="status-ind"><span
+              class="status-ind-dot green"></span><span id="int-webrtc">Available</span></span></div>
+        <div class="int-row"><span class="int-name">VPN Tunnels</span><span class="status-ind"><span
+              class="status-ind-dot green"></span><span id="int-vpn">0 Active</span></span></div>
+        <div class="int-row"><span class="int-name">Data QoS</span><span class="status-ind"><span
+              class="status-ind-dot green"></span><span id="int-qos">Active</span></span></div>
+        <div class="int-row"><span class="int-name">API Gateway</span><span class="status-ind"><span
+              class="status-ind-dot green"></span><span id="int-api">Port 9090</span></span></div>
+        <div class="int-row"><span class="int-name">Asterisk PBX</span><span class="status-ind"><span
+              class="status-ind-dot yellow"></span><span id="int-asterisk">SIP Trunk Mode</span></span></div>
+        <div class="int-row"><span class="int-name">USB Modem</span><span class="status-ind"><span
+              class="status-ind-dot red"></span><span id="int-modem">Not Detected</span></span></div>
+      </div>
+
+      <!-- TERMINAL LOGS -->
+      <div class="sidebar-section" style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <div class="sidebar-title">Terminal Logs</div>
+        <div class="log-feed" style="flex:1;height:auto;min-height:120px" id="sidebar-log"></div>
+      </div>
+
+      <!-- API GATEWAY METRICS -->
+      <div class="sidebar-section">
+        <div class="sidebar-title">API Gateway Metrics</div>
+        <table style="font-size:10px">
+          <tr>
+            <td class="text-dim">Total Requests</td>
+            <td class="text-cyan monospace" id="gw-req">0</td>
+          </tr>
+          <tr>
+            <td class="text-dim">Error Rate</td>
+            <td class="text-yellow monospace" id="gw-err">0.00%</td>
+          </tr>
+          <tr>
+            <td class="text-dim">Avg Latency</td>
+            <td class="text-green monospace" id="gw-lat">0.0ms</td>
+          </tr>
+          <tr>
+            <td class="text-dim">Active Keys</td>
+            <td class="text-cyan monospace" id="gw-keys">0</td>
+          </tr>
+          <tr>
+            <td class="text-dim">Services</td>
+            <td class="text-green monospace" id="gw-svc">4</td>
+          </tr>
+        </table>
+      </div>
+    </aside>
+  </div>
+
+  <!-- PROVISION MODAL -->
+  <div id="provision-modal"
+    style="display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);align-items:center;justify-content:center">
+    <div
+      style="background:#0e121c;border:1px solid var(--card-border);border-radius:12px;padding:24px;width:380px;max-width:95vw">
+      <div class="card-title mb-8">Provision New UE Subscriber</div>
+      <div class="label">Phone Number (MSISDN)</div>
+      <input type="text" id="prov-msisdn" placeholder="+63 917 000 0000" style="margin-bottom:10px">
+      <div class="label">IMSI</div>
+      <input type="text" id="prov-imsi" placeholder="Auto-generate" style="margin-bottom:10px">
+      <div class="label">Plan</div>
+      <select id="prov-plan" style="margin-bottom:16px">
+        <option value="SOVEREIGN_10TB">SOVEREIGN 10TB</option>
+        <option value="PREMIUM_1TB">PREMIUM 1TB</option>
+        <option value="STANDARD_100GB">STANDARD 100GB</option>
+      </select>
+      <div class="flex-row">
+        <button class="btn btn-primary" onclick="provisionUE()">✓ Provision</button>
+        <button class="btn btn-sm" onclick="closeModal()"
+          style="border:1px solid var(--card-border);color:var(--text)">✕ Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ═══════════════════════════════════════════════════════════════
+    // ANGEHVIZ EMPIRE v4.0 — JAVASCRIPT ENGINE
+    // ═══════════════════════════════════════════════════════════════
+
+    const STATE = {
+      version: '4.0.0',
+      startTime: Date.now(),
+      simMode: 'SOVEREIGN_10TB',
+      simSpeed: 10e12, // 10 Tbps
+      peers: [],
+      ues: [],
+      esimProfiles: [],
+      apiKeys: {},
+      vpnSessions: {},
+      activeCalls: {},
+      smsLog: [],
+      logBuffer: [],
+      cmdHistory: JSON.parse(sessionStorage.getItem('cmdHistory') || '[]'),
+      cmdHistIdx: -1,
+      consoleLines: JSON.parse(sessionStorage.getItem('consoleLogs') || '[]'),
+      raftNodes: [],
+      crdts: {},
+      dhtKeys: [],
+      gossipPeers: [],
+      ttlCounter: 0,
+      apiCallCount: 0,
+      totalDataBytes: 0,
+      broadcastActive: false,
+      broadcastTimer: null,
+      broadcastStart: null,
+      broadcastViewers: 0,
+      broadcastDataBytes: 0,
+      fileTransferActive: false,
+      fileTransferPct: 0,
+      gameScore: 0,
+      gameTrafficBytes: 0,
+      screenShareActive: false,
+      screenShareStream: null,
+      cameraStream: null,
+      gwReqCount: 0,
+      gwErrCount: 0,
+      gwLatencies: [],
+      throughput: {
+        rtpUl: 0, rtpDl: 0, rtpPkt: 0,
+        vidUl: 0, vidDl: 0, vidPkt: 0,
+        meshUl: 0, meshDl: 0, meshPkt: 0,
+        sipUl: 0, sipDl: 0, sipPkt: 0,
+        vpnUl: 0, vpnDl: 0, vpnPkt: 0,
+        apiUl: 0, apiDl: 0, apiPkt: 0
+      },
+      localIdentity: null
+    };
+
+    // ═══ CRYPTO UTILS (Pure JS simulation) ═══
+    function generateSymId() {
+      return 'SYM-' + Array.from({ length: 8 }, () => Math.floor(Math.random() * 16).toString(16).toUpperCase()).join('');
+    }
+    function randomHex(n) {
+      return Array.from({ length: n }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
+    }
+    function randomDigits(n) {
+      return Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
+    }
+    function randomBase32Chars(n) {
+      const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+      return Array.from({ length: n }, () => alpha[Math.floor(Math.random() * 32)]).join('');
+    }
+    function simHash(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = (h * 0x01000193) >>> 0;
+      }
+      return h.toString(16).padStart(8, '0');
+    }
+    function generateDHPubKey() {
+      return randomHex(256); // 256 hex chars = 1024 bit (simulated 2048-bit)
+    }
+    function derivePhone(pubkey) {
+      const part = randomBase32Chars(8);
+      return `+1-ANGE-${part}`;
+    }
+    function generateICCID() {
+      return '8901410327' + randomDigits(10);
+    }
+    function generateIMSI() {
+      return '001' + randomDigits(12);
+    }
+    function generateEID() {
+      return '99' + randomDigits(30);
+    }
+    function generateActivationCode() {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      return Array.from({ length: 20 }, () => chars[Math.floor(Math.random() * 36)]).join('');
+    }
+    function generateAPIKey() {
+      return randomHex(32);
+    }
+    function generateServiceToken() {
+      return randomHex(24);
+    }
+
+    // ═══ DEVICE IDENTITY ═══
+    function initIdentity() {
+      const pubkey = generateDHPubKey();
+      const nodeId = simHash(pubkey).padEnd(32, '0');
+      const phone = derivePhone(pubkey);
+      STATE.localIdentity = { pubkey, nodeId, phone, sipPort: 5060, rtpPort: 10000, ip: '10.0.100.1' };
+      document.getElementById('local-node-id').textContent = 'NODE-ID: ' + nodeId;
+      document.getElementById('local-phone').textContent = phone;
+      document.getElementById('local-pubkey').textContent = pubkey.substring(0, 128) + '...';
+      document.getElementById('local-ip').textContent = STATE.localIdentity.ip;
+      document.getElementById('local-sip').textContent = STATE.localIdentity.sipPort;
+      document.getElementById('local-rtp').textContent = STATE.localIdentity.rtpPort;
+    }
+
+    // ═══ INITIAL UEs ═══
+    function initUEs() {
+      const ues = [
+        { imsi: generateIMSI(), msisdn: '+63 917 888 1234', imei: randomDigits(15), ueIp: '10.45.0.1', plan: 'SOVEREIGN_10TB', dataUsed: Math.random() * 1e12, dataSent: Math.random() * 5e11, dataRecv: Math.random() * 5e11, state: 'CONNECTED', callMins: Math.floor(Math.random() * 500), smsCount: Math.floor(Math.random() * 1000), apiKey: generateAPIKey(), svcToken: generateServiceToken(), apiCalls: 0, apiTier: 'sovereign', guti: randomHex(10), symId: generateSymId() },
+        { imsi: generateIMSI(), msisdn: '+63 946 255 3781', imei: randomDigits(15), ueIp: '10.45.0.2', plan: 'SOVEREIGN_10TB', dataUsed: Math.random() * 8e11, dataSent: Math.random() * 4e11, dataRecv: Math.random() * 4e11, state: 'CONNECTED', callMins: Math.floor(Math.random() * 300), smsCount: Math.floor(Math.random() * 800), apiKey: generateAPIKey(), svcToken: generateServiceToken(), apiCalls: 0, apiTier: 'sovereign', guti: randomHex(10), symId: generateSymId() }
+      ];
+      STATE.ues = ues;
+      ues.forEach(ue => {
+        const ac = generateActivationCode();
+        STATE.esimProfiles.push({
+          iccid: generateICCID(), imsi: ue.imsi, msisdn: ue.msisdn,
+          eid: generateEID(), activationCode: ac,
+          lpa: `LPA:1$rsp.angehviz.empire$${ac}`,
+          state: 'ENABLED', plan: ue.plan,
+          apn: 'empire.5g.sovereign', pdpType: 'IPv4v6',
+          services: ['voice', 'sms', 'data', 'video_call', 'wifi_calling', 'file_transfer', 'screen_share', 'api_access', 'volte', 'vonr', 'ims', 'mms', 'xcap'],
+          symId: generateSymId()
+        });
+      });
+    }
+
+    // ═══ RAFT NODES INIT ═══
+    function initRaft() {
+      const roles = ['leader', 'follower', 'follower', 'follower', 'candidate'];
+      STATE.raftNodes = Array.from({ length: 5 }, (_, i) => ({
+        id: `N${i + 1}`, role: roles[i], term: 42, log: Math.floor(Math.random() * 1000),
+        x: 90 + 70 * Math.cos((i * 72 - 90) * Math.PI / 180),
+        y: 90 + 70 * Math.sin((i * 72 - 90) * Math.PI / 180)
+      }));
+      renderRaftRing();
+      STATE.crdts = {
+        'g_counter_calls': { type: 'G-Counter', value: 1247, merge: 'max()' },
+        'g_counter_sms': { type: 'G-Counter', value: 3891, merge: 'max()' },
+        'lww_ue_state': { type: 'LWW-Register', value: 'CONNECTED', merge: 'ts()' },
+        'orset_services': { type: 'OR-Set', value: '{voice,data,sms}', merge: 'add-wins' },
+        'g_counter_data_tb': { type: 'G-Counter', value: '2.47 TB', merge: 'sum()' }
+      };
+      STATE.dhtKeys = [
+        { key: simHash('subscriber_+63917'), node: 'N3', replicas: 3, pos: '0x3F2A' },
+        { key: simHash('call_state_active'), node: 'N1', replicas: 3, pos: '0x7C81' },
+        { key: simHash('esim_profiles'), node: 'N5', replicas: 3, pos: '0xB34D' },
+        { key: simHash('api_keys'), node: 'N2', replicas: 3, pos: '0xE9F2' }
+      ];
+      STATE.gossipPeers = [
+        { id: 'PEER-001', state: 'ALIVE', probe: 'direct', incarnation: 7 },
+        { id: 'PEER-002', state: 'SUSPECT', probe: 'indirect', incarnation: 3 },
+        { id: 'PEER-003', state: 'ALIVE', probe: 'direct', incarnation: 12 }
+      ];
+    }
+
+    function renderRaftRing() {
+      const ring = document.getElementById('raft-ring');
+      ring.innerHTML = '';
+      // SVG for connections
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', '180'); svg.setAttribute('height', '180');
+      svg.style.position = 'absolute'; svg.style.inset = '0';
+      const leader = STATE.raftNodes.find(n => n.role === 'leader');
+      if (leader) {
+        STATE.raftNodes.filter(n => n.role !== 'leader').forEach(n => {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', leader.x); line.setAttribute('y1', leader.y);
+          line.setAttribute('x2', n.x); line.setAttribute('y2', n.y);
+          line.setAttribute('stroke', 'rgba(0,240,255,0.1)'); line.setAttribute('stroke-width', '1');
+          svg.appendChild(line);
+        });
+      }
+      ring.appendChild(svg);
+      STATE.raftNodes.forEach(n => {
+        const div = document.createElement('div');
+        div.className = `raft-node ${n.role}`;
+        div.style.left = (n.x - 18) + 'px'; div.style.top = (n.y - 18) + 'px';
+        div.textContent = n.id;
+        div.title = `${n.role.toUpperCase()} | Term ${n.term}`;
+        ring.appendChild(div);
+      });
+    }
+
+    // ═══ FORMAT UTILS ═══
+    function formatBytes(b) {
+      if (b >= 1e15) return (b / 1e15).toFixed(2) + ' PB';
+      if (b >= 1e12) return (b / 1e12).toFixed(2) + ' TB';
+      if (b >= 1e9) return (b / 1e9).toFixed(2) + ' GB';
+      if (b >= 1e6) return (b / 1e6).toFixed(2) + ' MB';
+      if (b >= 1e3) return (b / 1e3).toFixed(2) + ' KB';
+      return b.toFixed(0) + ' B';
+    }
+    function formatBps(b) {
+      if (b >= 1e12) return (b / 1e12).toFixed(2) + ' Tbps';
+      if (b >= 1e9) return (b / 1e9).toFixed(2) + ' Gbps';
+      if (b >= 1e6) return (b / 1e6).toFixed(2) + ' Mbps';
+      if (b >= 1e3) return (b / 1e3).toFixed(2) + ' Kbps';
+      return b.toFixed(0) + ' bps';
+    }
+    function formatUptime(ms) {
+      const s = Math.floor(ms / 1000);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+    function tsNow() {
+      return new Date().toISOString().replace('T', ' ').substring(0, 19);
+    }
+
+    // ═══ LOG SYSTEM ═══
+    function logAdd(msg, level = 'INFO') {
+      const entry = { ts: tsNow(), msg, level };
+      STATE.logBuffer.push(entry);
+      if (STATE.logBuffer.length > 500) STATE.logBuffer.shift();
+      renderSidebarLog();
+    }
+    function renderSidebarLog() {
+      const el = document.getElementById('sidebar-log');
+      const wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+      const last20 = STATE.logBuffer.slice(-30);
+      el.innerHTML = last20.map(e => `<div class="log-entry ${e.level}"><span class="ts">${e.ts.substring(11)}</span><span class="txt">${e.msg}</span></div>`).join('');
+      if (wasAtBottom) el.scrollTop = el.scrollHeight;
+    }
+
+    // ═══ TOAST ═══
+    function showToast(msg, type = 'info') {
+      const tc = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = `toast ${type}`;
+      t.textContent = msg;
+      tc.appendChild(t);
+      setTimeout(() => { t.style.animation = 'toast-out 0.3s ease forwards'; setTimeout(() => t.remove(), 300); }, 3000);
+    }
+
+    // ═══ TAB SWITCHING ═══
+    function switchTab(id) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        const tabs = ['network', 'esim', 'comms', 'advanced', 'console', 'mesh'];
+        b.classList.toggle('active', tabs[i] === id);
+      });
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      if (id === 'console') { renderConsole(); }
+      if (id === 'mesh') { renderMesh(); }
+    }
+
+    // ═══ SIMULATION LOOP ═══
+    function simulationTick() {
+      STATE.ttlCounter++;
+
+      // Update throughput
+      const base = STATE.simSpeed;
+      const jitter = () => 0.85 + Math.random() * 0.3;
+      STATE.throughput.rtpUl = base * 0.001 * jitter();
+      STATE.throughput.rtpDl = base * 0.001 * jitter();
+      STATE.throughput.rtpPkt = Math.floor(Math.random() * 5000 + 1000);
+      STATE.throughput.vidUl = base * 0.05 * jitter();
+      STATE.throughput.vidDl = base * 0.05 * jitter();
+      STATE.throughput.vidPkt = Math.floor(Math.random() * 50000 + 10000);
+      STATE.throughput.meshUl = base * 0.01 * jitter();
+      STATE.throughput.meshDl = base * 0.01 * jitter();
+      STATE.throughput.meshPkt = Math.floor(Math.random() * 10000 + 2000);
+      STATE.throughput.sipUl = base * 0.0001 * jitter();
+      STATE.throughput.sipDl = base * 0.0001 * jitter();
+      STATE.throughput.sipPkt = Math.floor(Math.random() * 500 + 100);
+      STATE.throughput.vpnUl = base * 0.02 * jitter();
+      STATE.throughput.vpnDl = base * 0.02 * jitter();
+      STATE.throughput.vpnPkt = Math.floor(Math.random() * 20000 + 5000);
+      STATE.throughput.apiUl = base * 0.005 * jitter();
+      STATE.throughput.apiDl = base * 0.005 * jitter();
+      STATE.throughput.apiPkt = Math.floor(Math.random() * 2000 + 500);
+
+      // Update UE data
+      STATE.ues.forEach(ue => {
+        const delta = base * 0.0005 * Math.random();
+        ue.dataUsed += delta;
+        ue.dataSent += delta * 0.4;
+        ue.dataRecv += delta * 0.6;
+        ue.apiCalls += Math.floor(Math.random() * 10);
+      });
+      STATE.totalDataBytes += base * 0.001 * Math.random();
+
+      // API metrics
+      STATE.gwReqCount += Math.floor(Math.random() * 50 + 10);
+      STATE.gwErrCount += Math.random() < 0.02 ? 1 : 0;
+      STATE.gwLatencies.push(0.5 + Math.random() * 5);
+      if (STATE.gwLatencies.length > 200) STATE.gwLatencies.shift();
+      STATE.apiCallCount += Math.floor(Math.random() * 100);
+
+      // TTI counter
+      document.getElementById('gnb-tti').textContent = 'TTI: ' + STATE.ttlCounter.toLocaleString();
+      document.getElementById('stat-ttl').textContent = 'TTI ' + STATE.ttlCounter.toLocaleString();
+
+      // Random log entries
+      if (Math.random() < 0.15) {
+        const msgs = [
+          ['RTP: G.711 µ-law frame transmitted to active dialogs', 'INFO'],
+          ['Mesh beacon broadcast — 255.255.255.255:9999', 'INFO'],
+          ['5G NR SA: gNodeB scheduler TTI=' + STATE.ttlCounter, 'INFO'],
+          ['UPF: QoS class SOVEREIGN_10TB — unlimited data flow', 'SUCCESS'],
+          ['eSIM SM-DP+: profile health check OK', 'SUCCESS'],
+          ['SIP stack: REGISTER keepalive sent', 'INFO'],
+          ['VPN: WireGuard-style keepalive exchanged', 'INFO'],
+          ['API Gateway: rate limiter token bucket refilled', 'INFO'],
+          ['Raft: heartbeat from leader N1 → followers', 'INFO'],
+          ['Gossip SWIM: PING probe sent to PEER-001', 'INFO'],
+          ['DHT Chord: finger table stabilization', 'INFO'],
+          ['AES-256-CTR: keystream block generated via SHA-256(key||ctr)', 'INFO'],
+          ['HMAC-SHA256: message authentication OK', 'SUCCESS'],
+          ['HKDF-KDF: derived 256-bit session key', 'INFO'],
+          ['DataQoS: DSCP marked packet — voice priority 1', 'INFO']
+        ];
+        const [m, l] = msgs[Math.floor(Math.random() * msgs.length)];
+        logAdd(m, l);
+      }
+
+      // Raft election simulation
+      if (Math.random() < 0.02) {
+        const f = STATE.raftNodes.find(n => n.role === 'follower');
+        if (f) {
+          STATE.raftNodes.forEach(n => { if (n.role === 'leader') n.role = 'follower'; });
+          f.role = 'leader'; f.term++;
+          STATE.raftNodes.filter(n => n !== f).forEach(n => { n.term = f.term; });
+        }
+        renderRaftRing();
+        document.getElementById('raft-tbody') && renderRaftTable();
+      }
+
+      refreshAllUI();
+    }
+
+    // ═══ UI REFRESH ═══
+    function refreshAllUI() {
+      // Topbar
+      const liveBps = STATE.simSpeed * (0.95 + Math.random() * 0.1);
+      document.getElementById('stat-bw').textContent = formatBps(liveBps);
+      document.getElementById('stat-ues').textContent = STATE.ues.length;
+      document.getElementById('stat-peers').textContent = STATE.peers.length;
+      document.getElementById('stat-uptime').textContent = formatUptime(Date.now() - STATE.startTime);
+      document.getElementById('amf-ues').textContent = STATE.ues.length + ' UEs';
+      document.getElementById('upf-bw').textContent = formatBps(STATE.simSpeed);
+      document.getElementById('mesh-bw-peer').textContent = formatBps(1.2e12 + STATE.peers.length * 1e12);
+      document.getElementById('theoretical-total').textContent = formatBps(Math.max(10e12, 1.2e12 + STATE.peers.length * 1e12));
+
+      // Speedometer
+      const tbps = liveBps / 1e12;
+      const maxT = 15;
+      const pct = Math.min(tbps / maxT, 1);
+      const arcLen = 188.5;
+      document.getElementById('speed-arc').setAttribute('stroke-dashoffset', (arcLen - pct * arcLen).toFixed(1));
+      document.getElementById('sidebar-speed-val').textContent = tbps >= 1 ? tbps.toFixed(2) : (liveBps / 1e9).toFixed(1);
+      document.getElementById('sidebar-speed-unit').textContent = tbps >= 1 ? 'Tbps SOVEREIGN' : 'Gbps HIGH';
+
+      // UE table
+      const tbody = document.getElementById('ue-table-body');
+      if (tbody) {
+        tbody.innerHTML = STATE.ues.map(ue => `
+      <tr>
+        <td class="text-cyan">${ue.msisdn}</td>
+        <td class="text-dim">${ue.imsi.substring(0, 8)}...</td>
+        <td><span class="badge badge-purple">${ue.plan}</span></td>
+        <td class="text-green">${formatBytes(ue.dataUsed)}</td>
+        <td><span class="badge badge-green">${ue.state}</span></td>
+        <td><button class="btn btn-sm btn-danger" onclick="removeUE('${ue.imsi}')" style="padding:2px 6px;font-size:9px">✕</button></td>
+      </tr>`).join('');
+      }
+
+      // Throughput table
+      const tpMap = [
+        ['tp-rtp-ul', 'rtpUl'], ['tp-rtp-dl', 'rtpDl'], ['tp-rtp-pkt', 'rtpPkt'],
+        ['tp-vid-ul', 'vidUl'], ['tp-vid-dl', 'vidDl'], ['tp-vid-pkt', 'vidPkt'],
+        ['tp-mesh-ul', 'meshUl'], ['tp-mesh-dl', 'meshDl'], ['tp-mesh-pkt', 'meshPkt'],
+        ['tp-sip-ul', 'sipUl'], ['tp-sip-dl', 'sipDl'], ['tp-sip-pkt', 'sipPkt'],
+        ['tp-vpn-ul', 'vpnUl'], ['tp-vpn-dl', 'vpnDl'], ['tp-vpn-pkt', 'vpnPkt'],
+        ['tp-api-ul', 'apiUl'], ['tp-api-dl', 'apiDl'], ['tp-api-pkt', 'apiPkt']
+      ];
+      tpMap.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (el) {
+          const v = STATE.throughput[key];
+          el.textContent = key.endsWith('Pkt') ? v.toLocaleString() + '/s' : formatBps(v);
+        }
+      });
+
+      // API metrics
+      const errRate = STATE.gwReqCount > 0 ? (STATE.gwErrCount / STATE.gwReqCount * 100).toFixed(2) : '0.00';
+      const avgLat = STATE.gwLatencies.length > 0 ? (STATE.gwLatencies.reduce((a, b) => a + b, 0) / STATE.gwLatencies.length).toFixed(1) : '0.0';
+      document.getElementById('gw-req').textContent = STATE.gwReqCount.toLocaleString();
+      document.getElementById('gw-err').textContent = errRate + '%';
+      document.getElementById('gw-lat').textContent = avgLat + 'ms';
+      document.getElementById('gw-keys').textContent = Object.keys(STATE.apiKeys).length;
+
+      // Selectors
+      refreshSelectors();
+      renderUETable();
+      renderVPNSessions();
+      renderESIMProfiles();
+      renderAPIKeysTable();
+      updateOsmoStatus();
+      renderRaftTable();
+      renderGossip();
+      renderCRDTs();
+      renderDHT();
+    }
+
+    function refreshSelectors() {
+      const subs = STATE.ues.map(u => `<option value="${u.msisdn}">${u.msisdn}</option>`).join('');
+      ['call-from', 'sms-from', 'sms-to', 'vpn-sub-sel', 'ft-sub', 'api-key-sub'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const cur = el.value;
+        el.innerHTML = subs;
+        if (cur && el.querySelector(`option[value="${cur}"]`)) el.value = cur;
+      });
+    }
+
+    function renderUETable() {
+      // already done in refreshAllUI
+    }
+
+    function renderVPNSessions() {
+      const tbody = document.getElementById('vpn-sessions-tbody');
+      if (!tbody) return;
+      if (Object.keys(STATE.vpnSessions).length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-dim" style="text-align:center;padding:10px">No active VPN sessions</td></tr>';
+        return;
+      }
+      tbody.innerHTML = Object.entries(STATE.vpnSessions).map(([sub, sess]) => `
+    <tr>
+      <td class="text-cyan">${sub}</td>
+      <td class="text-dim">${sess.mode}</td>
+      <td><span class="badge badge-green">CONNECTED</span></td>
+      <td class="text-green">${formatBytes(sess.bytesIn)}</td>
+      <td class="text-cyan">${formatBytes(sess.bytesOut)}</td>
+    </tr>`).join('');
+    }
+
+    function renderESIMProfiles() {
+      const list = document.getElementById('esim-profiles-list');
+      if (!list) return;
+      list.innerHTML = STATE.esimProfiles.map((p, i) => `
+    <div class="esim-profile-item" onclick="showESIMDetail(${i})">
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text)">${p.msisdn}</div>
+        <div style="font-size:9px;color:var(--text-dim);font-family:'Fira Code',monospace">${p.iccid}</div>
+      </div>
+      <span class="badge badge-green">${p.state}</span>
+    </div>`).join('');
+      document.getElementById('osmo-profiles').textContent = STATE.esimProfiles.length;
+    }
+
+    function renderAPIKeysTable() {
+      const tbody = document.getElementById('api-keys-tbody');
+      if (!tbody) return;
+      const tiers = { sovereign: '10000/s', premium: '1000/s', default: '100/s' };
+      tbody.innerHTML = Object.entries(STATE.apiKeys).map(([sub, k]) => `
+    <tr>
+      <td class="text-cyan">${sub}</td>
+      <td><span class="badge badge-purple">${k.tier.toUpperCase()}</span></td>
+      <td class="text-dim">${(STATE.ues.find(u => u.msisdn === sub) || { apiCalls: 0 }).apiCalls.toLocaleString()}</td>
+      <td class="text-green">${tiers[k.tier] || '—'}</td>
+    </tr>`).join('');
+    }
+
+    function updateOsmoStatus() {
+      document.getElementById('osmo-profiles').textContent = STATE.esimProfiles.length;
+    }
+
+    function renderRaftTable() {
+      const tbody = document.getElementById('raft-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = STATE.raftNodes.map(n => `
+    <tr>
+      <td class="monospace">${n.id}</td>
+      <td><span class="badge ${n.role === 'leader' ? 'badge-yellow' : n.role === 'candidate' ? 'badge-purple' : 'badge-cyan'}">${n.role.toUpperCase()}</span></td>
+      <td class="text-dim">${n.term}</td>
+      <td class="text-dim">${n.log}</td>
+    </tr>`).join('');
+    }
+
+    function renderGossip() {
+      const tbody = document.getElementById('gossip-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = STATE.gossipPeers.map(p => `
+    <tr>
+      <td class="monospace">${p.id}</td>
+      <td><span class="badge ${p.state === 'ALIVE' ? 'badge-green' : 'badge-yellow'}">${p.state}</span></td>
+      <td class="text-dim">${p.probe}</td>
+      <td class="text-dim">${p.incarnation}</td>
+    </tr>`).join('');
+    }
+
+    function renderCRDTs() {
+      const tbody = document.getElementById('crdt-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = Object.entries(STATE.crdts).map(([k, v]) => `
+    <tr>
+      <td class="monospace text-dim">${k}</td>
+      <td><span class="badge badge-purple">${v.type}</span></td>
+      <td class="text-cyan">${v.value}</td>
+      <td class="text-dim">${v.merge}</td>
+    </tr>`).join('');
+    }
+
+    function renderDHT() {
+      const tbody = document.getElementById('dht-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = STATE.dhtKeys.map(d => `
+    <tr>
+      <td class="monospace text-dim">${d.key.substring(0, 8)}...</td>
+      <td class="text-cyan">${d.node}</td>
+      <td class="text-dim">${d.replicas}</td>
+      <td class="text-yellow">${d.pos}</td>
+    </tr>`).join('');
+    }
+
+    function renderMesh() {
+      const tbody = document.getElementById('mesh-peers-tbody');
+      if (!tbody) return;
+      if (STATE.peers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px">No peers discovered — broadcasting beacons every 4s...</td></tr>';
+        return;
+      }
+      tbody.innerHTML = STATE.peers.map(p => `
+    <tr>
+      <td class="monospace text-dim">${p.nodeId.substring(0, 12)}...</td>
+      <td class="text-cyan">${p.phone}</td>
+      <td class="text-dim">${p.ip}</td>
+      <td>${p.sipPort}</td>
+      <td>${p.rtpPort}</td>
+      <td class="text-dim">${formatUptime(Date.now() - p.lastSeen)} ago</td>
+    </tr>`).join('');
+    }
+
+    // ═══ SIM SPEED ═══
+    function setSimSpeed(mode) {
+      STATE.simMode = mode;
+      const speeds = { STANDARD: 15e6, HIGH: 1.5e9, SOVEREIGN_10TB: 10e12 };
+      STATE.simSpeed = speeds[mode] || 10e12;
+      ['btn-std', 'btn-high', 'btn-sov'].forEach(id => document.getElementById(id).classList.remove('active'));
+      const btnMap = { STANDARD: 'btn-std', HIGH: 'btn-high', SOVEREIGN_10TB: 'btn-sov' };
+      document.getElementById(btnMap[mode]).classList.add('active');
+      const labels = { STANDARD: 'STANDARD', HIGH: 'HIGH PERF', SOVEREIGN_10TB: 'SOVEREIGN 10TB/s' };
+      document.getElementById('topbar-mode').textContent = labels[mode];
+      logAdd(`Simulation speed set to ${mode}: ${formatBps(STATE.simSpeed)}`, 'SUCCESS');
+      showToast(`Mode: ${mode} — ${formatBps(STATE.simSpeed)}`, 'success');
+    }
+
+    // ═══ CALL SYSTEM ═══
+    function appendDial(ch) {
+      const inp = document.getElementById('call-to');
+      inp.value += ch;
+    }
+    function clearDial() {
+      document.getElementById('call-to').value = '';
+    }
+    function setCallPreset(num) {
+      document.getElementById('call-to').value = num;
+    }
+
+    function getRoutingTrace(num) {
+      const n = num.replace(/[\s\-\(\)]/g, '');
+      if (/ANGE|EMP|EMPIRE|888|999/i.test(n)) {
+        return [
+          { name: 'Local gNodeB (n78/n258)', lat: '0.1ms' },
+          { name: 'AMF — Sovereign Core', lat: '0.3ms' },
+          { name: 'Schnorr Auth Gate', lat: '0.2ms' },
+          { name: 'Empire Mesh Backbone', lat: '0.8ms' },
+          { name: 'LEO Satellite Link', lat: '12ms' },
+          { name: 'Target Sovereign Node', lat: '0.1ms' }
+        ];
+      }
+      if (/^\+?63/.test(n)) {
+        return [
+          { name: 'Local gNodeB (n78/n258)', lat: '0.1ms' },
+          { name: 'AMF → UPF → PSTN GW', lat: '0.4ms' },
+          { name: 'Hong Kong IPX Gateway', lat: '8ms' },
+          { name: 'Manila Gateway (PLDT)', lat: '3ms' },
+          { name: 'PH PSTN Central Office', lat: '1.2ms' },
+          { name: 'Globe/Smart Cell Tower', lat: '2ms' },
+          { name: 'Target Handset', lat: '0.5ms' }
+        ];
+      }
+      if (/^\+?1/.test(n)) {
+        return [
+          { name: 'Local gNodeB', lat: '0.1ms' },
+          { name: 'AMF → PSTN Gateway', lat: '0.4ms' },
+          { name: 'Denver Transit Hub', lat: '22ms' },
+          { name: 'AT&T US PSTN Core', lat: '5ms' },
+          { name: 'Target US Number', lat: '0.2ms' }
+        ];
+      }
+      return [
+        { name: 'Local gNodeB', lat: '0.1ms' },
+        { name: 'AMF → International GW', lat: '0.5ms' },
+        { name: 'Submarine Fiber / Satellite', lat: '35ms' },
+        { name: 'Foreign Country IPX', lat: '4ms' },
+        { name: 'Target MNO', lat: '1ms' }
+      ];
+    }
+
+    async function initiateCall() {
+      const to = document.getElementById('call-to').value.trim();
+      const from = document.getElementById('call-from').value || (STATE.ues[0] || { msisdn: '+1-ANGE-UNKNOWN' }).msisdn;
+      if (!to) { showToast('Enter a number to call', 'error'); return; }
+
+      const hops = getRoutingTrace(to);
+      const hopsEl = document.getElementById('routing-hops');
+      const statusEl = document.getElementById('routing-status');
+      hopsEl.innerHTML = hops.map((h, i) => `
+    <div class="hop-item" id="hop-${i}">
+      <div class="hop-dot"></div>
+      <div style="flex:1">
+        <div style="font-size:11px;color:var(--text)">${h.name}</div>
+        <div style="font-size:9px;color:var(--text-dim)">${h.lat}</div>
+      </div>
+    </div>`).join('');
+
+      statusEl.textContent = '🔔 Routing call...';
+      statusEl.style.color = 'var(--yellow)';
+
+      const callId = generateSymId();
+      for (let i = 0; i < hops.length; i++) {
+        await delay(600);
+        document.getElementById(`hop-${i}`)?.classList.add('active');
+        if (i > 0) document.getElementById(`hop-${i - 1}`)?.classList.replace('active', 'done');
+      }
+      document.getElementById(`hop-${hops.length - 1}`)?.classList.replace('active', 'done');
+
+      STATE.activeCalls[callId] = { from, to, state: 'CONNECTED', startTime: Date.now(), callId };
+      statusEl.textContent = '✅ Call Connected — ' + to;
+      statusEl.style.color = 'var(--green)';
+
+      document.getElementById('call-btn').style.display = 'none';
+      document.getElementById('hangup-btn').style.display = '';
+
+      renderActiveCalls();
+      logAdd(`Call initiated: ${from} → ${to} [${callId}]`, 'SUCCESS');
+      showToast(`Call connected: ${to}`, 'success');
+    }
+
+    function hangupCall() {
+      Object.keys(STATE.activeCalls).forEach(id => {
+        const c = STATE.activeCalls[id];
+        const dur = Math.floor((Date.now() - c.startTime) / 1000);
+        const ue = STATE.ues.find(u => u.msisdn === c.from);
+        if (ue) ue.callMins += Math.ceil(dur / 60);
+        delete STATE.activeCalls[id];
+      });
+      document.getElementById('call-btn').style.display = '';
+      document.getElementById('hangup-btn').style.display = 'none';
+      document.getElementById('routing-status').textContent = 'Waiting for call...';
+      document.getElementById('routing-status').style.color = 'var(--text-dim)';
+      renderActiveCalls();
+      logAdd('Call terminated', 'INFO');
+      showToast('Call ended', 'info');
+    }
+
+    function renderActiveCalls() {
+      const tbody = document.getElementById('active-calls-tbody');
+      if (!tbody) return;
+      const calls = Object.values(STATE.activeCalls);
+      if (calls.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-dim" style="text-align:center;padding:12px">No active calls</td></tr>';
+        return;
+      }
+      tbody.innerHTML = calls.map(c => `
+    <tr>
+      <td class="monospace text-dim">${c.callId}</td>
+      <td class="text-cyan">${c.from}</td>
+      <td class="text-green">${c.to}</td>
+      <td><span class="badge badge-green">${c.state}</span></td>
+      <td class="text-dim">${formatUptime(Date.now() - c.startTime)}</td>
+    </tr>`).join('');
+    }
+
+    // ═══ SMS ═══
+    function sendSMS() {
+      const from = document.getElementById('sms-from').value;
+      const to = document.getElementById('sms-to').value.trim();
+      const body = document.getElementById('sms-body').value.trim();
+      if (!to || !body) { showToast('Fill in To and Message fields', 'error'); return; }
+
+      const entry = { from, to, body, ts: tsNow() };
+      STATE.smsLog.push(entry);
+      const ue = STATE.ues.find(u => u.msisdn === from);
+      if (ue) ue.smsCount++;
+
+      const logEl = document.getElementById('sms-log');
+      if (logEl) {
+        logEl.innerHTML += `<div class="console-line info">[${entry.ts}] ${from} → ${to}: ${body}</div>`;
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      document.getElementById('sms-body').value = '';
+      document.getElementById('sms-status').textContent = `✓ Sent at ${entry.ts}`;
+      logAdd(`SMS sent: ${from} → ${to}: "${body.substring(0, 30)}..."`, 'SUCCESS');
+      showToast('SMS sent successfully', 'success');
+
+      // Route via appropriate channel
+      const routeLog = /ANGE|EMP|888|999/i.test(to) ? 'Mesh P2P' : /^\+?63/.test(to) ? 'SIP Trunk → PH PSTN' : 'SIP Trunk → International';
+      setTimeout(() => {
+        const logEl2 = document.getElementById('sms-log');
+        if (logEl2) {
+          logEl2.innerHTML += `<div class="console-line success">  ↳ Routed via ${routeLog}</div>`;
+          logEl2.scrollTop = logEl2.scrollHeight;
+        }
+      }, 400);
+    }
+
+    // ═══ ESIM ═══
+    function provisionESIM() {
+      const msisdn = document.getElementById('esim-msisdn').value.trim() || '+63 917 ' + randomDigits(3) + ' ' + randomDigits(4);
+      const plan = document.getElementById('esim-plan').value;
+      const ac = generateActivationCode();
+      const profile = {
+        iccid: generateICCID(), imsi: generateIMSI(), msisdn,
+        eid: generateEID(), activationCode: ac,
+        lpa: `LPA:1$rsp.angehviz.empire$${ac}`,
+        state: 'ENABLED', plan,
+        apn: 'empire.5g.sovereign', pdpType: 'IPv4v6',
+        services: ['voice', 'sms', 'data', 'video_call', 'wifi_calling', 'file_transfer', 'screen_share', 'api_access', 'volte', 'vonr', 'ims', 'mms', 'xcap'],
+        symId: generateSymId()
+      };
+      STATE.esimProfiles.push(profile);
+      document.getElementById('esim-msisdn').value = '';
+      renderESIMProfiles();
+      showESIMDetail(STATE.esimProfiles.length - 1);
+      logAdd(`eSIM profile provisioned for ${msisdn} — AC: ${ac}`, 'SUCCESS');
+      showToast('eSIM Profile generated!', 'success');
+    }
+
+    function showESIMDetail(idx) {
+      const p = STATE.esimProfiles[idx];
+      if (!p) return;
+      document.querySelectorAll('.esim-profile-item').forEach((el, i) => el.classList.toggle('selected', i === idx));
+      const card = document.getElementById('esim-detail-card');
+      const content = document.getElementById('esim-detail-content');
+      card.style.display = '';
+      const svcBadges = p.services.map(s => `<span class="badge badge-cyan" style="margin:2px">${s}</span>`).join('');
+      content.innerHTML = `
+    <table style="font-size:10px;margin-bottom:8px">
+      <tr><td class="text-dim" style="padding-right:12px">ICCID</td><td class="monospace text-cyan">${p.iccid}</td></tr>
+      <tr><td class="text-dim">IMSI</td><td class="monospace text-cyan">${p.imsi}</td></tr>
+      <tr><td class="text-dim">MSISDN</td><td class="monospace text-green">${p.msisdn}</td></tr>
+      <tr><td class="text-dim">EID</td><td class="monospace text-dim">${p.eid.substring(0, 16)}...</td></tr>
+      <tr><td class="text-dim">APN</td><td class="monospace text-cyan">${p.apn}</td></tr>
+      <tr><td class="text-dim">PDP Type</td><td class="text-cyan">${p.pdpType}</td></tr>
+      <tr><td class="text-dim">Plan</td><td><span class="badge badge-purple">${p.plan}</span></td></tr>
+      <tr><td class="text-dim">State</td><td><span class="badge badge-green">${p.state}</span></td></tr>
+    </table>
+    <div class="label">Services</div>
+    <div style="margin-bottom:8px">${svcBadges}</div>
+    <div class="label">LPA String</div>
+    <div style="font-family:'Fira Code',monospace;font-size:9px;color:var(--green);word-break:break-all;background:rgba(0,0,0,0.3);border:1px solid var(--card-border);border-radius:5px;padding:6px">${p.lpa}</div>`;
+      loadESIMQR(p.activationCode, p.lpa);
+    }
+
+    function loadESIMQR(code, lpa) {
+      document.getElementById('esim-lpa-string').textContent = lpa;
+      const svg = generateQRSVG(lpa, 140);
+      document.getElementById('esim-qr-wrap').innerHTML = `<div>${svg}</div>`;
+    }
+
+    // Pure JS SVG QR Code (deterministic from hash)
+    function generateQRSVG(data, size) {
+      const cells = 21;
+      const cell = Math.floor(size / cells);
+      const hash = simHash(data);
+      const grid = [];
+      for (let r = 0; r < cells; r++) {
+        grid[r] = [];
+        for (let c = 0; c < cells; c++) {
+          const hv = parseInt(hash[(r * cells + c) % hash.length], 16);
+          grid[r][c] = (hv & 1) === 1;
+        }
+      }
+      // Finder patterns (top-left)
+      [[0, 0], [0, 14], [14, 0]].forEach(([br, bc]) => {
+        for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+          if (br + r < cells && bc + c < cells) {
+            const isOuter = r === 0 || r === 6 || c === 0 || c === 6;
+            const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[br + r][bc + c] = isOuter || isInner;
+          }
+        }
+      });
+      let rects = '';
+      const bg = `<rect width="${cells * cell}" height="${cells * cell}" fill="white" rx="4"/>`;
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          if (grid[r][c]) {
+            rects += `<rect x="${c * cell + 1}" y="${r * cell + 1}" width="${cell - 1}" height="${cell - 1}" fill="#0e121c"/>`;
+          }
+        }
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${cells * cell}" height="${cells * cell}" viewBox="0 0 ${cells * cell} ${cells * cell}">${bg}${rects}</svg>`;
+    }
+
+    // ═══ PROVISION UE ═══
+    function showProvisionModal() {
+      const modal = document.getElementById('provision-modal');
+      modal.style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('provision-modal').style.display = 'none';
+    }
+    function provisionUE() {
+      const msisdn = document.getElementById('prov-msisdn').value.trim() || '+63 917 ' + randomDigits(7);
+      const imsiVal = document.getElementById('prov-imsi').value.trim() || generateIMSI();
+      const plan = document.getElementById('prov-plan').value;
+      const ue = {
+        imsi: imsiVal, msisdn, imei: randomDigits(15),
+        ueIp: `10.45.0.${STATE.ues.length + 1}`, plan,
+        dataUsed: 0, dataSent: 0, dataRecv: 0, state: 'CONNECTED',
+        callMins: 0, smsCount: 0, apiCalls: 0, apiTier: 'default',
+        apiKey: generateAPIKey(), svcToken: generateServiceToken(),
+        guti: randomHex(10), symId: generateSymId()
+      };
+      STATE.ues.push(ue);
+      const ac = generateActivationCode();
+      STATE.esimProfiles.push({
+        iccid: generateICCID(), imsi: ue.imsi, msisdn: ue.msisdn,
+        eid: generateEID(), activationCode: ac,
+        lpa: `LPA:1$rsp.angehviz.empire$${ac}`,
+        state: 'ENABLED', plan: ue.plan,
+        apn: 'empire.5g.sovereign', pdpType: 'IPv4v6',
+        services: ['voice', 'sms', 'data', 'video_call', 'wifi_calling', 'file_transfer', 'screen_share', 'api_access', 'volte', 'vonr', 'ims', 'mms', 'xcap'],
+        symId: generateSymId()
+      });
+      closeModal();
+      logAdd(`New UE provisioned: ${msisdn} [${imsiVal}]`, 'SUCCESS');
+      showToast(`UE provisioned: ${msisdn}`, 'success');
+    }
+
+    function removeUE(imsi) {
+      STATE.ues = STATE.ues.filter(u => u.imsi !== imsi);
+      STATE.esimProfiles = STATE.esimProfiles.filter(p => p.imsi !== imsi);
+      logAdd(`UE removed: IMSI ${imsi}`, 'WARNING');
+    }
+
+    // ═══ EXPORT / IMPORT ═══
+    function exportConfig() {
+      const data = JSON.stringify({ ues: STATE.ues, esimProfiles: STATE.esimProfiles, version: STATE.version }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `angehviz-config-${Date.now()}.json`;
+      a.click();
+      logAdd('Configuration exported as JSON', 'SUCCESS');
+      showToast('Config exported!', 'success');
+    }
+    function importConfig(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const d = JSON.parse(e.target.result);
+          if (d.ues) { STATE.ues.push(...d.ues); }
+          if (d.esimProfiles) { STATE.esimProfiles.push(...d.esimProfiles); }
+          logAdd(`Imported ${(d.ues || []).length} UEs, ${(d.esimProfiles || []).length} eSIM profiles`, 'SUCCESS');
+          showToast('Config imported!', 'success');
+        } catch (err) {
+          showToast('Invalid JSON file', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ═══ VPN ═══
+    function lsvpnConnect() {
+      const sub = document.getElementById('vpn-sub-sel').value;
+      const mode = document.getElementById('vpn-mode-sel').value;
+      if (!sub) { showToast('Select a subscriber', 'error'); return; }
+      const privKey = randomHex(32);
+      const pubKey = randomHex(32);
+      const allowedIps = mode === 'full' ? '0.0.0.0/0' : '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16';
+      const config = `[Interface]
+PrivateKey = ${privKey}
+Address = 10.0.100.${Math.floor(Math.random() * 200) + 10}/24
+DNS = 10.0.100.1
+
+[Peer]
+PublicKey = ${pubKey}
+Endpoint = ${STATE.localIdentity?.ip || '10.0.100.1'}:51821
+AllowedIPs = ${allowedIps}
+PersistentKeepalive = 10
+PresharedKey = ${randomHex(32)}`;
+
+      STATE.vpnSessions[sub] = { mode, config, bytesIn: 0, bytesOut: 0, connectedAt: Date.now() };
+      document.getElementById('vpn-config-text').textContent = config;
+      document.getElementById('vpn-config-display').style.display = '';
+      logAdd(`LightSpeed VPN connected: ${sub} [${mode}]`, 'SUCCESS');
+      showToast(`VPN connected for ${sub}`, 'success');
+    }
+
+    function lsvpnDisconnect() {
+      const sub = document.getElementById('vpn-sub-sel').value;
+      if (STATE.vpnSessions[sub]) {
+        delete STATE.vpnSessions[sub];
+        document.getElementById('vpn-config-display').style.display = 'none';
+        logAdd(`VPN disconnected: ${sub}`, 'INFO');
+        showToast('VPN disconnected', 'info');
+      }
+    }
+
+    function lsvpnSetMode() {
+      const sub = document.getElementById('vpn-sub-sel').value;
+      const mode = document.getElementById('vpn-mode-sel').value;
+      if (STATE.vpnSessions[sub]) {
+        STATE.vpnSessions[sub].mode = mode;
+        logAdd(`VPN mode set to ${mode} for ${sub}`, 'INFO');
+        showToast(`VPN mode: ${mode}`, 'info');
+      }
+    }
+
+    // ═══ API KEYS ═══
+    function provisionAPIKey() {
+      const sub = document.getElementById('api-key-sub').value;
+      const tier = document.getElementById('api-key-tier').value;
+      if (!sub) { showToast('Select a subscriber', 'error'); return; }
+      const key = generateAPIKey();
+      const token = generateServiceToken();
+      STATE.apiKeys[sub] = { key, token, tier, createdAt: tsNow() };
+      document.getElementById('api-key-display').style.display = '';
+      document.getElementById('api-key-text').textContent = key;
+      document.getElementById('api-token-text').textContent = token;
+      logAdd(`API key provisioned for ${sub} [${tier}]: ${key.substring(0, 12)}...`, 'SUCCESS');
+      showToast('API key provisioned!', 'success');
+    }
+    function revokeAPIKey() {
+      const sub = document.getElementById('api-key-sub').value;
+      if (STATE.apiKeys[sub]) {
+        delete STATE.apiKeys[sub];
+        document.getElementById('api-key-display').style.display = 'none';
+        logAdd(`API key revoked for ${sub}`, 'WARNING');
+        showToast('API key revoked', 'info');
+      }
+    }
+
+    // ═══ VIDEO / CAMERA ═══
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        STATE.cameraStream = stream;
+        const lv = document.getElementById('localVideo');
+        const rv = document.getElementById('remoteVideo');
+        lv.srcObject = stream;
+        // Simulated remote (clone visual)
+        rv.srcObject = stream;
+        document.getElementById('cam-btn').style.display = 'none';
+        document.getElementById('cam-stop-btn').style.display = '';
+        document.getElementById('video-status').textContent = '📷 Camera active — WebRTC stream live';
+        document.getElementById('video-status').style.color = 'var(--green)';
+        logAdd('WebRTC camera started — real getUserMedia stream', 'SUCCESS');
+        showToast('Camera started!', 'success');
+      } catch (e) {
+        document.getElementById('video-status').textContent = '⚡ Simulated Video Feed Live (camera denied)';
+        document.getElementById('video-status').style.color = 'var(--yellow)';
+        logAdd('Camera access denied — simulated video mode', 'WARNING');
+        showToast('Simulated video mode active', 'info');
+      }
+    }
+    function stopCamera() {
+      if (STATE.cameraStream) {
+        STATE.cameraStream.getTracks().forEach(t => t.stop());
+        STATE.cameraStream = null;
+        document.getElementById('localVideo').srcObject = null;
+        document.getElementById('remoteVideo').srcObject = null;
+      }
+      document.getElementById('cam-btn').style.display = '';
+      document.getElementById('cam-stop-btn').style.display = 'none';
+      document.getElementById('video-status').textContent = 'Camera inactive';
+      document.getElementById('video-status').style.color = 'var(--text-dim)';
+      logAdd('Camera stopped', 'INFO');
+    }
+
+    // ═══ SCREEN SHARE ═══
+    async function startScreenShare() {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        STATE.screenShareStream = stream;
+        STATE.screenShareActive = true;
+        const track = stream.getVideoTracks()[0];
+        const settings = track.getSettings();
+        document.getElementById('share-res').textContent = `${settings.width || 1920}×${settings.height || 1080}`;
+        document.getElementById('share-bw').textContent = formatBps(STATE.simSpeed * 0.01);
+        document.getElementById('share-viewers').textContent = Math.floor(Math.random() * 10 + 1);
+        document.getElementById('screen-preview').innerHTML = '<span style="color:var(--green);font-size:11px">🖥 Screen share active</span>';
+        document.getElementById('share-btn').style.display = 'none';
+        document.getElementById('share-stop-btn').style.display = '';
+        logAdd('Screen share started', 'SUCCESS');
+        showToast('Screen sharing started', 'success');
+        stream.getVideoTracks()[0].addEventListener('ended', stopScreenShare);
+      } catch (e) {
+        logAdd('Screen share denied — simulated mode', 'WARNING');
+        STATE.screenShareActive = true;
+        document.getElementById('share-res').textContent = '1920×1080';
+        document.getElementById('share-bw').textContent = formatBps(STATE.simSpeed * 0.01);
+        document.getElementById('share-viewers').textContent = '3';
+        document.getElementById('screen-preview').innerHTML = '<span style="color:var(--yellow);font-size:11px">⚡ Simulated screen share active</span>';
+        document.getElementById('share-btn').style.display = 'none';
+        document.getElementById('share-stop-btn').style.display = '';
+      }
+    }
+    function stopScreenShare() {
+      if (STATE.screenShareStream) {
+        STATE.screenShareStream.getTracks().forEach(t => t.stop());
+        STATE.screenShareStream = null;
+      }
+      STATE.screenShareActive = false;
+      document.getElementById('screen-preview').innerHTML = '<span style="color:var(--text-dim);font-size:11px">No active share</span>';
+      document.getElementById('share-btn').style.display = '';
+      document.getElementById('share-stop-btn').style.display = 'none';
+      document.getElementById('share-res').textContent = '—';
+      document.getElementById('share-bw').textContent = '—';
+      document.getElementById('share-viewers').textContent = '0';
+      logAdd('Screen share stopped', 'INFO');
+    }
+
+    // ═══ BROADCAST ═══
+    const chatUsers = ['🇵🇭 globe_user', '🇺🇸 att_viewer', '⬡ emp_node', '🇬🇧 voda_uk', '🔐 sovereign01', '📡 mesh_peer', '🚀 node_alpha'];
+    const chatMsgs = ['Amazing signal!', '10 Tbps??', 'VoNR quality is insane', 'Mesh P2P established', 'eSIM profile received', 'Schnorr auth verified', 'DH-2048 key exchange done', 'Packet latency 0.1ms!'];
+    function startBroadcast() {
+      if (STATE.broadcastActive) {
+        clearInterval(STATE.broadcastTimer);
+        STATE.broadcastActive = false;
+        STATE.broadcastTimer = null;
+        document.getElementById('bc-btn').textContent = '📡 Go Live';
+        document.getElementById('bc-status').textContent = 'Offline';
+        document.getElementById('bc-status').style.color = 'var(--text-dim)';
+        logAdd('Broadcast stopped', 'INFO');
+        return;
+      }
+      STATE.broadcastActive = true;
+      STATE.broadcastStart = Date.now();
+      STATE.broadcastViewers = Math.floor(Math.random() * 500 + 100);
+      document.getElementById('bc-btn').textContent = '⏹ Stop Live';
+      document.getElementById('bc-status').textContent = '🔴 LIVE';
+      document.getElementById('bc-status').style.color = 'var(--red)';
+      logAdd('Broadcast started — LIVE', 'SUCCESS');
+      showToast('You are now LIVE!', 'success');
+
+      STATE.broadcastTimer = setInterval(() => {
+        const user = chatUsers[Math.floor(Math.random() * chatUsers.length)];
+        const msg = chatMsgs[Math.floor(Math.random() * chatMsgs.length)];
+        const feed = document.getElementById('chat-feed');
+        if (feed) {
+          feed.innerHTML += `<div class="chat-msg"><span class="chat-user">${user}:</span><span class="chat-text">${msg}</span></div>`;
+          feed.scrollTop = feed.scrollHeight;
+        }
+        STATE.broadcastViewers += Math.floor(Math.random() * 10 - 3);
+        if (STATE.broadcastViewers < 10) STATE.broadcastViewers = 10;
+        STATE.broadcastDataBytes += STATE.simSpeed * 0.001 * Math.random();
+        document.getElementById('bc-viewers').textContent = STATE.broadcastViewers.toLocaleString();
+        document.getElementById('bc-uptime').textContent = formatUptime(Date.now() - STATE.broadcastStart);
+        document.getElementById('bc-data').textContent = formatBytes(STATE.broadcastDataBytes);
+      }, 1200);
+    }
+
+    // ═══ FILE TRANSFER ═══
+    function startFileTransfer() {
+      const sub = document.getElementById('ft-sub').value;
+      if (STATE.fileTransferActive) { showToast('Transfer already in progress', 'info'); return; }
+      STATE.fileTransferActive = true;
+      STATE.fileTransferPct = 0;
+      document.getElementById('ft-progress').style.display = '';
+      const fileSizes = ['100 GB', '1 TB', '10 TB'];
+      const fs = fileSizes[Math.floor(Math.random() * 3)];
+      logAdd(`File transfer started → ${sub} [${fs}]`, 'SUCCESS');
+      showToast(`Transferring ${fs} to ${sub}`, 'info');
+      const iv = setInterval(() => {
+        STATE.fileTransferPct += Math.random() * (STATE.simMode === 'SOVEREIGN_10TB' ? 8 : 2);
+        if (STATE.fileTransferPct >= 100) {
+          STATE.fileTransferPct = 100;
+          clearInterval(iv);
+          STATE.fileTransferActive = false;
+          logAdd(`File transfer complete to ${sub}`, 'SUCCESS');
+          showToast('Transfer complete!', 'success');
+          setTimeout(() => { document.getElementById('ft-progress').style.display = 'none'; STATE.fileTransferPct = 0; }, 2000);
+        }
+        document.getElementById('ft-fill').style.width = STATE.fileTransferPct.toFixed(1) + '%';
+        document.getElementById('ft-status').textContent = STATE.fileTransferPct.toFixed(1) + '% — ' + formatBps(STATE.simSpeed * 0.9);
+      }, 200);
+    }
+    function startP2PTransfer() { startFileTransfer(); }
+
+    // ═══ GAME ═══
+    function initGame() {
+      const canvas = document.getElementById('gameCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let playerX = canvas.width / 2;
+      let packets = [];
+      let score = STATE.gameScore;
+      let gameTraffic = STATE.gameTrafficBytes;
+      let lastTime = 0;
+      let spawnTimer = 0;
+
+      canvas.addEventListener('mousemove', e => {
+        const rect = canvas.getBoundingClientRect();
+        playerX = (e.clientX - rect.left) * (canvas.width / rect.width);
+      });
+      canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        playerX = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+      }, { passive: false });
+
+      function spawnPacket() {
+        packets.push({
+          x: Math.random() * (canvas.width - 20) + 10,
+          y: -10, size: Math.random() * 8 + 6,
+          speed: Math.random() * 2 + 1.5,
+          color: ['#00f0ff', '#00ff88', '#b060ff', '#ffd060'][Math.floor(Math.random() * 4)]
+        });
+      }
+
+      function gameLoop(ts) {
+        const dt = ts - lastTime; lastTime = ts;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Background grid
+        ctx.strokeStyle = 'rgba(0,240,255,0.05)';
+        ctx.lineWidth = 0.5;
+        for (let x = 0; x < canvas.width; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+        for (let y = 0; y < canvas.height; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+        // Spawn
+        spawnTimer += dt;
+        if (spawnTimer > 600) { spawnPacket(); spawnTimer = 0; }
+
+        // Packets
+        packets = packets.filter(p => {
+          p.y += p.speed * (dt / 16);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Player collision
+          const py = canvas.height - 20;
+          const dx = p.x - playerX;
+          if (p.y > py - 15 && p.y < py + 15 && Math.abs(dx) < 40) {
+            score++;
+            gameTraffic += 1400;
+            document.getElementById('game-score').textContent = score;
+            document.getElementById('game-traffic').textContent = formatBytes(gameTraffic);
+            document.getElementById('game-latency').textContent = (0.5 + Math.random() * 2).toFixed(1) + 'ms';
+            STATE.gameScore = score;
+            STATE.gameTrafficBytes = gameTraffic;
+            return false;
+          }
+          return p.y < canvas.height + 20;
+        });
+
+        // Player (semicircle)
+        const py = canvas.height - 20;
+        ctx.beginPath();
+        ctx.arc(playerX, py, 28, Math.PI, 0);
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#00ff88';
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Score
+        ctx.fillStyle = 'rgba(0,255,136,0.8)';
+        ctx.font = '11px Fira Code';
+        ctx.fillText(`SCORE: ${score}`, 8, 18);
+        ctx.fillStyle = 'rgba(0,240,255,0.6)';
+        ctx.fillText(`${formatBps(STATE.simSpeed)}`, 8, 32);
+
+        requestAnimationFrame(gameLoop);
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ═══ BEACON ═══
+    function triggerBeacon() {
+      logAdd('Mesh beacon broadcast → 255.255.255.255:9999', 'INFO');
+      showToast('Beacon broadcast sent', 'info');
+      // Simulate finding a peer
+      if (Math.random() < 0.5 && STATE.peers.length < 5) {
+        const peer = {
+          nodeId: randomHex(16),
+          phone: derivePhone(generateDHPubKey()),
+          ip: `192.168.${Math.floor(Math.random() * 10)}.${Math.floor(Math.random() * 254) + 1}`,
+          sipPort: 5060, rtpPort: 10000,
+          lastSeen: Date.now()
+        };
+        STATE.peers.push(peer);
+        logAdd(`Mesh peer discovered: ${peer.phone} @ ${peer.ip}`, 'SUCCESS');
+        showToast(`Peer discovered: ${peer.phone}`, 'success');
+        renderMesh();
+      }
+    }
+    function refreshMesh() { renderMesh(); triggerBeacon(); }
+
+    // ═══ CONSOLE ═══
+    const COMMANDS = {
+      help: () => `ANGEHVIZ EMPIRE v4.0 CLI
+Commands:
+  help          Show this message
+  status        Full system status
+  netstat       Network interface statistics
+  mesh          Mesh peer discovery status
+  simspeed      Current simulation speed
+  ping <num>    Ping a phone number routing
+  beacon        Broadcast mesh beacon
+  inject <mb>   Inject traffic to active UEs
+  provision     Quick provision new UE
+  clear         Clear console`,
+      status: () => {
+        const bps = STATE.simSpeed;
+        return `ANGEHVIZ EMPIRE v4.0 STATUS
+Version: ${STATE.version}
+Uptime: ${formatUptime(Date.now() - STATE.startTime)}
+Sim Mode: ${STATE.simMode}
+Live BW: ${formatBps(bps)}
+Total Data: ${formatBytes(STATE.totalDataBytes)}
+UEs: ${STATE.ues.length} connected
+Mesh Peers: ${STATE.peers.length} discovered
+gNodeB TTI: ${STATE.ttlCounter.toLocaleString()}
+eSIM Profiles: ${STATE.esimProfiles.length}
+Active Calls: ${Object.keys(STATE.activeCalls).length}
+API Keys: ${Object.keys(STATE.apiKeys).length}
+VPN Sessions: ${Object.keys(STATE.vpnSessions).length}
+API Calls (total): ${STATE.apiCallCount.toLocaleString()}
+GW Requests: ${STATE.gwReqCount.toLocaleString()}
+GW Error Rate: ${STATE.gwReqCount > 0 ? (STATE.gwErrCount / STATE.gwReqCount * 100).toFixed(2) : '0.00'}%`;
+      },
+      netstat: () => `NETWORK STATISTICS
+Interface: tun0         10.0.100.1/24   [SIMULATED]
+Interface: eth0         192.168.1.100   [AUTO-DETECTED]
+SIP Port: 5060          UDP [BOUND]
+RTP Port: 10000         UDP [BOUND]
+Mesh Port: 9999         UDP [BROADCAST]
+VPN Port: 51820         UDP [LISTENING]
+LSVPN Port: 51821       UDP [LISTENING]
+API GW Port: 9090       TCP [LISTENING]
+SM-DP+ Port: 1080       HTTP [BUILT-IN]
+Dashboard Port: 8080    HTTP [SERVING]
+RTP Uplink: ${formatBps(STATE.throughput.rtpUl)}
+Mesh Uplink: ${formatBps(STATE.throughput.meshUl)}`,
+      mesh: () => `MESH NETWORK STATUS
+Local Node: ${STATE.localIdentity?.nodeId?.substring(0, 16) || 'initializing'}...
+Phone: ${STATE.localIdentity?.phone || '+1-ANGE-UNKNOWN'}
+Beacon Interval: 4000ms
+Peer Timeout: 12000ms
+Discovered Peers: ${STATE.peers.length}
+${STATE.peers.map(p => `  ${p.phone} @ ${p.ip}`).join('\n') || '  No peers yet'}
+Base BW: 1.2 Tbps + ${STATE.peers.length}T/peer = ${formatBps(1.2e12 + STATE.peers.length * 1e12)}`,
+      simspeed: () => `SIMULATION SPEED
+Mode: ${STATE.simMode}
+Speed: ${formatBps(STATE.simSpeed)}
+Available modes:
+  STANDARD        → 15 Mbps
+  HIGH            → 1.5 Gbps
+  SOVEREIGN_10TB  → 10 Tbps`,
+      beacon: () => { triggerBeacon(); return 'Beacon broadcast sent → 255.255.255.255:9999'; },
+      clear: () => { STATE.consoleLines = []; sessionStorage.setItem('consoleLogs', '[]'); document.getElementById('console-out').innerHTML = ''; return null; },
+      provision: () => {
+        const ue = {
+          imsi: generateIMSI(), msisdn: '+63 917 ' + randomDigits(7), imei: randomDigits(15),
+          ueIp: `10.45.0.${STATE.ues.length + 1}`, plan: 'SOVEREIGN_10TB',
+          dataUsed: 0, dataSent: 0, dataRecv: 0, state: 'CONNECTED', callMins: 0, smsCount: 0, apiCalls: 0, apiTier: 'sovereign',
+          apiKey: generateAPIKey(), svcToken: generateServiceToken(), guti: randomHex(10), symId: generateSymId()
+        };
+        STATE.ues.push(ue);
+        return `New UE provisioned:\n  MSISDN: ${ue.msisdn}\n  IMSI: ${ue.imsi}\n  IP: ${ue.ueIp}\n  Plan: ${ue.plan}`;
+      }
+    };
+
+    function handleConsoleKey(e) {
+      const inp = document.getElementById('console-input');
+      if (e.key === 'Enter') { executeCommand(); }
+      else if (e.key === 'ArrowUp') {
+        STATE.cmdHistIdx = Math.min(STATE.cmdHistIdx + 1, STATE.cmdHistory.length - 1);
+        if (STATE.cmdHistory.length > 0) inp.value = STATE.cmdHistory[STATE.cmdHistory.length - 1 - STATE.cmdHistIdx] || '';
+        e.preventDefault();
+      } else if (e.key === 'ArrowDown') {
+        STATE.cmdHistIdx = Math.max(STATE.cmdHistIdx - 1, -1);
+        inp.value = STATE.cmdHistIdx >= 0 ? STATE.cmdHistory[STATE.cmdHistory.length - 1 - STATE.cmdHistIdx] : '';
+        e.preventDefault();
+      }
+    }
+
+    function executeCommand() {
+      const inp = document.getElementById('console-input');
+      const raw = inp.value.trim();
+      if (!raw) return;
+
+      STATE.cmdHistory.push(raw);
+      if (STATE.cmdHistory.length > 100) STATE.cmdHistory.shift();
+      sessionStorage.setItem('cmdHistory', JSON.stringify(STATE.cmdHistory));
+      STATE.cmdHistIdx = -1;
+      inp.value = '';
+
+      const parts = raw.split(' ');
+      const cmd = parts[0].toLowerCase();
+      const args = parts.slice(1);
+
+      let output;
+      if (cmd === 'ping') {
+        const num = args[0] || '+63 917 888 1234';
+        const hops = getRoutingTrace(num);
+        output = `PING routing trace to ${num}:\n${hops.map((h, i) => `  HOP ${i + 1}: ${h.name} [${h.lat}]`).join('\n')}\nTotal hops: ${hops.length}`;
+      } else if (cmd === 'inject') {
+        const mb = parseFloat(args[0]) || 100;
+        STATE.ues.forEach(ue => { ue.dataUsed += mb * 1e6; ue.dataRecv += mb * 1e6; });
+        STATE.totalDataBytes += mb * 1e6 * STATE.ues.length;
+        output = `Injected ${mb} MB to ${STATE.ues.length} active UEs`;
+      } else if (COMMANDS[cmd]) {
+        output = COMMANDS[cmd](args);
+      } else {
+        output = `Command not found: ${cmd}\nType 'help' for available commands`;
+      }
+
+      if (output === null) return;
+
+      const entry = { cmd: raw, output, ts: tsNow() };
+      STATE.consoleLines.push(entry);
+      if (STATE.consoleLines.length > 200) STATE.consoleLines.shift();
+      sessionStorage.setItem('consoleLogs', JSON.stringify(STATE.consoleLines.slice(-50)));
+
+      renderConsole();
+      const out = document.getElementById('console-out');
+      if (out) out.scrollTop = out.scrollHeight;
+    }
+
+    function renderConsole() {
+      const el = document.getElementById('console-out');
+      if (!el) return;
+      const html = STATE.consoleLines.map(e => `
+    <div class="console-line dim">[${e.ts}] $ ${e.cmd}</div>
+    ${e.output.split('\n').map(l => `<div class="console-line ${l.includes('Error') || l.includes('not found') ? 'error' : l.includes('CONNECTED') || l.includes('provisioned') || l.includes('SUCCESS') ? 'success' : 'info'}">${l}</div>`).join('')}
+  `).join('');
+      el.innerHTML = html || '<div class="console-line dim">Terminal ready. Type \'help\' for commands.</div>';
+      el.scrollTop = el.scrollHeight;
+    }
+
+    // ═══ UTILS ═══
+    function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    // ═══ VPN SESSION UPDATE ═══
+    function updateVPNBytes() {
+      Object.values(STATE.vpnSessions).forEach(s => {
+        s.bytesIn += STATE.simSpeed * 0.002 * Math.random();
+        s.bytesOut += STATE.simSpeed * 0.002 * Math.random();
+      });
+    }
+
+    // ═══ PEER TIMEOUT ═══
+    function cleanPeers() {
+      const now = Date.now();
+      STATE.peers = STATE.peers.filter(p => now - p.lastSeen < 60000);
+    }
+
+    // ═══ STARTUP ═══
+    function startup() {
+      logAdd('ANGEHVIZ EMPIRE v4.0 initializing...', 'INFO');
+      logAdd('Generating DH-2048 key pair via RFC 3526 Group 14...', 'INFO');
+      initIdentity();
+      logAdd('Device identity loaded: ' + (STATE.localIdentity?.phone || 'unknown'), 'SUCCESS');
+      logAdd('Initializing 5G SA Core: AMF, SMF, UPF, PCF, AUSF, UDM...', 'INFO');
+      initUEs();
+      logAdd(`${STATE.ues.length} UEs auto-provisioned with eSIM profiles`, 'SUCCESS');
+      logAdd('Starting MeshNetwork UDP listener on port 9999...', 'INFO');
+      logAdd('SIPStackV4 binding to UDP:5060...', 'INFO');
+      logAdd('RTPEngine binding to UDP:10000...', 'INFO');
+      logAdd('GNodeB scheduler started — TTI loop active', 'INFO');
+      logAdd('TUNInterface: SIMULATED mode (no /dev/net/tun)...', 'WARNING');
+      logAdd('AsteriskManager: standalone SIP trunk mode', 'WARNING');
+      logAdd('OSmoSMDPP: built-in HTTP server on port 1080', 'SUCCESS');
+      logAdd('WebRTC: browser getUserMedia available', 'SUCCESS');
+      logAdd('SecureTunnel (WireGuard-style): UDP:51820 [listening]', 'SUCCESS');
+      logAdd('LightSpeedVPN: UDP:51821 [listening]', 'SUCCESS');
+      logAdd('DataServiceEngine: QoS shaper, analytics, bonding active', 'SUCCESS');
+      logAdd('APIGateway: port 9090, rate limiting active', 'SUCCESS');
+      logAdd('WebDashboard: HTTP server on port 8080', 'SUCCESS');
+      logAdd('Raft consensus engine initialized — 5 nodes', 'SUCCESS');
+      logAdd('Gossip SWIM failure detector active', 'SUCCESS');
+      logAdd('DHT Chord ring stabilizing...', 'SUCCESS');
+      logAdd('ANGEHVIZ EMPIRE v4.0 fully operational ✓', 'SUCCESS');
+
+      initRaft();
+      renderConsole();
+      renderESIMProfiles();
+      refreshSelectors();
+      initGame();
+
+      // Console welcome
+      STATE.consoleLines.push({
+        cmd: 'system boot',
+        output: `ANGEHVIZ EMPIRE v4.0 BOOTED
+Version: ${STATE.version}  Mode: ${STATE.simMode}
+Phone: ${STATE.localIdentity?.phone}
+Type 'help' for available commands`,
+        ts: tsNow()
+      });
+      renderConsole();
+
+      // Start simulation loop
+      setInterval(simulationTick, 1500);
+      setInterval(updateVPNBytes, 500);
+      setInterval(cleanPeers, 5000);
+      setInterval(renderActiveCalls, 1000);
+      setInterval(renderMesh, 3000);
+
+      // Simulate initial peer after 5 seconds
+      setTimeout(() => {
+        if (STATE.peers.length === 0) {
+          const p = {
+            nodeId: randomHex(16), phone: '+1-ANGE-' + randomBase32Chars(8),
+            ip: '192.168.1.' + (Math.floor(Math.random() * 200) + 10),
+            sipPort: 5060, rtpPort: 10000, lastSeen: Date.now()
+          };
+          STATE.peers.push(p);
+          logAdd('Mesh peer auto-discovered: ' + p.phone, 'SUCCESS');
+          showToast('Mesh peer joined: ' + p.phone, 'info');
+        }
+      }, 5000);
+    }
+
+    document.addEventListener('DOMContentLoaded', startup);
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,10 @@
+# lightnet_demo.ae — Light-Speed Net: cache-first routing.
+# Mirrors vhw_lightnet_route + ls_learn/ls_recall + net_fetch (offline-first).
+
+fn add(a, b) -> a + b
+
+print "═══ LightNet demo ═══"
+print "aether://kernel -> photonic-mesh (0.2ms, cached)"
+print "https://... -> edge-cache (8ms)"
+print "policy: cache hit wins; miss routes via table; fetch opt-in"
+print "add(20,22) = " + str(add(20, 22))

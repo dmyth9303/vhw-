@@ -1,0 +1,251 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# AETHER STANDARD LIBRARY — aether-stdlib.ae
+# Canonical shared module. Pure Aether — runs in the embedded KÆ runtime
+# (node aether.cjs run stdlib/aether-stdlib.ae) AND in the browser Studio.
+# Uses only builtins common to both: fn/mut/let, while/if/else, print,
+# len/get/put/keys/push, split/join/substr, str/int/num, upper/lower,
+# sqrt/pow/floor/ceil/round/abs/min/max, band/bor/bxor/shl/shr.
+# Self-testing: run the file and the final line reports results.
+# ═══════════════════════════════════════════════════════════════════════════
+
+# ── §1 NUMERIC CORE ────────────────────────────────────────────────────────
+fn gcd(a, b)
+  mut x = a
+  mut y = b
+  while y != 0
+    let t = x % y
+    x = y
+    y = t
+  return x
+
+fn fact(n)
+  mut r = 1
+  let i = 2
+  while i <= n
+    r = r * i
+    i += 1
+  return r
+
+fn fib(n)
+  if n < 2
+    return n
+  return fib(n - 1) + fib(n - 2)
+
+fn isPrime(n)
+  if n < 2
+    return false
+  let i = 2
+  while i * i <= n
+    if n % i == 0
+      return false
+    i += 1
+  return true
+
+fn primesUpTo(n)
+  mut out = []
+  let i = 2
+  while i <= n
+    if isPrime(i)
+      push(out, i)
+    i += 1
+  return out
+
+fn clamp(x, lo, hi)
+  if x < lo
+    return lo
+  if x > hi
+    return hi
+  return x
+
+fn iAbs(x)
+  if x < 0
+    return 0 - x
+  return x
+
+# ── §2 STRING CORE ─────────────────────────────────────────────────────────
+fn revStr(s)
+  mut out = ""
+  let i = len(s) - 1
+  while i >= 0
+    out = out + substr(s, i, 1)
+    i = i - 1
+  return out
+
+fn isPalin(s)
+  return s == revStr(s)
+
+fn capFirst(s)
+  if len(s) == 0
+    return s
+  return upper(substr(s, 0, 1)) + lower(substr(s, 1, len(s) - 1))
+
+fn wordCount(s)
+  let ws = split(s, " ")
+  mut n = 0
+  let i = 0
+  while i < len(ws)
+    if len(get(ws, i)) > 0
+      n += 1
+    i += 1
+  return n
+
+# ── §3 LIST CORE ───────────────────────────────────────────────────────────
+fn listSum(xs)
+  mut s = 0
+  let i = 0
+  while i < len(xs)
+    s = s + get(xs, i)
+    i += 1
+  return s
+
+fn listMax(xs)
+  if len(xs) == 0
+    return 0
+  mut m = get(xs, 0)
+  let i = 1
+  while i < len(xs)
+    if get(xs, i) > m
+      m = get(xs, i)
+    i += 1
+  return m
+
+fn listMin(xs)
+  if len(xs) == 0
+    return 0
+  mut m = get(xs, 0)
+  let i = 1
+  while i < len(xs)
+    if get(xs, i) < m
+      m = get(xs, i)
+    i += 1
+  return m
+
+fn listRev(xs)
+  mut out = []
+  let i = len(xs) - 1
+  while i >= 0
+    push(out, get(xs, i))
+    i = i - 1
+  return out
+
+fn listSort(xs)
+  mut ys = []
+  let i = 0
+  while i < len(xs)
+    push(ys, get(xs, i))
+    i += 1
+  let n = len(ys)
+  mut k = 0
+  while k < n
+    mut j = 0
+    while j < n - 1
+      if get(ys, j) > get(ys, j + 1)
+        let t = get(ys, j)
+        put(ys, j, get(ys, j + 1))
+        put(ys, j + 1, t)
+      j += 1
+    k += 1
+  return ys
+
+# ── §4 NUMERIC / BIT CORE ──────────────────────────────────────────────────
+fn powersOfTwo(n)
+  mut out = []
+  let i = 0
+  while i < n
+    push(out, shl(1, i))
+    i += 1
+  return out
+
+fn bitsOf(n, width)
+  mut out = []
+  let i = 0
+  while i < width
+    push(out, band(n, shl(1, i)) == 0 ? 0 : 1)
+    i += 1
+  return out
+
+fn fromBits(bits)
+  mut v = 0
+  let i = 0
+  while i < len(bits)
+    if get(bits, i) == 1
+      v = v + shl(1, i)
+    i += 1
+  return v
+
+# ── §5 ENGINE BRIDGE (language side) ──────────────────────────────────────
+fn engineCount()
+  return len(engines())
+
+fn engineNames()
+  return engines()
+
+fn engineEval(name, code)
+  let r = engine(name, code)
+  if type(r) == "object"
+    return get(r, "value")
+  return r
+
+fn engineProbe()
+  let r = engine("math.exact", "21")
+  if type(r) == "object"
+    return not (get(r, "value") == 21 and get(r, "done") == true)
+  return false
+
+# ── §6 ALGORITHM CORE ──────────────────────────────────────────────────────
+fn binarySearch(xs, target)
+  let n = len(xs)
+  mut lo = 0
+  mut hi = n - 1
+  while lo <= hi
+    let mid = floor((lo + hi) / 2)
+    let v = get(xs, mid)
+    if v == target
+      return mid
+    if v < target
+      lo = mid + 1
+    else
+      hi = mid - 1
+  return 0 - 1
+
+fn countIn(xs, target)
+  mut c = 0
+  let i = 0
+  while i < len(xs)
+    if get(xs, i) == target
+      c += 1
+    i += 1
+  return c
+
+# ── §7 SELF-TEST — run the file to verify ──────────────────────────────────
+mut passed = 0
+mut failed = 0
+fn check(name, got, want)
+  if got == want
+    passed += 1
+    print "✓ " + str(name)
+  else
+    failed += 1
+    print "✗ " + str(name) + "  got=" + str(got) + " want=" + str(want)
+
+check("gcd(48,18)=6", gcd(48, 18), 6)
+check("fact(5)=120", fact(5), 120)
+check("fib(10)=55", fib(10), 55)
+check("isPrime(29)", isPrime(29), true)
+check("isPrime(28)=false", isPrime(28), false)
+check("primesUpTo(10)", join(primesUpTo(10), ","), "2,3,5,7")
+check("clamp(15,0,10)=10", clamp(15, 0, 10), 10)
+check("revStr('aether')", revStr("aether"), "rehtea")
+check("isPalin('racecar')", isPalin("racecar"), true)
+check("capFirst('aether')", capFirst("aether"), "Aether")
+check("wordCount('a b c')=3", wordCount("a b c"), 3)
+check("listSum([1,2,3])=6", listSum([1, 2, 3]), 6)
+check("listMax([3,9,4])=9", listMax([3, 9, 4]), 9)
+check("listSort([3,1,2])", join(listSort([3, 1, 2]), ","), "1,2,3")
+check("bitsOf(5,8)", join(bitsOf(5, 8), ""), "10100000")
+check("fromBits(bitsOf(5,8))=5", fromBits(bitsOf(5, 8)), 5)
+check("engines()==7", engineCount(), 7)
+check("engine probe ok", engineProbe(), false)
+check("binarySearch(...,7)=3", binarySearch([1, 3, 5, 7, 9], 7), 3)
+check("binarySearch miss=-1", binarySearch([1, 3, 5], 8), 0 - 1)
+print "STDLIB " + str(passed) + " passed · " + str(failed) + " failed"

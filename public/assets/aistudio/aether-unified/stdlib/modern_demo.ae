@@ -1,0 +1,39 @@
+# ═══════════════════════════════════════════════════════════
+# AETHER v1.1 MODERN STDLIB — demo (offline, zero dependencies)
+# Run: node aether.cjs run aether-unified/stdlib/modern_demo.ae
+# ═══════════════════════════════════════════════════════════
+
+print "=== v1.1 modern stdlib ==="
+
+# — math helpers
+print "clamp(42,0,10)  -> " + str(clamp(42,0,10))
+print "lerp(0,10,0.25) -> " + str(lerp(0,10,0.25))
+
+# — string helpers
+print "padStart('7',3,'0') -> " + padStart("7",3,"0")
+print "titleCase           -> " + titleCase("aether modern tech")
+print "truncate            -> " + truncate("abcdefghij",6,"..")
+
+# — collections + types
+print "unique  -> " + str(unique([1,2,2,3,1,3]))
+print "count   -> " + str(count([1,2,2,3],2))
+print "isList  -> " + str(isList([1,2])) + " · isDict -> " + str(isDict({"a":1}))
+
+# — encoding + hashing
+let token = b64encode("aether:1.1")
+print "b64 roundtrip -> " + b64decode(token)
+print "fnv1a hash    -> " + str(fnv1a("aether"))
+print "hex(255)      -> " + hex(255)
+
+# — regex
+print "regexTest  -> " + str(regexTest("Aether 1.1","[0-9]+"))
+print "regexMatch -> " + str(regexMatch("a1 b22","[0-9]+","g"))
+print "regexRep   -> " + regexReplace("a1 b22","[0-9]+","#","g")
+
+# — convolution / signal + image processing
+print "convolve([1,2,3,4],[1,1]) -> " + str(convolve([1,2,3,4],[1,1]))
+print "conv2d edge-detect        -> " + str(conv2d([[1,2,3],[4,5,6]],[[1,0],[0,1]]))
+
+# — utility
+print "eq([1,2],[1,2]) -> " + str(eq([1,2],[1,2]))
+print "=== done ==="

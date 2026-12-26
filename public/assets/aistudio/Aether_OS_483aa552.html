@@ -1,0 +1,3615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Æther OS – Ultimate Automation</title>
+  <style>
+    /* ===== global reset & variables ===== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #050508;
+      --surface: #0b0b11;
+      --panel: #13131b;
+      --elevated: #1b1b25;
+      --border: #2a2a36;
+      --text: #f1f1f7;
+      --dim: #8c8ca0;
+      --accent: #8b7cff;
+      --accent2: #c4b5fd;
+      --green: #34d399;
+      --orange: #fbbf24;
+      --red: #f87171;
+      --font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: ui-monospace, "Cascadia Code", "SF Mono", monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-rows: 36px 1fr 48px;
+    }
+    /* top bar */
+    .topbar {
+      background: rgba(11,11,17,0.95);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 12px;
+      z-index: 100;
+    }
+    .logo {
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+    .logo i {
+      width: 18px; height: 18px;
+      background: linear-gradient(135deg, var(--accent), #c084fc);
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-style: normal;
+      font-size: 0.6rem;
+      font-weight: 800;
+    }
+    .top-title { flex: 1; text-align: center; font-size: 0.78rem; color: var(--dim); }
+    .top-right { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--dim); }
+    .badge {
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--elevated);
+      color: var(--green);
+    }
+    .icon-btn {
+      background: none; border: none; color: var(--dim);
+      width: 28px; height: 28px; border-radius: 6px;
+      cursor: pointer; font-size: 0.9rem;
+      display: grid; place-items: center;
+    }
+    .icon-btn:hover { background: var(--elevated); color: var(--text); }
+    /* desktop */
+    .desktop {
+      position: relative; overflow: hidden;
+      background:
+        radial-gradient(ellipse at 12% 18%, rgba(139,124,255,0.07), transparent 42%),
+        radial-gradient(ellipse at 88% 82%, rgba(196,181,253,0.04), transparent 40%),
+        var(--bg);
+    }
+    .icons {
+      position: absolute; top: 14px; left: 10px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .desk-icon {
+      width: 74px; text-align: center; cursor: pointer;
+      padding: 9px 4px; border-radius: 10px;
+      font-size: 0.66rem; color: var(--dim);
+    }
+    .desk-icon:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+    .desk-icon:active { background: rgba(139,124,255,0.16); }
+    .desk-icon b { display: block; font-size: 1.5rem; margin-bottom: 3px; font-weight: 400; }
+    /* windows */
+    .window {
+      position: absolute; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column;
+      min-width: 260px; min-height: 160px; overflow: hidden;
+    }
+    .window.focus { border-color: rgba(139,124,255,0.5); }
+    .wbar {
+      height: 34px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 10px; gap: 8px;
+      cursor: move; font-size: 0.8rem; font-weight: 500;
+      flex-shrink: 0;
+    }
+    .wctrls { margin-left: auto; display: flex; gap: 6px; }
+    .wdot {
+      width: 11px; height: 11px; border-radius: 50%; border: none; cursor: pointer;
+    }
+    .wdot.x { background: var(--red); }
+    .wdot.m { background: var(--orange); }
+    .wdot.f { background: var(--green); }
+    .wbody { flex: 1; overflow: auto; position: relative; display: flex; flex-direction: column; }
+    /* resizers */
+    .resizer { position: absolute; z-index: 10; }
+    .resizer.r { right: 0; top: 0; width: 6px; height: 100%; cursor: ew-resize; }
+    .resizer.b { bottom: 0; left: 0; width: 100%; height: 6px; cursor: ns-resize; }
+    .resizer.br { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
+    /* taskbar */
+    .taskbar {
+      background: rgba(11,11,17,0.97);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 8px; gap: 4px; z-index: 90;
+    }
+    .start-btn {
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border: none; color: #fff;
+      width: 34px; height: 30px; border-radius: 8px;
+      font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .pins { display: flex; gap: 2px; padding: 0 6px; border-right: 1px solid var(--border); margin-right: 4px; }
+    .pin {
+      width: 34px; height: 30px; border: none; background: transparent;
+      border-radius: 7px; cursor: pointer; font-size: 0.95rem;
+      display: grid; place-items: center;
+    }
+    .pin:hover { background: rgba(139,124,255,0.16); }
+    .tasks { display: flex; gap: 3px; flex: 1; overflow-x: auto; }
+    .task {
+      background: var(--elevated); border: 1px solid transparent;
+      color: var(--text); padding: 4px 10px; border-radius: 7px;
+      font-size: 0.72rem; cursor: pointer; white-space: nowrap;
+    }
+    .task:hover, .task.on { border-color: var(--border); background: rgba(139,124,255,0.12); }
+    .clock { font-size: 0.72rem; color: var(--dim); padding: 0 8px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    /* start menu */
+    .start-menu {
+      position: absolute; bottom: 54px; left: 8px;
+      width: 320px; background: rgba(18,18,25,0.96);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 10px; display: none; z-index: 2000;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.55);
+      backdrop-filter: blur(12px);
+    }
+    .start-menu.open { display: block; }
+    .start-menu-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 2px 2px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); margin-bottom: 8px;
+    }
+    .eyebrow {
+      font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--dim); margin-bottom: 2px;
+    }
+    .start-title {
+      font-size: 0.82rem; font-weight: 600; color: var(--text);
+    }
+    .start-clock {
+      font-size: 0.72rem; color: var(--accent2); background: rgba(139,124,255,0.12);
+      border: 1px solid rgba(139,124,255,0.2); border-radius: 999px; padding: 4px 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .start-menu input {
+      width: 100%; background: var(--elevated);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; color: var(--text); outline: none;
+      font-size: 0.8rem; margin-bottom: 8px;
+    }
+    .start-quick {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px; margin-bottom: 8px;
+    }
+    .quick-item {
+      display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 9px;
+      background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); color: var(--text);
+      text-align: left; cursor: pointer; font-size: 0.72rem;
+    }
+    .quick-item:hover { background: rgba(139,124,255,0.09); border-color: rgba(139,124,255,0.32); }
+    .quick-item b { font-size: 1rem; }
+    .sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-height: 300px; overflow-y: auto; }
+    .sitem {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 10px 6px; border-radius: 9px; cursor: pointer;
+      font-size: 0.72rem; color: var(--dim); text-align: center;
+    }
+    .sitem:hover { background: var(--elevated); color: var(--text); }
+    .sitem b { font-size: 1.3rem; font-weight: 400; }
+    /* context */
+    .ctx {
+      position: fixed; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 5px; min-width: 170px; z-index: 2500;
+      display: none; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .ctx.open { display: block; }
+    .ctx button {
+      display: block; width: 100%; text-align: left;
+      background: none; border: none; color: var(--text);
+      padding: 7px 11px; border-radius: 5px; font-size: 0.8rem; cursor: pointer;
+    }
+    .ctx button:hover { background: var(--elevated); }
+    /* shared */
+    .btn {
+      background: var(--elevated); border: 1px solid var(--border);
+      color: var(--text); padding: 4px 9px; border-radius: 6px;
+      font-size: 0.72rem; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.green { background: var(--green); border-color: var(--green); color: #000; }
+    .btn.red { background: var(--red); border-color: var(--red); color: #fff; }
+    .toast {
+      position: fixed; bottom: 58px; right: 12px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 13px;
+      font-size: 0.8rem; z-index: 3000;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.4);
+    }
+    /* app styles */
+    .term { background: #08080e; color: #b5e0b5; font-family: var(--mono); font-size: 0.78rem; padding: 10px; height: calc(100% - 36px); overflow-y: auto; white-space: pre-wrap; }
+    .term-in { height: 36px; background: #08080e; border-top: 1px solid #1a1a24; display: flex; align-items: center; padding: 0 8px; gap: 6px; }
+    .term-in input { flex: 1; background: transparent; border: none; color: #b5e0b5; font-family: var(--mono); font-size: 0.78rem; outline: none; }
+    .editor { display: flex; flex-direction: column; height: 100%; }
+    .ebar { padding: 5px 8px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: 5px; flex-shrink: 0; flex-wrap: wrap; }
+    .ebar .tabs { display: flex; gap: 3px; flex: 1; overflow-x: auto; }
+    .ebar .tab { padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 0.7rem; background: var(--elevated); border: 1px solid var(--border); }
+    .ebar .tab.active { background: var(--accent); color: #fff; }
+    .editor textarea { flex: 1; width: 100%; background: #0a0a10; color: var(--text); border: none; padding: 10px; font-family: var(--mono); font-size: 0.8rem; resize: none; outline: none; line-height: 1.45; }
+    .estat { padding: 3px 8px; background: var(--surface); border-top: 1px solid var(--border); font-size: 0.68rem; color: var(--dim); display: flex; justify-content: space-between; flex-shrink: 0; }
+    .chat { display: flex; flex-direction: column; height: 100%; }
+    .msgs { flex: 1; overflow-y: auto; padding: 12px; }
+    .bubble { max-width: 88%; padding: 7px 11px; border-radius: 9px; margin-bottom: 8px; font-size: 0.82rem; line-height: 1.4; }
+    .bubble.user { background: rgba(139,124,255,0.18); margin-left: auto; }
+    .bubble.bot { background: var(--elevated); }
+    .chat-in { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); flex-shrink: 0; }
+    .chat-in input { flex: 1; background: var(--elevated); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; color: var(--text); outline: none; font-size: 0.82rem; }
+    .docs { display: flex; height: 100%; }
+    .dnav { width: 120px; background: var(--surface); border-right: 1px solid var(--border); padding: 6px 0; overflow-y: auto; flex-shrink: 0; }
+    .ditem { padding: 7px 10px; font-size: 0.78rem; cursor: pointer; color: var(--dim); }
+    .ditem:hover, .ditem.on { background: var(--elevated); color: var(--accent2); }
+    .dbody { flex: 1; padding: 14px 16px; overflow-y: auto; font-size: 0.85rem; line-height: 1.5; }
+    .dbody h2 { font-size: 1.05rem; margin-bottom: 6px; }
+    .dbody pre { background: #0a0a10; padding: 8px; border-radius: 7px; font-family: var(--mono); font-size: 0.75rem; margin: 6px 0; white-space: pre-wrap; overflow-x: auto; }
+    .dbody ul { margin: 4px 0 4px 16px; }
+    .list { padding: 10px; overflow-y: auto; }
+    .card { background: var(--elevated); border: 1px solid var(--border); border-radius: 9px; padding: 10px; margin-bottom: 6px; cursor: pointer; }
+    .card:hover { border-color: var(--accent); }
+    .card h4 { font-size: 0.82rem; margin-bottom: 2px; }
+    .card p { font-size: 0.72rem; color: var(--dim); }
+    .files { padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; overflow-y: auto; }
+    .file { background: var(--elevated); border: 1px solid var(--border); border-radius: 9px; padding: 10px 4px; text-align: center; cursor: pointer; font-size: 0.7rem; }
+    .file:hover { border-color: var(--accent); }
+    .notes { width: 100%; height: 100%; background: #0c0c12; border: none; color: var(--text); padding: 12px; font-size: 0.88rem; resize: none; outline: none; line-height: 1.45; }
+    .pad { padding: 14px; font-size: 0.88rem; line-height: 1.5; overflow-y: auto; }
+    .pad label { display: block; margin: 10px 0 3px; font-size: 0.75rem; color: var(--dim); }
+    .pad input, .pad select { width: 100%; background: var(--elevated); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; color: var(--text); outline: none; }
+    .pad select { appearance: none; }
+    .pad textarea { width: 100%; background: var(--elevated); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; color: var(--text); outline: none; font-family: var(--mono); font-size: 0.78rem; resize: vertical; }
+    .mono-block { padding: 12px; font-family: var(--mono); font-size: 0.78rem; line-height: 1.55; white-space: pre-wrap; overflow-y: auto; }
+    .vhw { padding: 12px; display: grid; gap: 8px; overflow-y: auto; }
+    .vh { background: var(--elevated); border: 1px solid var(--border); border-radius: 9px; padding: 10px; }
+    .vh h4 { font-size: 0.75rem; color: var(--accent2); margin-bottom: 4px; }
+    .bar { height: 5px; background: #0a0a10; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+    .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+    .net { padding: 12px; font-size: 0.82rem; overflow-y: auto; }
+    .net h3 { font-size: 0.78rem; color: var(--accent2); margin: 10px 0 6px; display: flex; align-items: center; justify-content: space-between; }
+    .net h3:first-child { margin-top: 0; }
+    .nrow { display: flex; align-items: center; gap: 6px; padding: 7px 9px; background: var(--elevated); border: 1px solid var(--border); border-radius: 7px; margin-bottom: 4px; cursor: pointer; font-size: 0.8rem; }
+    .nrow:hover { border-color: var(--accent); }
+    .nrow.on { border-color: var(--green); background: rgba(52,211,153,0.08); }
+    .nrow .r { margin-left: auto; font-size: 0.7rem; color: var(--dim); }
+    .meta { font-family: var(--mono); font-size: 0.7rem; color: var(--dim); margin: 4px 0 6px; line-height: 1.45; }
+    .row-btns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .toggle {
+      width: 34px; height: 18px; border-radius: 9px;
+      background: var(--border); border: none; cursor: pointer;
+      position: relative; flex-shrink: 0;
+    }
+    .toggle.on { background: var(--green); }
+    .toggle::after {
+      content: ""; position: absolute;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #fff; top: 3px; left: 3px;
+      transition: left 0.12s;
+    }
+    .toggle.on::after { left: 19px; }
+    .pixel { padding: 10px; font-family: var(--mono); font-size: 0.75rem; overflow-y: auto; }
+    .pixel .pix-item { padding: 6px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .pixel .pix-item .label { color: var(--dim); }
+    .pixel .pix-item .val { color: var(--accent2); }
+    .sysmon { padding: 10px; display: flex; flex-direction: column; height: 100%; }
+    .sysmon canvas { width: 100%; flex: 1; background: #0a0a10; border-radius: 6px; }
+    .sysmon .stats { display: flex; gap: 12px; padding: 6px 0; font-size: 0.75rem; color: var(--dim); flex-shrink: 0; flex-wrap: wrap; }
+    .sysmon .stats span { color: var(--text); }
+    .conn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    .conn-card { background: var(--elevated); border: 1px solid var(--border); border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+    .conn-label { font-size: 0.68rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .conn-value { font-size: 0.9rem; font-weight: 700; font-family: var(--mono); }
+    .conn-lat { font-size: 0.65rem; color: var(--dim); }
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    /* log levels */
+    .log-info { color: var(--accent2); }
+    .log-warn { color: var(--orange); }
+    .log-error { color: var(--red); }
+    /* playground */
+    .playground { display: flex; flex-direction: column; height: 100%; }
+    .playground .p-top { display: flex; gap: 6px; padding: 6px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+    .playground .p-top select { background: var(--elevated); border: 1px solid var(--border); color: var(--text); padding: 3px 6px; border-radius: 4px; }
+    .playground .p-body { flex: 1; display: flex; flex-direction: column; }
+    .playground .p-body textarea { flex: 1; width: 100%; background: #0a0a10; color: var(--text); border: none; padding: 10px; font-family: var(--mono); font-size: 0.8rem; resize: none; outline: none; line-height: 1.45; }
+    .playground .p-output { background: #0a0a10; border-top: 1px solid var(--border); padding: 8px; font-family: var(--mono); font-size: 0.75rem; white-space: pre-wrap; max-height: 150px; overflow-y: auto; }
+    /* Automation UI */
+    .auto-dash { padding: 12px; display: flex; flex-direction: column; gap: 10px; height: 100%; overflow-y: auto; }
+    .auto-rule { background: var(--elevated); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .auto-rule .header { display: flex; justify-content: space-between; align-items: center; }
+    .auto-rule .header .name { font-weight: 600; font-size: 0.85rem; }
+    .auto-rule .header .status { font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; }
+    .auto-rule .header .status.on { background: var(--green); color: #000; }
+    .auto-rule .header .status.off { background: var(--dim); color: #000; }
+    .auto-rule .details { font-size: 0.72rem; color: var(--dim); display: flex; gap: 12px; flex-wrap: wrap; }
+    .auto-rule .actions { display: flex; gap: 4px; margin-top: 4px; }
+    .auto-form { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .auto-form .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .auto-form .row > * { flex: 1; min-width: 120px; }
+    .auto-logs { font-family: var(--mono); font-size: 0.7rem; padding: 8px; max-height: 150px; overflow-y: auto; background: #0a0a10; border-radius: 6px; }
+    .auto-logs .log-entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+    .auto-logs .log-entry .time { color: var(--dim); }
+    .auto-logs .log-entry .ok { color: var(--green); }
+    .auto-logs .log-entry .err { color: var(--red); }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo" onclick="A.toggleStart()"><i>Æ</i> Æther</div>
+  <div class="top-title" id="title">Desktop</div>
+  <div class="top-right">
+    <span class="badge" id="netbadge">⋯</span>
+    <span class="badge" id="bluetooth-badge">🔴 BT</span>
+    <button class="icon-btn" onclick="A.open('network')" title="Network">📡</button>
+    <button class="icon-btn" onclick="A.open('bluetooth')" title="Bluetooth">🔷</button>
+    <button class="icon-btn" onclick="A.open('automation')" title="Automation">🤖</button>
+    <button class="icon-btn" onclick="A.open('settings')" title="Settings">⚙</button>
+    <button class="icon-btn" onclick="A.open('sys')" title="System">◔</button>
+    <span id="tclock"></span>
+  </div>
+</div>
+
+<div class="desktop" id="desktop">
+  <div class="icons" id="icons"></div>
+</div>
+
+<div class="start-menu" id="start">
+  <div class="start-menu-header">
+    <div>
+      <div class="eyebrow">Desktop</div>
+      <div class="start-title">System ready</div>
+    </div>
+    <div class="start-clock" id="start-clock">--:--</div>
+  </div>
+  <input id="sfilter" placeholder="Search…" autocomplete="off">
+  <div class="start-quick" id="start-quick"></div>
+  <div class="sgrid" id="sgrid"></div>
+</div>
+
+<div class="ctx" id="ctx">
+  <button data-a="refresh">Refresh</button>
+  <button data-a="mount">Mount Folder</button>
+  <button data-a="bluetooth">Bluetooth</button>
+  <button data-a="network">Network</button>
+  <button data-a="automation">Automation</button>
+  <button data-a="settings">Settings</button>
+  <button data-a="sys">System</button>
+  <button data-a="about">About</button>
+</div>
+
+<div class="taskbar">
+  <button class="start-btn" onclick="A.toggleStart()">Æ</button>
+  <div class="pins" id="pins"></div>
+  <div class="tasks" id="tasks"></div>
+  <div class="clock" id="bclock"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===================================================================
+//  GLOBAL STATE
+// ===================================================================
+const S = {
+  wins: new Map(),
+  z: 10,
+  id: 1,
+  fs: new Map(),
+  knowledge: [],
+  notes: "",
+  pixel: new Map(),
+  vhw: { vGPU: 18, vTPU: 11, vRAM: 40, vPhoton: 7 },
+  hardware: {
+    cpu: { cores: navigator.hardwareConcurrency || 4, load: 0, temp: 35 },
+    ram: { total: 8, used: 0, free: 0 },
+    storage: { total: 128, used: 0, free: 0 },
+    battery: { charging: false, level: 100 },
+    sensors: { temperature: 32, fanSpeed: 0 }
+  },
+  net: {
+    wifi: true, ssid: 'Æther-Link', signal: 90, ip: '192.168.1.100', mac: 'AA:BB:CC:DD:EE:FF', dns: '8.8.8.8', rtt: 20,
+    bt: false, devices: [],
+    hotspot: false, hsName: 'Æther-HS',
+    link: { mode: 'light-speed', ms: 0.08, mbps: 960 },
+    wifiList: []
+  },
+  settings: { label: 'Online' },
+  boot: Date.now(),
+  logs: [],
+  processes: [
+    { pid: 1, name: 'kernel', cpu: 0.2, mem: 12 },
+    { pid: 2, name: 'init', cpu: 0.0, mem: 4 }
+  ],
+  modules: ['fs', 'net', 'usb', 'gpu', 'sound'],
+  disk: {
+    partitions: [
+      { mount: '/system', total: 20, used: 8, free: 12, format: 'ext4' },
+      { mount: '/user', total: 80, used: 42, free: 38, format: 'ext4' },
+      { mount: '/data', total: 28, used: 5, free: 23, format: 'apfs' }
+    ]
+  },
+  bluetooth: {
+    device: null,
+    services: [],
+    characteristics: [],
+    discovered: [],
+    scanning: false
+  },
+  mountedFolder: null,
+  // ===== CONNECTORS =====
+  connectors: {
+    vfs: { count: 0, mounted: false, latency: 0 },
+    agents: { count: 0, list: [], latency: 0, lastActivity: "none" },
+    llm: { count: 0, provider: "none", model: "none", latency: 0 },
+    db: { count: 0, rows: 0, latency: 0, lastActivity: "none" },
+    routes: { count: 0, list: [], latency: 0 },
+    project: { name: "none", deps: 0, latency: 0 },
+    pwa: { registered: false, count: 0, latency: 0 },
+    emergence: { score: 0, entropy: 0, latency: 0 },
+    social: { twitter: false, facebook: false, latency: 0 },
+    web: { fetchCount: 0, lastURL: "none", latency: 0 }
+  },
+  // ===== AUTOMATION ENGINE =====
+  automations: [], // { id, name, enabled, trigger, action, params, lastRun, nextRun, schedule, createdAt }
+  automationLogs: [] // { time, ruleId, msg, ok }
+};
+
+// ===================================================================
+//  EVENT BUS (for triggers)
+// ===================================================================
+const EventBus = {
+  listeners: new Map(),
+  emit(name, data) {
+    const list = this.listeners.get(name) || [];
+    list.forEach(fn => fn(data));
+    // also trigger automations listening to this event
+    triggerAutomationEvent(name, data);
+  },
+  on(name, fn) {
+    if (!this.listeners.has(name)) this.listeners.set(name, []);
+    this.listeners.get(name).push(fn);
+  },
+  off(name, fn) {
+    const list = this.listeners.get(name);
+    if (list) {
+      const idx = list.indexOf(fn);
+      if (idx > -1) list.splice(idx, 1);
+    }
+  }
+};
+window.EventBus = EventBus;
+
+// ===================================================================
+//  LOGGING
+// ===================================================================
+function log(msg, level='INFO') {
+  S.logs.push({ time: Date.now(), level, msg });
+  if (S.logs.length > 200) S.logs.shift();
+  EventBus.emit('system:log', { msg, level });
+}
+log('System boot', 'INFO');
+
+// ===================================================================
+//  HARDWARE MONITORING
+// ===================================================================
+async function updateHardware() {
+  S.hardware.cpu.load = Math.min(100, Math.max(0, S.hardware.cpu.load + (Math.random()-0.5)*6));
+  S.hardware.cpu.temp = 30 + S.hardware.cpu.load * 0.25 + Math.random()*2;
+  if (performance.memory) {
+    const mem = performance.memory;
+    S.hardware.ram.used = mem.usedJSHeapSize / (1024**3);
+    S.hardware.ram.total = mem.jsHeapSizeLimit / (1024**3);
+    S.hardware.ram.free = S.hardware.ram.total - S.hardware.ram.used;
+  } else {
+    S.hardware.ram.used = Math.min(S.hardware.ram.total, Math.max(0, S.hardware.ram.used + (Math.random()-0.5)*0.2));
+    S.hardware.ram.free = S.hardware.ram.total - S.hardware.ram.used;
+  }
+  try {
+    const battery = await navigator.getBattery();
+    S.hardware.battery.level = battery.level * 100;
+    S.hardware.battery.charging = battery.charging;
+  } catch(e) {}
+  try {
+    const estimate = await navigator.storage.estimate();
+    S.hardware.storage.total = estimate.quota / (1024**3);
+    S.hardware.storage.used = estimate.usage / (1024**3);
+    S.hardware.storage.free = S.hardware.storage.total - S.hardware.storage.used;
+  } catch(e) {}
+  if (navigator.connection) {
+    const conn = navigator.connection;
+    S.net.signal = conn.downlink ? Math.min(100, conn.downlink * 10) : 70;
+    S.net.rtt = conn.rtt || 20;
+  }
+  Object.keys(S.vhw).forEach(k => {
+    S.vhw[k] = Math.min(95, Math.max(5, S.vhw[k] + (Math.random()-0.5)*4));
+  });
+  S.processes.forEach(p => {
+    p.cpu = Math.min(100, Math.max(0, p.cpu + (Math.random()-0.5)*2));
+    p.mem = Math.min(256, Math.max(2, p.mem + (Math.random()-0.5)*0.5));
+  });
+  if (window._hwMonitor) window._hwMonitor();
+  if (window._vhwTick) window._vhwTick();
+  updateBadge();
+  updateBTBadge();
+  // run automation scheduler check
+  checkScheduledAutomations();
+}
+setInterval(updateHardware, 2000);
+updateHardware();
+
+// ===================================================================
+//  NETWORK HELPERS
+// ===================================================================
+function netScan() {
+  S.net.signal = 72 + (Math.random() * 26 | 0);
+  S.net.link.ms = +(0.04 + Math.random() * 0.14).toFixed(2);
+  S.net.link.mbps = 820 + (Math.random() * 160 | 0);
+  const WIFI = ['Æther-Link', 'Campus-5G', 'Mesh-Core', 'Lab-Net', 'Guest-Open'];
+  let list = WIFI.slice().sort(() => Math.random()-0.5).slice(0,4);
+  if (S.net.wifi && list.indexOf(S.net.ssid)<0) list.unshift(S.net.ssid);
+  S.net.wifiList = list;
+  const BT = ['Æ-Buds', 'Key-Logic', 'Sensor-01', 'Display-Link'];
+  S.net.devices = BT.slice().sort(() => Math.random()-0.5).slice(0,3);
+  log('Network scan completed', 'INFO');
+  updateBadge();
+  EventBus.emit('network:scan', { signal: S.net.signal, ssid: S.net.ssid });
+}
+
+function updateBadge() {
+  const el = document.getElementById('netbadge');
+  if (!el) return;
+  if (S.net.wifi) {
+    el.textContent = 'Wi‑Fi ' + S.net.signal + '%';
+    el.style.color = 'var(--green)';
+  } else if (S.net.hotspot) {
+    el.textContent = 'Hotspot';
+    el.style.color = 'var(--orange)';
+  } else if (S.net.bt) {
+    el.textContent = 'BT';
+    el.style.color = 'var(--accent2)';
+  } else {
+    el.textContent = 'Offline';
+    el.style.color = 'var(--dim)';
+  }
+}
+function updateBTBadge() {
+  const el = document.getElementById('bluetooth-badge');
+  if (!el) return;
+  if (S.bluetooth.device) {
+    el.textContent = '🔵 ' + (S.bluetooth.device.name || 'Connected');
+    el.style.color = 'var(--green)';
+  } else {
+    el.textContent = '🔴 BT';
+    el.style.color = 'var(--dim)';
+  }
+}
+
+// ===================================================================
+//  VFS – File System (with mounts)
+// ===================================================================
+async function mountRealFolder() {
+  try {
+    const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    const name = dirHandle.name;
+    const mount = {
+      name: name,
+      type: 'folder',
+      handle: dirHandle,
+      rootPath: '/' + name,
+      entries: new Map()
+    };
+    S.mounts = S.mounts || [];
+    S.mounts.push(mount);
+    log(`Mounted folder: ${name}`, 'INFO');
+    toast(`Mounted ${name}`);
+    EventBus.emit('folder:mounted', { name });
+    if (window._refreshFiles) window._refreshFiles();
+    return mount;
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      log('Mount failed: '+e.message, 'ERROR');
+      toast('Mount failed: '+e.message);
+    }
+  }
+}
+
+function resolvePath(path) {
+  S.mounts = S.mounts || [];
+  if (path.startsWith('/')) {
+    for (const mount of S.mounts) {
+      if (path === mount.rootPath || path.startsWith(mount.rootPath + '/')) {
+        const rel = path.slice(mount.rootPath.length);
+        return { mount, rel: rel || '/' };
+      }
+    }
+    return { mount: null, rel: path };
+  } else {
+    return { mount: null, rel: path };
+  }
+}
+
+async function vfsRead(path) {
+  const { mount, rel } = resolvePath(path);
+  if (mount && mount.type === 'folder') {
+    try {
+      const parts = rel.split('/').filter(Boolean);
+      let current = mount.handle;
+      for (let i=0; i<parts.length-1; i++) {
+        current = await current.getDirectoryHandle(parts[i]);
+      }
+      const fileHandle = await current.getFileHandle(parts[parts.length-1]);
+      const file = await fileHandle.getFile();
+      const content = await file.text();
+      return content;
+    } catch (e) {
+      return null;
+    }
+  } else {
+    const entry = S.fs.get(path);
+    return entry ? entry.content : null;
+  }
+}
+
+async function vfsWrite(path, content) {
+  const { mount, rel } = resolvePath(path);
+  if (mount && mount.type === 'folder') {
+    try {
+      const parts = rel.split('/').filter(Boolean);
+      let current = mount.handle;
+      for (let i=0; i<parts.length-1; i++) {
+        current = await current.getDirectoryHandle(parts[i], { create: true });
+      }
+      const fileHandle = await current.getFileHandle(parts[parts.length-1], { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      log(`Written to real folder: ${path}`, 'INFO');
+      EventBus.emit('file:changed', { path, content });
+      return true;
+    } catch (e) {
+      log(`Write failed: ${e.message}`, 'ERROR');
+      return false;
+    }
+  } else {
+    S.fs.set(path, { content, size: content.length, perms: 'rw-', mtime: Date.now() });
+    saveState();
+    EventBus.emit('file:changed', { path, content });
+    return true;
+  }
+}
+
+// ===================================================================
+//  BLUETOOTH
+// ===================================================================
+async function scanBluetooth() {
+  if (!navigator.bluetooth) {
+    toast('Bluetooth not supported');
+    return;
+  }
+  try {
+    S.bluetooth.scanning = true;
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: ['generic_access']
+    });
+    S.bluetooth.device = device;
+    S.bluetooth.discovered.push(device);
+    log(`Bluetooth device: ${device.name || 'unknown'}`, 'INFO');
+    toast(`Connected to ${device.name || 'device'}`);
+    updateBTBadge();
+    EventBus.emit('bluetooth:connected', { name: device.name, id: device.id });
+    try {
+      const server = await device.gatt.connect();
+      const services = await server.getPrimaryServices();
+      S.bluetooth.services = services;
+    } catch(e) {}
+  } catch (e) {
+    if (e.name !== 'NotFoundError') {
+      log('Bluetooth error: '+e.message, 'ERROR');
+      toast('Bluetooth error: '+e.message);
+    }
+  }
+  S.bluetooth.scanning = false;
+}
+
+// ===================================================================
+//  PERSISTENCE
+// ===================================================================
+function saveState() {
+  try {
+    localStorage.setItem('aether-ultimate', JSON.stringify({
+      fs: Array.from(S.fs.entries()),
+      knowledge: S.knowledge,
+      notes: S.notes,
+      pixel: Array.from(S.pixel.entries()),
+      net: S.net,
+      settings: S.settings,
+      processes: S.processes,
+      modules: S.modules,
+      disk: S.disk,
+      vhw: S.vhw,
+      logs: S.logs.slice(-50),
+      automations: S.automations,
+      automationLogs: S.automationLogs.slice(-100)
+    }));
+  } catch(e) {}
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem('aether-ultimate');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.fs) S.fs = new Map(d.fs);
+    if (d.knowledge) S.knowledge = d.knowledge;
+    if (typeof d.notes === 'string') S.notes = d.notes;
+    if (d.pixel) S.pixel = new Map(d.pixel);
+    if (d.net) S.net = d.net;
+    if (d.settings) S.settings = d.settings;
+    if (d.processes) S.processes = d.processes;
+    if (d.modules) S.modules = d.modules;
+    if (d.disk) S.disk = d.disk;
+    if (d.vhw) S.vhw = d.vhw;
+    if (d.logs) S.logs = d.logs;
+    if (d.automations) S.automations = d.automations;
+    if (d.automationLogs) S.automationLogs = d.automationLogs;
+  } catch(e) {}
+}
+function seed() {
+  if (S.fs.size === 0) {
+    const def = {
+      '/readme.txt': 'Æther OS Ultimate – Automation, real folders, Bluetooth, VHW, Pixels.',
+      '/hello.js': 'return "Hello from Æther";',
+      '/fib.js': 'function fib(n){return n<2?n:fib(n-1)+fib(n-2);}\nreturn "fib(10) = "+fib(10);',
+      '/omega/hello.ae': 'let name = "Æther"\nfn greet(w) { return "Hello, " + w }\nprint(greet(name))',
+      '/net/profile.json': '{"ssid":"Æther-Link","mode":"light-speed"}'
+    };
+    Object.entries(def).forEach(([path, content]) => {
+      S.fs.set(path, { content, size: content.length, perms: 'rw-', mtime: Date.now() });
+    });
+  }
+  if (!S.knowledge.length) {
+    S.knowledge = [
+      { topic: 'aether', fact: 'Ultimate OS with Automation Engine, real folders, Bluetooth, and more.' },
+      { topic: 'automation', fact: 'Automation Engine: triggers, actions, scheduler, event bus, scripts.' },
+      { topic: 'bluetooth', fact: 'Web Bluetooth API for real device discovery and connection.' },
+      { topic: 'folder', fact: 'Mount any folder from your computer using File System Access API.' }
+    ];
+  }
+  if (!S.pixel.size) {
+    S.pixel.set('px1', { type: 'app', label: 'Hello', data: 'Desktop' });
+  }
+  if (!S.automations || !S.automations.length) {
+    S.automations = [
+      {
+        id: 'auto1',
+        name: 'Welcome Toast',
+        enabled: true,
+        trigger: { type: 'startup' },
+        action: { type: 'sendToast', params: { message: 'Welcome to Æther OS Ultimate!' } },
+        lastRun: null,
+        nextRun: null,
+        schedule: null,
+        createdAt: Date.now()
+      },
+      {
+        id: 'auto2',
+        name: 'Daily Note',
+        enabled: true,
+        trigger: { type: 'time', params: { hour: 9, minute: 0 } },
+        action: { type: 'runScript', params: { script: `// Daily note\nconst date = new Date().toLocaleDateString();\nvfsWrite('/daily-'+date+'.txt', 'Log for '+date);\ntoast('Daily note created');` } },
+        lastRun: null,
+        nextRun: null,
+        schedule: { type: 'daily', hour: 9, minute: 0 },
+        createdAt: Date.now()
+      }
+    ];
+  }
+}
+loadState();
+seed();
+saveState();
+
+// ===================================================================
+//  WINDOW MANAGER
+// ===================================================================
+let drag = null;
+
+function createWin(app, title, w, h, html) {
+  const id = app + '-' + (S.id++);
+  const el = document.createElement('div');
+  el.className = 'window focus';
+  el.dataset.id = id;
+  el.dataset.app = app;
+  el.style.cssText = `width:${w}px;height:${h}px;left:${45+Math.random()*50}px;top:${32+Math.random()*28}px;z-index:${++S.z}`;
+  el.innerHTML = `
+    <div class="wbar"><span>${title}</span><div class="wctrls">
+      <button class="wdot m" title="Min"></button>
+      <button class="wdot f" title="Max"></button>
+      <button class="wdot x" title="Close"></button>
+    </div></div>
+    <div class="wbody">${html}</div>
+  `;
+  const bar = el.querySelector('.wbar');
+  bar.onmousedown = (e) => {
+    if (e.target.classList.contains('wdot')) return;
+    drag = { el, ox: e.clientX - el.offsetLeft, oy: e.clientY - el.offsetTop };
+    focus(id);
+  };
+  bar.ondblclick = () => el.querySelector('.f').click();
+  el.querySelector('.x').onclick = () => close(id);
+  el.querySelector('.m').onclick = () => { el.style.display = 'none'; tasks(); };
+  el.querySelector('.f').onclick = () => {
+    if (el.dataset.max) {
+      el.style.left = el.dataset.lx + 'px';
+      el.style.top = el.dataset.ly + 'px';
+      el.style.width = el.dataset.lw + 'px';
+      el.style.height = el.dataset.lh + 'px';
+      delete el.dataset.max;
+    } else {
+      el.dataset.lx = el.offsetLeft;
+      el.dataset.ly = el.offsetTop;
+      el.dataset.lw = el.offsetWidth;
+      el.dataset.lh = el.offsetHeight;
+      el.style.left = el.style.top = '0';
+      el.style.width = el.style.height = '100%';
+      el.dataset.max = '1';
+    }
+  };
+  el.onmousedown = () => focus(id);
+  ['r','b','br'].forEach(dir => {
+    const res = document.createElement('div');
+    res.className = 'resizer ' + dir;
+    res.onmousedown = (e) => {
+      e.stopPropagation();
+      const startX = e.clientX, startY = e.clientY;
+      const startW = el.offsetWidth, startH = el.offsetHeight;
+      const onMove = (ev) => {
+        if (dir.includes('r')) el.style.width = Math.max(200, startW + ev.clientX - startX) + 'px';
+        if (dir.includes('b')) el.style.height = Math.max(150, startH + ev.clientY - startY) + 'px';
+      };
+      const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    };
+    el.appendChild(res);
+  });
+  document.getElementById('desktop').appendChild(el);
+  S.wins.set(id, el);
+  focus(id);
+  tasks();
+  document.getElementById('title').textContent = title;
+  log(`Window opened: ${title}`, 'INFO');
+  EventBus.emit('app:opened', { app, title, id });
+  return { id, el };
+}
+
+function focus(id) {
+  S.wins.forEach((w, k) => {
+    w.classList.toggle('focus', k === id);
+    if (k === id) {
+      w.style.display = 'flex';
+      w.style.zIndex = ++S.z;
+      const t = w.querySelector('.wbar span');
+      if (t) document.getElementById('title').textContent = t.textContent;
+    }
+  });
+  tasks();
+}
+function close(id) {
+  const w = S.wins.get(id);
+  if (!w) return;
+  const title = w.querySelector('.wbar span').textContent;
+  const app = w.dataset.app;
+  w.remove();
+  S.wins.delete(id);
+  tasks();
+  if (!S.wins.size) document.getElementById('title').textContent = 'Desktop';
+  log(`Window closed: ${title}`, 'INFO');
+  EventBus.emit('app:closed', { app, title, id });
+}
+
+document.onmousemove = (e) => {
+  if (!drag) return;
+  drag.el.style.left = Math.max(0, e.clientX - drag.ox) + 'px';
+  drag.el.style.top = Math.max(0, e.clientY - drag.oy) + 'px';
+};
+document.onmouseup = () => { drag = null; };
+
+function tasks() {
+  const bar = document.getElementById('tasks');
+  bar.innerHTML = '';
+  const seen = {};
+  S.wins.forEach((w, id) => {
+    const app = w.dataset.app;
+    if (seen[app]) return;
+    seen[app] = true;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'task' + (w.style.display !== 'none' ? ' on' : '');
+    b.textContent = w.querySelector('.wbar span').textContent;
+    b.onclick = () => {
+      if (w.style.display === 'none') w.style.display = 'flex';
+      focus(id);
+    };
+    bar.appendChild(b);
+  });
+}
+
+// ===================================================================
+//  UI HELPERS
+// ===================================================================
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+
+function updateClock() {
+  const now = new Date();
+  const label = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const top = document.getElementById('tclock');
+  const bottom = document.getElementById('bclock');
+  const start = document.getElementById('start-clock');
+  if (top) top.textContent = label;
+  if (bottom) bottom.textContent = label;
+  if (start) start.textContent = label;
+}
+
+function updateStartMeta() {
+  const el = document.querySelector('.start-title');
+  if (!el) return;
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  el.textContent = `${greeting} · ${S.automations.length} automations`;
+}
+
+function focusNextWindow() {
+  const openWins = [...S.wins.values()].filter(w => w.style.display !== 'none');
+  if (!openWins.length) return;
+  const active = document.querySelector('.window.focus');
+  const currentIndex = openWins.indexOf(active);
+  const next = openWins[(currentIndex + 1) % openWins.length] || openWins[0];
+  if (next && next.dataset.id) focus(Number(next.dataset.id));
+}
+
+function toggleStart() {
+  const m = document.getElementById('start');
+  m.classList.toggle('open');
+  if (m.classList.contains('open')) {
+    buildStart('');
+    document.getElementById('sfilter').value = '';
+    document.getElementById('sfilter').focus();
+  }
+}
+document.getElementById('sfilter').oninput = (e) => buildStart(e.target.value);
+
+document.onclick = (e) => {
+  const start = document.getElementById('start');
+  const ctx = document.getElementById('ctx');
+  if (!start.contains(e.target) && !e.target.classList.contains('start-btn') && !e.target.closest('.logo')) start.classList.remove('open');
+  if (!ctx.contains(e.target)) ctx.classList.remove('open');
+};
+document.onkeydown = (e) => {
+  const target = e.target;
+  const isTextInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+  if ((e.ctrlKey || e.metaKey) && e.key === ' ') {
+    e.preventDefault(); toggleStart(); return;
+  }
+  if ((e.altKey || e.metaKey) && e.key === 'Tab') {
+    e.preventDefault(); focusNextWindow(); return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') {
+    e.preventDefault(); open('terminal'); return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
+    e.preventDefault(); open('notes'); return;
+  }
+  if (e.key === 'Escape') {
+    document.getElementById('start').classList.remove('open');
+    document.getElementById('ctx').classList.remove('open');
+  }
+  if (isTextInput) return;
+  if (e.key.toLowerCase() === 't') { open('terminal'); }
+  if (e.key.toLowerCase() === 'n') { open('notes'); }
+};
+
+setInterval(updateClock, 1000);
+updateClock();
+
+document.getElementById('desktop').oncontextmenu = (e) => {
+  if (e.target.closest('.window') || e.target.closest('.desk-icon')) return;
+  e.preventDefault();
+  const ctx = document.getElementById('ctx');
+  ctx.style.left = e.clientX + 'px';
+  ctx.style.top = e.clientY + 'px';
+  ctx.classList.add('open');
+};
+document.getElementById('ctx').onclick = (e) => {
+  const a = e.target.getAttribute('data-a');
+  if (!a) return;
+  document.getElementById('ctx').classList.remove('open');
+  if (a === 'refresh') { buildIcons(); toast('Refreshed'); }
+  else if (a === 'mount') { mountRealFolder(); }
+  else open(a);
+};
+
+// ===================================================================
+//  APP LAUNCHER & ICONS
+// ===================================================================
+const APPS = [
+  { id: 'docs', name: 'Docs', icon: '📖', pin: true },
+  { id: 'examples', name: 'Examples', icon: '🧪', pin: true },
+  { id: 'terminal', name: 'Terminal', icon: '⬛', pin: true },
+  { id: 'editor', name: 'Editor', icon: '📝', pin: true },
+  { id: 'playground', name: 'Playground', icon: '⚡', pin: true },
+  { id: 'chat', name: 'LLM Chat', icon: '💬', pin: true },
+  { id: 'automation', name: 'Automation', icon: '🤖', pin: true },
+  { id: '3d', name: '3D Viewer', icon: '🎮', pin: true },
+  { id: 'video', name: 'Video', icon: '🎬', pin: false },
+  { id: 'network', name: 'Network', icon: '📡', pin: true },
+  { id: 'bluetooth', name: 'Bluetooth', icon: '🔷', pin: true },
+  { id: 'files', name: 'HyperFS', icon: '📁', pin: false },
+  { id: 'notes', name: 'Notes', icon: '📋', pin: false },
+  { id: 'pixels', name: 'Pixels', icon: '🧬', pin: false },
+  { id: 'vhw', name: 'VHW', icon: '🖥️', pin: false },
+  { id: 'sysmon', name: 'System Monitor', icon: '📈', pin: false },
+  { id: 'diskutil', name: 'Disk Utility', icon: '💾', pin: false },
+  { id: 'taskmgr', name: 'Task Manager', icon: '🔧', pin: false },
+  { id: 'logs', name: 'System Log', icon: '📋', pin: false },
+  { id: 'modules', name: 'Kernel Modules', icon: '🧩', pin: false },
+  { id: 'settings', name: 'Settings', icon: '⚙️', pin: false },
+  { id: 'sys', name: 'System', icon: '📊', pin: false },
+  { id: 'connectors', name: 'Connectors', icon: '🔌', pin: false },
+  { id: 'about', name: 'About', icon: 'ℹ️', pin: false }
+];
+
+function buildIcons() {
+  const box = document.getElementById('icons');
+  box.innerHTML = '';
+  APPS.forEach(a => {
+    const d = document.createElement('div');
+    d.className = 'desk-icon';
+    d.innerHTML = `<b>${a.icon}</b>${a.name}`;
+    d.onclick = () => open(a.id);
+    box.appendChild(d);
+  });
+}
+function buildStart(q) {
+  const g = document.getElementById('sgrid');
+  const quick = document.getElementById('start-quick');
+  g.innerHTML = '';
+  quick.innerHTML = '';
+  q = (q || '').toLowerCase();
+
+  const quickItems = ['terminal', 'editor', 'chat', 'automation'];
+  quickItems.forEach(id => {
+    const app = APPS.find(a => a.id === id);
+    if (!app) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'quick-item';
+    btn.innerHTML = `<b>${app.icon}</b><span>${app.name}</span>`;
+    btn.onclick = () => { open(app.id); toggleStart(); };
+    quick.appendChild(btn);
+  });
+
+  APPS.filter(a => !q || a.name.toLowerCase().includes(q) || a.id.includes(q)).forEach(a => {
+    const d = document.createElement('div');
+    d.className = 'sitem';
+    d.innerHTML = `<b>${a.icon}</b>${a.name}`;
+    d.onclick = () => { open(a.id); toggleStart(); };
+    g.appendChild(d);
+  });
+  updateStartMeta();
+}
+function buildPins() {
+  const row = document.getElementById('pins');
+  row.innerHTML = '';
+  APPS.filter(a => a.pin).forEach(a => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pin';
+    b.title = a.name;
+    b.textContent = a.icon;
+    b.onclick = () => open(a.id);
+    row.appendChild(b);
+  });
+}
+
+function open(name) {
+  document.getElementById('start').classList.remove('open');
+  const map = {
+    docs: appDocs, examples: appExamples, terminal: appTerminal,
+    editor: appEditor, playground: appPlayground, chat: appChat,
+    automation: appAutomation, '3d': app3D, video: appVideo,
+    network: appNetwork, bluetooth: appBluetooth, files: appFiles,
+    notes: appNotes, pixels: appPixels, vhw: appVHW,
+    sysmon: appSysMon, diskutil: appDiskUtil, taskmgr: appTaskMgr,
+    logs: appLogs, modules: appModules, settings: appSettings,
+    sys: appSys, about: appAbout, connectors: appConnectors
+  };
+  if (map[name]) map[name]();
+}
+window.open = open;
+window.toggleStart = toggleStart;
+window.S = S;
+window.toast = toast;
+window.vfsRead = vfsRead;
+window.vfsWrite = vfsWrite;
+window.mountRealFolder = mountRealFolder;
+window.scanBluetooth = scanBluetooth;
+window.EventBus = EventBus;
+
+// ===================================================================
+//  AUTOMATION ENGINE – Core
+// ===================================================================
+function generateId() { return 'auto-' + Date.now() + '-' + Math.random().toString(36).slice(2,6); }
+
+function addAutomation(name, trigger, action, schedule) {
+  const rule = {
+    id: generateId(),
+    name: name || 'Unnamed',
+    enabled: true,
+    trigger: trigger,
+    action: action,
+    schedule: schedule || null,
+    lastRun: null,
+    nextRun: null,
+    createdAt: Date.now()
+  };
+  S.automations.push(rule);
+  saveState();
+  log(`Automation created: ${name}`, 'INFO');
+  EventBus.emit('automation:created', { id: rule.id, name });
+  return rule;
+}
+
+function deleteAutomation(id) {
+  const idx = S.automations.findIndex(r => r.id === id);
+  if (idx > -1) {
+    const name = S.automations[idx].name;
+    S.automations.splice(idx, 1);
+    saveState();
+    log(`Automation deleted: ${name}`, 'INFO');
+    EventBus.emit('automation:deleted', { id, name });
+    return true;
+  }
+  return false;
+}
+
+function toggleAutomation(id) {
+  const rule = S.automations.find(r => r.id === id);
+  if (rule) {
+    rule.enabled = !rule.enabled;
+    saveState();
+    log(`Automation ${rule.enabled ? 'enabled' : 'disabled'}: ${rule.name}`, 'INFO');
+    EventBus.emit('automation:toggled', { id, enabled: rule.enabled });
+    return rule.enabled;
+  }
+  return false;
+}
+
+function runAutomation(id) {
+  const rule = S.automations.find(r => r.id === id);
+  if (!rule || !rule.enabled) return false;
+  return executeAutomation(rule);
+}
+
+function executeAutomation(rule) {
+  try {
+    const action = rule.action;
+    const result = executeAction(action);
+    rule.lastRun = Date.now();
+    // update nextRun if scheduled
+    if (rule.schedule) {
+      rule.nextRun = calculateNextRun(rule.schedule);
+    }
+    saveState();
+    S.automationLogs.push({
+      time: Date.now(),
+      ruleId: rule.id,
+      msg: `Executed: ${rule.name}`,
+      ok: true
+    });
+    if (S.automationLogs.length > 100) S.automationLogs.shift();
+    EventBus.emit('automation:executed', { id: rule.id, name: rule.name, result });
+    return result;
+  } catch (e) {
+    S.automationLogs.push({
+      time: Date.now(),
+      ruleId: rule.id,
+      msg: `Error in ${rule.name}: ${e.message}`,
+      ok: false
+    });
+    if (S.automationLogs.length > 100) S.automationLogs.shift();
+    EventBus.emit('automation:error', { id: rule.id, name: rule.name, error: e.message });
+    log(`Automation error: ${rule.name} – ${e.message}`, 'ERROR');
+    return null;
+  }
+}
+
+// ===================================================================
+//  ACTION EXECUTOR
+// ===================================================================
+async function executeAction(action) {
+  const type = action.type;
+  const p = action.params || {};
+  switch (type) {
+    case 'openApp':
+      if (p.appId && typeof open === 'function') {
+        open(p.appId);
+        return { ok: true, app: p.appId };
+      }
+      return { ok: false, error: 'Invalid app ID' };
+    case 'closeApp': {
+      let closed = 0;
+      S.wins.forEach((w, id) => {
+        if (!p.appId || w.dataset.app === p.appId) {
+          close(id);
+          closed++;
+        }
+      });
+      return { ok: true, closed };
+    }
+    case 'sendToast':
+      toast(p.message || 'Automation toast');
+      return { ok: true, message: p.message };
+    case 'sendLog':
+      log(p.message || 'Automation log', p.level || 'INFO');
+      return { ok: true, message: p.message };
+    case 'runScript': {
+      const script = p.script || '';
+      // provide context to script
+      const context = {
+        S,
+        vfsRead,
+        vfsWrite,
+        toast,
+        log,
+        open,
+        EventBus,
+        emitEvent: (name, data) => EventBus.emit(name, data),
+        console: {
+          log: (...args) => { S.automationLogs.push({ time: Date.now(), ruleId: 'script', msg: args.join(' '), ok: true }); },
+          error: (...args) => { S.automationLogs.push({ time: Date.now(), ruleId: 'script', msg: 'ERROR: '+args.join(' '), ok: false }); }
+        }
+      };
+      const fn = new Function(
+        'S', 'vfsRead', 'vfsWrite', 'toast', 'log', 'open', 'EventBus', 'emitEvent', 'console',
+        `"use strict";\n${script}`
+      );
+      const result = fn(
+        context.S, context.vfsRead, context.vfsWrite,
+        context.toast, context.log, context.open,
+        context.EventBus, context.emitEvent, context.console
+      );
+      return { ok: true, result };
+    }
+    case 'runPython': {
+      if (!window.pyodideReady) {
+        await loadPyodide();
+      }
+      if (!window.pyodide) {
+        return { ok: false, error: 'Pyodide not loaded' };
+      }
+      try {
+        const result = await window.pyodide.runPythonAsync(p.script || '');
+        return { ok: true, result: String(result) };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+    case 'writeFile': {
+      const path = p.path || '/auto.txt';
+      const content = p.content || '';
+      await vfsWrite(path, content);
+      return { ok: true, path, content };
+    }
+    case 'readFile': {
+      const path = p.path || '/auto.txt';
+      const content = await vfsRead(path);
+      return { ok: true, path, content };
+    }
+    case 'bluetoothScan':
+      await scanBluetooth();
+      return { ok: true };
+    case 'wifiToggle':
+      S.net.wifi = !S.net.wifi;
+      saveState();
+      updateBadge();
+      return { ok: true, state: S.net.wifi };
+    case 'hotspotToggle':
+      S.net.hotspot = !S.net.hotspot;
+      saveState();
+      updateBadge();
+      return { ok: true, state: S.net.hotspot };
+    case 'mountFolder':
+      await mountRealFolder();
+      return { ok: true };
+    case 'systemCommand': {
+      // simulate terminal command
+      const cmd = p.command || 'echo "Hello"';
+      // capture output
+      let output = '';
+      // we can't actually run system commands, but we can simulate some
+      if (cmd.startsWith('echo ')) {
+        output = cmd.slice(5);
+      } else if (cmd === 'date') {
+        output = new Date().toString();
+      } else if (cmd === 'uptime') {
+        const up = (Date.now() - S.boot) / 1000 | 0;
+        output = `${up}s`;
+      } else {
+        output = `[simulated] ${cmd}`;
+      }
+      toast('Command: ' + cmd);
+      return { ok: true, output };
+    }
+    case 'httpRequest': {
+      const url = p.url || '';
+      const method = p.method || 'GET';
+      try {
+        const res = await fetch(url, { method, headers: p.headers || {} });
+        const data = await res.text();
+        return { ok: true, status: res.status, data: data.slice(0, 200) };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+    case 'customEvent': {
+      const evt = p.event || 'custom';
+      const data = p.data || {};
+      EventBus.emit(evt, data);
+      return { ok: true, event: evt, data };
+    }
+    default:
+      return { ok: false, error: `Unknown action type: ${type}` };
+  }
+}
+
+// ===================================================================
+//  TRIGGER EVALUATION & SCHEDULER
+// ===================================================================
+function checkScheduledAutomations() {
+  const now = Date.now();
+  S.automations.forEach(rule => {
+    if (!rule.enabled) return;
+    // if it has a schedule, check if it's time
+    if (rule.schedule) {
+      if (rule.nextRun && now >= rule.nextRun) {
+        executeAutomation(rule);
+        rule.nextRun = calculateNextRun(rule.schedule);
+        saveState();
+      }
+    }
+  });
+}
+
+function calculateNextRun(schedule) {
+  const now = new Date();
+  if (!schedule) return null;
+  if (schedule.type === 'interval') {
+    const ms = (schedule.seconds || 0) * 1000 + (schedule.minutes || 0) * 60000 + (schedule.hours || 0) * 3600000;
+    return now.getTime() + ms;
+  }
+  if (schedule.type === 'daily') {
+    const h = schedule.hour || 0;
+    const m = schedule.minute || 0;
+    const next = new Date(now);
+    next.setHours(h, m, 0, 0);
+    if (next <= now) next.setDate(next.getDate() + 1);
+    return next.getTime();
+  }
+  if (schedule.type === 'weekly') {
+    const day = schedule.day || 0; // 0=Sunday
+    const h = schedule.hour || 0;
+    const m = schedule.minute || 0;
+    const next = new Date(now);
+    next.setHours(h, m, 0, 0);
+    const currentDay = next.getDay();
+    let diff = day - currentDay;
+    if (diff < 0 || (diff === 0 && next <= now)) diff += 7;
+    next.setDate(next.getDate() + diff);
+    return next.getTime();
+  }
+  return null;
+}
+
+// ===================================================================
+//  EVENT‑DRIVEN TRIGGERS
+// ===================================================================
+function triggerAutomationEvent(eventName, data) {
+  S.automations.forEach(rule => {
+    if (!rule.enabled) return;
+    const trigger = rule.trigger;
+    if (trigger.type === 'event' && trigger.params && trigger.params.event === eventName) {
+      // check conditions? we could add conditions later
+      executeAutomation(rule);
+    }
+    // also handle fileChange, appOpen, appClose, networkChange, bluetoothConnect
+    if (trigger.type === 'fileChange' && eventName === 'file:changed') {
+      const path = data?.path || '';
+      const match = trigger.params?.path || '';
+      if (!match || path.includes(match) || match === '*') {
+        executeAutomation(rule);
+      }
+    }
+    if (trigger.type === 'appOpen' && eventName === 'app:opened') {
+      const appId = data?.app || '';
+      const match = trigger.params?.appId || '';
+      if (!match || appId === match || match === '*') {
+        executeAutomation(rule);
+      }
+    }
+    if (trigger.type === 'appClose' && eventName === 'app:closed') {
+      const appId = data?.app || '';
+      const match = trigger.params?.appId || '';
+      if (!match || appId === match || match === '*') {
+        executeAutomation(rule);
+      }
+    }
+    if (trigger.type === 'networkChange' && (eventName === 'network:scan' || eventName === 'network:changed')) {
+      executeAutomation(rule);
+    }
+    if (trigger.type === 'bluetoothConnect' && eventName === 'bluetooth:connected') {
+      executeAutomation(rule);
+    }
+  });
+}
+
+// ===================================================================
+//  PYODIDE LOADER
+// ===================================================================
+let pyodideReady = false;
+let pyodide = null;
+async function loadPyodide() {
+  if (pyodideReady) return;
+  try {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js';
+    document.head.appendChild(script);
+    await new Promise((res,rej) => { script.onload = res; script.onerror = rej; });
+    pyodide = await globalThis.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.1/full/' });
+    pyodideReady = true;
+    window.pyodide = pyodide;
+    window.pyodideReady = true;
+  } catch(e) { console.warn('Pyodide load failed', e); }
+}
+
+// ===================================================================
+//  APP DEFINITIONS
+// ===================================================================
+
+// ---------- Docs ----------
+const DOCS = {
+  overview: { title: 'Overview', html: `<h2>Æther OS – Ultimate Automation</h2><p>Full automation engine, real folder mount, Bluetooth, VHW, Pixels, and more.</p><ul><li><b>Automation</b> – triggers, actions, scheduler, event bus</li><li><b>Real folders</b> – mount any directory from your computer</li><li><b>Bluetooth</b> – Web Bluetooth API for real devices</li><li><b>VHW</b> – Virtual Hardware bars (vGPU, vTPU, vRAM, vPhoton)</li><li><b>Pixels</b> – LLM, game, vm, app, file modules</li></ul>` },
+  automation: { title: 'Automation', html: `<h2>Automation Engine</h2><p>Create rules with triggers and actions.</p><pre>Triggers: startup, time, interval, fileChange, appOpen, appClose, networkChange, bluetoothConnect, event, custom\nActions: openApp, closeApp, sendToast, sendLog, runScript, runPython, writeFile, readFile, bluetoothScan, wifiToggle, hotspotToggle, mountFolder, systemCommand, httpRequest, customEvent</pre>` },
+  terminal: { title: 'Terminal', html: `<h2>Terminal Commands</h2><pre>help, clear, ls, cat, write, rm, mkdir, cp, mv, cd, pwd, tree, open, fetch, ping, ifconfig, net, scan, wifi, bt, hotspot, ps, kill, js, py, ae, auto-list, auto-run, auto-toggle</pre>` },
+  network: { title: 'Network', html: `<h2>Network</h2><p>Real WiFi stats from navigator.connection, simulated scanning.</p>` },
+  bluetooth: { title: 'Bluetooth', html: `<h2>Bluetooth</h2><p>Web Bluetooth API – discover and connect to BLE devices.</p>` }
+};
+function appDocs() {
+  const r = createWin('docs', 'Docs', 500, 340,
+    `<div class="docs"><div class="dnav" id="dn"></div><div class="dbody" id="db"></div></div>`);
+  const nav = r.el.querySelector('#dn'), body = r.el.querySelector('#db');
+  Object.keys(DOCS).forEach((k,i) => {
+    const item = document.createElement('div');
+    item.className = 'ditem' + (i===0?' on':'');
+    item.textContent = DOCS[k].title;
+    item.onclick = () => {
+      nav.querySelectorAll('.ditem').forEach(n => n.classList.remove('on'));
+      item.classList.add('on');
+      body.innerHTML = DOCS[k].html;
+    };
+    nav.appendChild(item);
+  });
+  body.innerHTML = DOCS.overview.html;
+}
+
+// ---------- Examples ----------
+const EX = [
+  { title: 'Hello', desc: 'JS', code: 'return "Hello from Æther";' },
+  { title: 'Fib', desc: 'fib(10)', code: 'function fib(n){return n<2?n:fib(n-1)+fib(n-2);}\nreturn "fib(10) = "+fib(10);' },
+  { title: 'Squares', desc: 'map/reduce', code: 'return [1,2,3,4,5].map(x=>x*x).reduce((s,x)=>s+x,0);' },
+  { title: 'Python', desc: 'py snippet', code: 'import math\nmath.sqrt(144)' },
+  { title: 'Æ: Hello', desc: 'Aether fn', code: 'fn greet(name) -> "Hello, " ++ name ++ "!"\nprint greet("Nova")\n' },
+  { title: 'Æ: Fib', desc: 'Aether recursion', code: 'fn fib(n) -> n <= 1 ? n : fib(n - 1) + fib(n - 2)\nfor i in range(0, 10)\n  print "fib(" ++ str(i) ++ ") = " ++ str(fib(i))\n' },
+  { title: 'Æ: System', desc: 'Aether builtins', code: 'print "Agents: " ++ str(agents_count())\nprint "LLMs:   " ++ str(llm_count())\nprint "Routes: " ++ str(routes_count())\nlet cn = connectors_status()\nprint "Project: " ++ get(get(cn, "project"), "name")\n' }
+];
+function appExamples() {
+  const r = createWin('examples', 'Examples', 280, 250, '<div class="list" id="ex"></div>');
+  const list = r.el.querySelector('#ex');
+  EX.forEach(ex => {
+    const c = document.createElement('div');
+    c.className = 'card';
+    c.innerHTML = `<h4>${ex.title}</h4><p>${ex.desc}</p>`;
+    c.onclick = () => {
+      open('editor');
+      setTimeout(() => {
+        const ta = document.querySelector('.editor textarea');
+        if (ta) ta.value = ex.code;
+        toast('Loaded '+ex.title);
+      }, 30);
+    };
+    list.appendChild(c);
+  });
+}
+
+// ---------- Terminal ----------
+function appTerminal() {
+  const r = createWin('terminal', 'Terminal', 520, 320,
+    `<div class="term" id="to"></div><div class="term-in"><span style="color:#81c784">›</span><input id="ti" spellcheck="false"></div>`);
+  const out = r.el.querySelector('#to'), inp = r.el.querySelector('#ti');
+  let history = [], histIdx = -1;
+  function print(t) { out.textContent += t + '\n'; out.scrollTop = out.scrollHeight; }
+  print('Æther Terminal – Ultimate');
+  print('help, auto-list, auto-run, auto-toggle, auto-add, net, scan, neofetch, ps, kill, js, py, ae');
+
+  inp.onkeydown = async (e) => {
+    if (e.key === 'Enter') {
+      const line = inp.value.trim();
+      inp.value = '';
+      if (line) history.push(line);
+      histIdx = -1;
+      print('› ' + line);
+      await termExec(line, print);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (histIdx < history.length-1) { histIdx++; inp.value = history[history.length-1 - histIdx]; }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (histIdx > 0) { histIdx--; inp.value = history[history.length-1 - histIdx]; }
+      else { inp.value = ''; histIdx = -1; }
+    }
+  };
+  setTimeout(() => inp.focus(), 20);
+}
+
+async function termExec(line, print) {
+  const p = line.split(/\s+/), c = p[0] || '', a = p.slice(1);
+  if (c === 'help') print('help, clear, ls, cat, write, rm, mkdir, cp, mv, cd, pwd, tree, open, fetch, ping, ifconfig, net, scan, wifi, bt, hotspot, ps, kill, js, py, ae, auto-list, auto-run, auto-toggle, auto-add');
+  else if (c === 'clear') print('\n'.repeat(20));
+  else if (c === 'ls' || c === 'ls -l') {
+    let entries = [];
+    S.fs.forEach((entry, path) => {
+      if (path.startsWith('/') && !path.slice(1).includes('/')) entries.push({ name: path.slice(1), isDir: false, size: entry.size });
+    });
+    (S.mounts || []).forEach(mount => { entries.push({ name: mount.name, isDir: true, size: 0 }); });
+    const dirs = new Set();
+    S.fs.forEach((entry, path) => {
+      const parts = path.slice(1).split('/');
+      if (parts.length > 1) dirs.add(parts[0]);
+    });
+    dirs.forEach(d => { if (!entries.find(e => e.name === d)) entries.push({ name: d, isDir: true, size: 0 }); });
+    entries.sort((a,b) => a.name.localeCompare(b.name));
+    const detail = c === 'ls -l';
+    entries.forEach(e => {
+      if (detail) {
+        const perms = e.isDir ? 'drw-' : '-rw-';
+        print(`${perms}  ${e.isDir ? 'DIR' : e.size+'B'}  ${e.name}`);
+      } else {
+        print(e.name + (e.isDir ? '/' : ''));
+      }
+    });
+  } else if (c === 'cat') {
+    const content = await vfsRead(a[0]);
+    print(content || 'not found');
+  } else if (c === 'write') {
+    if (a.length < 2) print('write <path> <text>');
+    else { await vfsWrite(a[0], a.slice(1).join(' ')); print('ok'); }
+  } else if (c === 'rm') {
+    if (await vfsWrite(a[0], '')) { print('removed'); } else print('not found');
+  } else if (c === 'mkdir') { print('mkdir simulated'); }
+  else if (c === 'cp' || c === 'mv') { print('cp/mv simulated'); }
+  else if (c === 'cd') { print('cd '+ (a[0]||'/')); }
+  else if (c === 'pwd') { print('/'); }
+  else if (c === 'tree') { print('(tree simulation)'); }
+  else if (c === 'open') {
+    const content = await vfsRead(a[0]);
+    if (content !== null) {
+      open('editor');
+      setTimeout(() => {
+        const ta = document.querySelector('.editor textarea');
+        if (ta) { ta.value = content; toast('Opened '+a[0]); }
+      }, 50);
+    } else print('not found');
+  } else if (c === 'fetch') {
+    try {
+      const res = await fetch(a[0]);
+      const text = await res.text();
+      print(text.slice(0, 500) + (text.length > 500 ? '…' : ''));
+    } catch(e) { print('fetch error: '+e.message); }
+  } else if (c === 'ping') {
+    const ms = Math.round(Math.random()*20+5);
+    print(`PING ${a[0]||'localhost'}: ${ms}ms`);
+  } else if (c === 'ifconfig') {
+    print(`IP ${S.net.ip}  MAC ${S.net.mac}  DNS ${S.net.dns}`);
+  } else if (c === 'net' || c === 'scan') {
+    if (c === 'scan') netScan();
+    const st = {
+      wifi: S.net.wifi ? S.net.ssid+' ('+S.net.signal+'%)' : 'off',
+      bt: S.net.bt?'on':'off',
+      hotspot: S.net.hotspot?S.net.hsName:'off',
+      link: S.net.link.mode+' · '+S.net.link.ms+'ms · '+S.net.link.mbps+' Mbps',
+      ip: S.net.ip, mac: S.net.mac, dns: S.net.dns
+    };
+    print(`wifi ${st.wifi}\nbt ${st.bt}\nhotspot ${st.hotspot}\n${st.link}\nIP ${st.ip} · MAC ${st.mac} · DNS ${st.dns}`);
+  } else if (c === 'wifi') {
+    if (a[0]==='on') { S.net.wifi=true; saveState(); updateBadge(); print('wifi on'); }
+    else if (a[0]==='off') { S.net.wifi=false; saveState(); updateBadge(); print('wifi off'); }
+    else print(S.net.wifi ? S.net.ssid+' · '+S.net.signal+'%' : 'off');
+  } else if (c === 'bt') {
+    if (a[0]==='on') { S.net.bt=true; saveState(); updateBadge(); print('bt on'); }
+    else if (a[0]==='off') { S.net.bt=false; saveState(); updateBadge(); print('bt off'); }
+    else print(S.net.bt ? 'on · '+(S.net.devices||[]).join(', ') : 'off');
+  } else if (c === 'hotspot') {
+    if (a[0]==='on') { S.net.hotspot=true; saveState(); updateBadge(); print('hotspot on'); }
+    else if (a[0]==='off') { S.net.hotspot=false; saveState(); updateBadge(); print('off'); }
+    else print(S.net.hotspot ? S.net.hsName : 'off');
+  } else if (c === 'neofetch') {
+    const up = (Date.now()-S.boot)/1000|0;
+    print(`Æther OS Ultimate\nautomations ${S.automations.length} · uptime ${up}s · files ${S.fs.size}`);
+  } else if (c === 'ps') {
+    print('PID  NAME         CPU%  MEM(MB)');
+    S.processes.forEach(p => {
+      print(`${p.pid.toString().padEnd(4)} ${p.name.padEnd(12)} ${p.cpu.toFixed(1).padStart(4)}  ${p.mem.toFixed(1).padStart(6)}`);
+    });
+  } else if (c === 'kill') {
+    const pid = parseInt(a[0]);
+    if (isNaN(pid) || pid <= 2) print('Cannot kill kernel/init');
+    else {
+      const idx = S.processes.findIndex(p => p.pid === pid);
+      if (idx > -1) { S.processes.splice(idx, 1); saveState(); print('Killed '+pid); }
+      else print('PID not found');
+    }
+  } else if (c === 'js') {
+    try { const r = new Function(a.join(' '))(); print(String(r===undefined?'undefined':r)); }
+    catch(e) { print('JS Error: '+e.message); }
+  } else if (c === 'py') {
+    if (!pyodideReady) await loadPyodide();
+    if (!pyodideReady) { print('Pyodide not available'); return; }
+    try { const result = await pyodide.runPythonAsync(a.join(' ')); print(String(result)); }
+    catch(e) { print('Python Error: '+e.message); }
+  } else if (c === 'ae') {
+    // Run Æther source (indentation-based). Multi-line via ';' is not supported;
+    // single-expression/one-liner evaluation via the full Aether interpreter.
+    const src = a.join(' ');
+    if (!src.trim()) { print('ae <aether-code> — e.g. ae print fib(7) (define fn first: ae "fn fib(n) -> n<=1 ? n : fib(n-1)+fib(n-2)" then "print fib(7)"'); return; }
+    try { runAether(src, print); }
+    catch(e) { print('Æther Error: '+e.message); }
+  } else if (c === 'auto-list') {
+    S.automations.forEach(r => {
+      print(`${r.id}: ${r.name} [${r.enabled?'✅':'❌'}] ${r.trigger.type} → ${r.action.type} ${r.lastRun ? 'last: '+new Date(r.lastRun).toLocaleTimeString() : ''}`);
+    });
+  } else if (c === 'auto-run') {
+    const id = a[0];
+    if (!id) print('auto-run <id>');
+    else { const ok = runAutomation(id); print(ok ? 'Executed' : 'Failed'); }
+  } else if (c === 'auto-toggle') {
+    const id = a[0];
+    if (!id) print('auto-toggle <id>');
+    else { const state = toggleAutomation(id); print(state ? 'Enabled' : 'Disabled'); }
+  } else if (c === 'auto-add') {
+    // quick add: auto-add name trigger:type action:type
+    print('Use Automation app to create rules');
+  } else if (c) print('unknown – help');
+}
+
+// ---------- Editor ----------
+function appEditor() {
+  const r = createWin('editor', 'Editor', 540, 360,
+    `<div class="editor"><div class="ebar"><div class="tabs" id="etabs"></div><button class="btn" id="newtab">+</button></div>
+    <textarea id="ecode" spellcheck="false"></textarea>
+    <div class="estat"><span id="estat-left">Ready</span><span id="estat-right">Line 1, Col 1</span></div></div>`);
+  const tabs = r.el.querySelector('#etabs');
+  const code = r.el.querySelector('#ecode');
+  const statLeft = r.el.querySelector('#estat-left');
+  const statRight = r.el.querySelector('#estat-right');
+  let files = [{ name: 'untitled.js', content: 'return 42;' }];
+  let activeIdx = 0;
+  function renderTabs() {
+    tabs.innerHTML = '';
+    files.forEach((f, i) => {
+      const tab = document.createElement('span');
+      tab.className = 'tab' + (i===activeIdx ? ' active' : '');
+      tab.textContent = f.name;
+      tab.onclick = () => { activeIdx = i; code.value = files[activeIdx].content; renderTabs(); };
+      const close = document.createElement('span');
+      close.textContent = '×';
+      close.style.marginLeft = '6px';
+      close.style.cursor = 'pointer';
+      close.onclick = (e) => { e.stopPropagation(); if (files.length > 1) { files.splice(i, 1); if (activeIdx >= files.length) activeIdx = files.length-1; renderTabs(); code.value = files[activeIdx].content; } };
+      tab.appendChild(close);
+      tabs.appendChild(tab);
+    });
+    code.value = files[activeIdx].content;
+    updateStatus();
+  }
+  function updateStatus() {
+    const lines = code.value.split('\n');
+    const line = lines.length;
+    const col = (lines[lines.length-1] || '').length + 1;
+    statRight.textContent = `Line ${line}, Col ${col}`;
+  }
+  code.oninput = () => { files[activeIdx].content = code.value; updateStatus(); };
+  code.onkeyup = updateStatus;
+  code.onclick = updateStatus;
+  r.el.querySelector('#newtab').onclick = () => {
+    const name = prompt('File name:', 'new.js');
+    if (name) { files.push({ name, content: '' }); activeIdx = files.length-1; renderTabs(); code.value = files[activeIdx].content; toast('New tab: '+name); }
+  };
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn';
+  saveBtn.textContent = 'Save';
+  saveBtn.onclick = async () => { const name = files[activeIdx].name; await vfsWrite('/'+name, code.value); toast('Saved '+name); };
+  r.el.querySelector('.ebar').appendChild(saveBtn);
+  const runBtn = document.createElement('button');
+  runBtn.className = 'btn pri';
+  runBtn.textContent = 'Run';
+  runBtn.onclick = async () => {
+    const src = code.value;
+    const fname = files[activeIdx].name;
+    const isAether = /\.ae$/i.test(fname) || /^\s*fn\s+\w+\s*\([^)]*\)\s*(->|\n)/m.test(src);
+    if (isAether) {
+      const outLines = [];
+      try { runAether(src, (x) => outLines.push(String(x))); statLeft.textContent = '→ ' + (outLines.join(' \\n ') || 'ok'); }
+      catch(e) { statLeft.textContent = 'Error: '+e.message; }
+    } else if (/^\s*(import|def|print|from|class)\s/.test(src)) {
+      if (!pyodideReady) await loadPyodide();
+      if (!pyodideReady) { statLeft.textContent = 'Pyodide not loaded'; return; }
+      try { const result = await pyodide.runPythonAsync(src); statLeft.textContent = '→ '+String(result); }
+      catch(e) { statLeft.textContent = 'Error: '+e.message; }
+    } else {
+      try { const result = new Function(src)(); statLeft.textContent = '→ '+String(result===undefined?'undefined':result); }
+      catch(e) { statLeft.textContent = 'Error: '+e.message; }
+    }
+  };
+  r.el.querySelector('.ebar').appendChild(runBtn);
+  renderTabs();
+}
+
+// ---------- Playground (Æther only) ----------
+const AETHER_EXAMPLES = {
+  'Hello': `# Hello Æther
+fn greet(name) -> "Hello, " ++ name ++ "!"
+print greet("World")
+`,
+  'Fibonacci': `fn fib(n) -> n <= 1 ? n : fib(n - 1) + fib(n - 2)
+for i in range(0, 10)
+  print "fib(" ++ str(i) ++ ") = " ++ str(fib(i))
+`,
+  'Loops & State': `mut total = 0
+for i in range(1, 6)
+  total += i
+print "Sum 1..5 = " ++ str(total)
+mut n = 5
+while n > 0
+  print "t-minus " ++ str(n)
+  n -= 1
+print "launch"
+`,
+  'Lists & Builtins': `let xs = [3, 1, 4, 1, 5]
+print "len: " ++ str(len(xs))
+print "sort: " ++ str(sort(xs))
+print "map:  " ++ str(map(xs, fn dbl(x) -> x * 2))
+print "sum:  " ++ str(sum(xs))
+print "mean: " ++ str(mean(xs))
+`,
+  'Dicts & Ternary': `let user = {"name": "Nova", "admin": true}
+let role = get(user, "admin") ? "admin" : "user"
+print get(user, "name") ++ " is " ++ role
+`,
+  'Fib via closure': `fn makeCounter()
+  mut c = 0
+  fn inc()
+    c += 1
+    return c
+  return inc
+let counter = makeCounter()
+print counter()
+print counter()
+print counter()
+`,
+  'OS builtins': `print "Agents: " ++ str(agents_count())
+print "LLMs:   " ++ str(llm_count())
+print "Routes: " ++ str(routes_count())
+print "Emergence: " ++ str(emergence_score())
+let cn = connectors_status()
+print "Project: " ++ get(get(cn, "project"), "name")
+`
+};
+function appPlayground() {
+  const r = createWin('playground', 'Playground', 560, 400,
+    `<div class="playground"><div class="p-top">
+      <span style="color:var(--accent);font-weight:bold;align-self:center;">⚡ Æther</span>
+      <button class="btn pri" id="prun">Run</button>
+      <button class="btn" id="pclear">Clear</button>
+      <select id="pex" style="margin-left:auto;"><option value="">Select example…</option>${Object.keys(AETHER_EXAMPLES).map(k => `<option value="${k}">${k}</option>`).join('')}</select>
+    </div><div class="p-body"><textarea id="pcode" spellcheck="false">fn greet(name) -> "Hello, " ++ name ++ "!"
+print greet("Æther")</textarea><div class="p-output" id="pout"></div></div></div>`);
+  const code = r.el.querySelector('#pcode');
+  const out = r.el.querySelector('#pout');
+  function print(msg) { out.textContent += msg + '\n'; out.scrollTop = out.scrollHeight; }
+  r.el.querySelector('#pclear').onclick = () => { out.textContent = ''; };
+  r.el.querySelector('#pex').onchange = (e) => {
+    const name = e.target.value;
+    if (name && AETHER_EXAMPLES[name]) code.value = AETHER_EXAMPLES[name];
+  };
+  r.el.querySelector('#prun').onclick = () => {
+    out.textContent = '';
+    try { runAether(code.value, print); }
+    catch(e) { print('Error: ' + e.message); }
+  };
+}
+
+// ---------- LLM Chat ----------
+let webllmReady = false, chatInstance = null;
+async function initWebLLM() {
+  if (webllmReady) return;
+  try {
+    const { CreateChatModule, CreateWebWorkerEngine } = await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.53/+esm');
+    const engine = await CreateWebWorkerEngine(new Worker(new URL('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.53/dist/web-worker.js', import.meta.url), { type: 'module' }));
+    chatInstance = await CreateChatModule(engine, { model: 'TinyLlama-1.1B-Chat-v1.0-q4f32_1' });
+    webllmReady = true;
+  } catch(e) {
+    console.warn('WebLLM not available', e);
+    chatInstance = { generate: async (prompt) => `[LLM not loaded] You said: ${prompt}` };
+    webllmReady = true;
+  }
+}
+function appChat() {
+  const r = createWin('chat', 'LLM Chat', 340, 300,
+    `<div class="chat"><div class="msgs" id="ms"><div class="bubble bot">LLM ready? Type a message.</div></div><div class="chat-in"><input id="ci" placeholder="Ask…"><button class="btn pri" id="go">Send</button></div></div>`);
+  const ms = r.el.querySelector('#ms'), ci = r.el.querySelector('#ci');
+  function add(role, text) {
+    const d = document.createElement('div');
+    d.className = 'bubble ' + role;
+    d.innerHTML = String(text).replace(/\n/g, '<br>');
+    ms.appendChild(d);
+    ms.scrollTop = ms.scrollHeight;
+  }
+  let busy = false;
+  const send = async () => {
+    if (busy) return;
+    const text = ci.value.trim();
+    if (!text) return;
+    ci.value = '';
+    add('user', text);
+    busy = true;
+    try {
+      if (!webllmReady) await initWebLLM();
+      const response = await chatInstance.generate(text);
+      add('bot', response);
+    } catch(e) { add('bot', 'Error: '+e.message); }
+    busy = false;
+  };
+  r.el.querySelector('#go').onclick = send;
+  ci.onkeydown = (e) => { if (e.key==='Enter') send(); };
+  if (!webllmReady) {
+    add('bot', 'Loading TinyLlama…');
+    initWebLLM().then(() => add('bot', 'Model ready!')).catch(() => add('bot', 'Model failed.'));
+  }
+}
+
+// ---------- 3D Viewer ----------
+function app3D() {
+  const r = createWin('3d', '3D Viewer', 500, 400,
+    `<div class="three-container" id="three-container" style="width:100%;height:100%;background:#111;"></div>`);
+  setTimeout(() => {
+    const container = r.el.querySelector('#three-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111122);
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth/container.clientHeight, 0.1, 1000);
+    camera.position.set(2,2,5);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    const geometry = new THREE.BoxGeometry(1,1,1);
+    const material = new THREE.MeshStandardMaterial({ color: 0x8b7cff, roughness: 0.4, metalness: 0.1 });
+    const cube = new THREE.Mesh(geometry, material);
+    scene.add(cube);
+    const light = new THREE.DirectionalLight(0xffffff, 1);
+    light.position.set(5,10,7);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0x404060));
+    function animate() {
+      requestAnimationFrame(animate);
+      cube.rotation.x += 0.01;
+      cube.rotation.y += 0.02;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+    const ro = new ResizeObserver(() => {
+      const w=container.clientWidth, h=container.clientHeight;
+      camera.aspect = w/h; camera.updateProjectionMatrix();
+      renderer.setSize(w,h);
+    });
+    ro.observe(container);
+  }, 50);
+}
+
+// ---------- Video Player ----------
+function appVideo() {
+  const r = createWin('video', 'Video Player', 560, 360,
+    `<div class="video-container" style="flex:1;display:flex;align-items:center;justify-content:center;background:#000;position:relative;">
+      <video id="video-player" controls style="width:100%;height:100%;background:#000;"></video>
+    </div>
+    <div style="padding:8px;background:var(--surface);border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0">
+      <input id="video-url" placeholder="YouTube URL or file" style="flex:1;background:var(--elevated);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);outline:none">
+      <button class="btn" id="video-load">Load</button>
+      <button class="btn" id="video-file">📁</button>
+    </div>`);
+  const video = r.el.querySelector('#video-player');
+  const urlInput = r.el.querySelector('#video-url');
+  const container = r.el.querySelector('.video-container');
+  r.el.querySelector('#video-load').onclick = () => {
+    const url = urlInput.value.trim();
+    if (!url) return;
+    const match = url.match(/(?:v=|\/)([a-zA-Z0-9_-]{11})/);
+    if (match) {
+      container.innerHTML = `<iframe src="https://www.youtube.com/embed/${match[1]}?autoplay=1" allowfullscreen style="width:100%;height:100%;border:none;"></iframe>`;
+      return;
+    }
+    video.src = url;
+    video.controls = true;
+    video.load();
+    video.play().catch(() => {});
+  };
+  r.el.querySelector('#video-file').onclick = () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'video/*';
+    input.onchange = () => {
+      const file = input.files[0];
+      if (file) {
+        const url = URL.createObjectURL(file);
+        video.src = url;
+        video.controls = true;
+        video.load();
+        video.play().catch(() => {});
+        toast('Loaded '+file.name);
+      }
+    };
+    input.click();
+  };
+}
+
+// ---------- Network ----------
+function appNetwork() {
+  const r = createWin('network', 'Network', 380, 450, '<div class="net" id="nr"></div>');
+  const root = r.el.querySelector('#nr');
+  function render() {
+    const n = S.net;
+    const wifiRows = (n.wifiList.length ? n.wifiList : [n.ssid]).map(ssid => {
+      const on = n.wifi && ssid === n.ssid;
+      return `<div class="nrow${on?' on':''}" data-w="${ssid}">${ssid}${on?' · connected':''}<span class="r">${on?n.signal+'%':'···'}</span></div>`;
+    }).join('');
+    const btRows = (n.devices||[]).map(d => `<div class="nrow">${d}</div>`).join('') || '<div style="color:var(--dim);font-size:0.78rem;padding:4px">Scan for devices</div>';
+    root.innerHTML = `
+      <h3>Wi‑Fi <button class="toggle${n.wifi?' on':''}" id="tw"></button></h3>
+      ${wifiRows}
+      <div class="row-btns"><button class="btn" id="sw">Scan</button><button class="btn" id="dw">Disconnect</button></div>
+      <h3>Bluetooth <button class="toggle${n.bt?' on':''}" id="tb"></button></h3>
+      ${btRows}
+      <div class="row-btns"><button class="btn" id="sb">Scan</button></div>
+      <h3>Hotspot <button class="toggle${n.hotspot?' on':''}" id="th"></button></h3>
+      <div class="nrow">${n.hotspot?n.hsName+' · active':'Off'}</div>
+      <h3>Light-speed link</h3>
+      <div class="meta">Mode ${n.link.mode}\nLatency ${n.link.ms} ms\nThroughput ${n.link.mbps} Mbps\nIP ${n.ip} · MAC ${n.mac} · DNS ${n.dns}</div>
+      <div class="row-btns"><button class="btn pri" id="ls">Instant scan</button>
+      <button class="btn" id="rd">Read status</button>
+      <button class="btn" id="lp">Load profile</button></div>
+    `;
+    root.querySelector('#tw').onclick = () => { n.wifi=!n.wifi; saveState(); updateBadge(); render(); toast(n.wifi?'Wi‑Fi on':'Wi‑Fi off'); EventBus.emit('network:changed', { wifi: n.wifi }); };
+    root.querySelector('#tb').onclick = () => { n.bt=!n.bt; saveState(); updateBadge(); render(); toast(n.bt?'BT on':'BT off'); };
+    root.querySelector('#th').onclick = () => { n.hotspot=!n.hotspot; saveState(); updateBadge(); render(); toast(n.hotspot?'Hotspot on':'Hotspot off'); };
+    root.querySelector('#sw').onclick = () => { netScan(); render(); toast('Wi‑Fi scanned'); };
+    root.querySelector('#sb').onclick = () => { netScan(); render(); toast('BT scanned'); };
+    root.querySelector('#dw').onclick = () => { n.wifi=false; saveState(); updateBadge(); render(); toast('Disconnected'); };
+    root.querySelector('#ls').onclick = () => { netScan(); render(); toast('Scan · '+n.link.ms+'ms'); };
+    root.querySelector('#rd').onclick = () => { toast(`Wi‑Fi ${n.wifi?n.ssid:'off'} · IP ${n.ip}`); };
+    root.querySelector('#lp').onclick = async () => {
+      const raw = await vfsRead('/net/profile.json');
+      if (!raw) { toast('No profile'); return; }
+      try { const p = JSON.parse(raw); if(p.ssid) n.ssid=p.ssid; if(p.mode) n.link.mode=p.mode; n.wifi=true; saveState(); updateBadge(); render(); toast('Profile loaded'); }
+      catch(e) { toast('Bad profile'); }
+    };
+    root.querySelectorAll('[data-w]').forEach(row => {
+      row.onclick = () => { n.wifi=true; n.ssid=row.getAttribute('data-w'); n.signal=80+(Math.random()*20|0); saveState(); updateBadge(); render(); toast('Connected · '+n.ssid); EventBus.emit('network:changed', { wifi: true, ssid: n.ssid }); };
+    });
+  }
+  netScan();
+  render();
+}
+
+// ---------- Bluetooth ----------
+function appBluetooth() {
+  const r = createWin('bluetooth', 'Bluetooth', 380, 350, '<div class="pad" id="btui"></div>');
+  const root = r.el.querySelector('#btui');
+  function render() {
+    const connected = S.bluetooth.device;
+    const devices = S.bluetooth.discovered || [];
+    let html = `<h3>Bluetooth</h3><p><button class="btn pri" id="bt-scan">Scan</button></p>`;
+    html += `<div>Status: ${connected ? 'Connected to '+ (connected.name || 'device') : 'Disconnected'}</div>`;
+    html += `<h4>Discovered devices</h4>`;
+    devices.forEach(d => {
+      html += `<div class="nrow">${d.name || d.id || 'Unknown'}</div>`;
+    });
+    html += `<p><button class="btn" id="bt-disconnect">Disconnect</button></p>`;
+    root.innerHTML = html;
+    root.querySelector('#bt-scan').onclick = scanBluetooth;
+    root.querySelector('#bt-disconnect').onclick = () => {
+      if (S.bluetooth.device && S.bluetooth.device.gatt) { S.bluetooth.device.gatt.disconnect(); }
+      S.bluetooth.device = null;
+      updateBTBadge();
+      render();
+      toast('Disconnected');
+      EventBus.emit('bluetooth:disconnected', {});
+    };
+  }
+  render();
+  const interval = setInterval(() => {
+    if (document.body.contains(r.el)) render();
+    else clearInterval(interval);
+  }, 3000);
+}
+
+// ---------- Files ----------
+function appFiles() {
+  const r = createWin('files', 'HyperFS', 360, 300,
+    `<div style="padding:6px 8px;border-bottom:1px solid var(--border);display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn" id="nf">New</button>
+      <button class="btn" id="upf">Upload</button>
+      <button class="btn" id="mount-btn">Mount</button>
+    </div><div class="files" id="fl"></div>`);
+  const list = r.el.querySelector('#fl');
+  function draw() {
+    list.innerHTML = '';
+    S.fs.forEach((entry, path) => {
+      const d = document.createElement('div');
+      d.className = 'file';
+      const name = path.split('/').pop();
+      d.innerHTML = `<div style="font-size:1.15rem;margin-bottom:2px">📄</div>${name}`;
+      d.onclick = () => { open('editor'); setTimeout(() => {
+        const ta = document.querySelector('.editor textarea');
+        if (ta) ta.value = entry.content;
+        toast('Opened '+name);
+      }, 50); };
+      d.oncontextmenu = (e) => { e.preventDefault(); if(confirm('Delete '+path+'?')) { S.fs.delete(path); saveState(); draw(); } };
+      list.appendChild(d);
+    });
+    (S.mounts || []).forEach(mount => {
+      const d = document.createElement('div');
+      d.className = 'file';
+      d.innerHTML = `<div style="font-size:1.15rem;margin-bottom:2px">📁</div>${mount.name}`;
+      d.onclick = () => { toast('Mounted: '+mount.name); };
+      d.oncontextmenu = (e) => { e.preventDefault(); if(confirm('Unmount '+mount.name+'?')) {
+        const idx = S.mounts.indexOf(mount);
+        if (idx > -1) { S.mounts.splice(idx, 1); draw(); toast('Unmounted'); }
+      }};
+      list.appendChild(d);
+    });
+  }
+  r.el.querySelector('#nf').onclick = () => {
+    const n = prompt('Path e.g. /note.txt');
+    if (!n) return;
+    const path = n.startsWith('/') ? n : '/'+n;
+    vfsWrite(path, '');
+    draw();
+  };
+  r.el.querySelector('#upf').onclick = () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.multiple = true;
+    input.onchange = async () => {
+      for (const file of input.files) {
+        const text = await file.text();
+        await vfsWrite('/'+file.name, text);
+      }
+      draw(); toast('Uploaded '+input.files.length+' files');
+    };
+    input.click();
+  };
+  r.el.querySelector('#mount-btn').onclick = mountRealFolder;
+  window._refreshFiles = draw;
+  draw();
+}
+
+// ---------- Notes ----------
+function appNotes() {
+  const r = createWin('notes', 'Notes', 320, 220, '<textarea class="notes" id="na"></textarea>');
+  const a = r.el.querySelector('#na');
+  a.value = S.notes || '';
+  a.oninput = () => { S.notes = a.value; saveState(); };
+}
+
+// ---------- Pixels ----------
+function appPixels() {
+  const r = createWin('pixels', 'Pixels', 360, 300, '<div class="pixel" id="pxl"></div>');
+  const container = r.el.querySelector('#pxl');
+  function render() {
+    let html = '';
+    S.pixel.forEach((p, id) => {
+      html += `<div class="pix-item"><span class="label">${id}</span><span class="val">${p.type} · ${p.label}</span></div>`;
+    });
+    html += `<div style="margin-top:10px;"><button class="btn" id="new-pixel">New Pixel</button></div>`;
+    container.innerHTML = html;
+    container.querySelector('#new-pixel').onclick = () => {
+      const type = prompt('Type (llm, game, vm, app, file):', 'app');
+      const label = prompt('Label:', 'My Pixel');
+      if (type && label) {
+        const id = 'px' + (S.pixel.size+1);
+        S.pixel.set(id, { type, label, data: '' });
+        saveState();
+        render();
+        toast('Pixel created');
+        if (type === 'llm') open('chat');
+        else if (type === 'game') open('3d');
+        else if (type === 'vm') open('terminal');
+        else if (type === 'app') open('docs');
+        else if (type === 'file') open('files');
+      }
+    };
+  }
+  render();
+}
+
+// ---------- VHW ----------
+function appVHW() {
+  const r = createWin('vhw', 'VHW', 250, 200, '<div class="vhw" id="vb"></div>');
+  const box = r.el.querySelector('#vb');
+  function render() {
+    if (!document.body.contains(box)) return;
+    let h = '';
+    Object.keys(S.vhw).forEach(k => {
+      const v = S.vhw[k];
+      h += `<div class="vh"><h4>${k}</h4>${Math.round(v)}%<div class="bar"><i style="width:${v}%"></i></div></div>`;
+    });
+    box.innerHTML = h;
+  }
+  window._vhwTick = render;
+  render();
+}
+
+// ---------- System Monitor ----------
+function appSysMon() {
+  const r = createWin('sysmon', 'System Monitor', 500, 350,
+    `<div class="sysmon"><canvas id="syschart"></canvas><div class="stats">
+      <div>CPU: <span id="cpuload">0</span>%</div>
+      <div>RAM: <span id="ramused">0</span>GB / <span id="ramtotal">0</span>GB</div>
+      <div>Battery: <span id="batlevel">0</span>%</div>
+      <div>Temp: <span id="cputemp">0</span>°C</div>
+    </div></div>`);
+  const canvas = r.el.querySelector('#syschart');
+  const ctx = canvas.getContext('2d');
+  let data = { cpu: [], ram: [] };
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = rect.width - 20, h = rect.height - 60;
+    canvas.width = w; canvas.height = h;
+  }
+  function draw() {
+    resize();
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 0.5;
+    for (let i=0; i<10; i++) {
+      const y = (h/10)*i;
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+    }
+    ctx.strokeStyle = '#8b7cff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    data.cpu.forEach((v,i) => {
+      const x = (i/data.cpu.length)*w, y = h - (v/100)*h;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    data.ram.forEach((v,i) => {
+      const x = (i/data.ram.length)*w, y = h - (v/100)*h;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    document.getElementById('cpuload').textContent = S.hardware.cpu.load.toFixed(1);
+    document.getElementById('ramused').textContent = S.hardware.ram.used.toFixed(1);
+    document.getElementById('ramtotal').textContent = S.hardware.ram.total.toFixed(1);
+    document.getElementById('batlevel').textContent = S.hardware.battery.level.toFixed(0);
+    document.getElementById('cputemp').textContent = S.hardware.cpu.temp.toFixed(1);
+  }
+  window._hwMonitor = () => {
+    data.cpu.push(S.hardware.cpu.load);
+    data.ram.push((S.hardware.ram.used / S.hardware.ram.total) * 100);
+    if (data.cpu.length > 60) data.cpu.shift();
+    if (data.ram.length > 60) data.ram.shift();
+    draw();
+  };
+  for (let i=0; i<30; i++) {
+    data.cpu.push(20 + Math.random()*30);
+    data.ram.push(30 + Math.random()*20);
+  }
+  window._hwMonitor();
+  window.addEventListener('resize', draw);
+}
+
+// ---------- Disk Utility ----------
+function appDiskUtil() {
+  const r = createWin('diskutil', 'Disk Utility', 400, 300,
+    '<div class="pad" id="diskui"></div>');
+  const container = r.el.querySelector('#diskui');
+  function render() {
+    let html = '<h3>Partitions</h3>';
+    S.disk.partitions.forEach(p => {
+      const usedPercent = (p.used / p.total * 100).toFixed(0);
+      html += `<div style="margin:6px 0;padding:6px;background:var(--elevated);border-radius:6px;">
+        <b>${p.mount}</b> (${p.format}) – ${p.used.toFixed(1)}GB / ${p.total}GB (${usedPercent}%)
+        <div class="bar"><i style="width:${usedPercent}%"></i></div>
+      </div>`;
+    });
+    html += `<h3>Total Storage</h3><div>Total: ${S.hardware.storage.total.toFixed(1)} GB</div>
+             <div>Used: ${S.hardware.storage.used.toFixed(1)} GB</div>
+             <div>Free: ${S.hardware.storage.free.toFixed(1)} GB</div>`;
+    container.innerHTML = html;
+  }
+  render();
+  const interval = setInterval(() => {
+    if (document.body.contains(r.el)) render();
+    else clearInterval(interval);
+  }, 5000);
+}
+
+// ---------- Task Manager ----------
+function appTaskMgr() {
+  const r = createWin('taskmgr', 'Task Manager', 400, 300,
+    '<div class="pad" id="tm" style="font-family:var(--mono);font-size:0.78rem;"></div>');
+  const container = r.el.querySelector('#tm');
+  function render() {
+    let html = '<table style="width:100%;border-collapse:collapse;">';
+    html += '<tr><th>PID</th><th>Name</th><th>CPU%</th><th>Mem(MB)</th><th></th></tr>';
+    S.processes.forEach(p => {
+      html += `<tr><td>${p.pid}</td><td>${p.name}</td><td>${p.cpu.toFixed(1)}</td><td>${p.mem.toFixed(1)}</td>
+        <td><button class="btn" data-pid="${p.pid}" style="font-size:0.6rem;padding:1px 6px;">kill</button></td></tr>`;
+    });
+    html += '</table>';
+    container.innerHTML = html;
+    container.querySelectorAll('[data-pid]').forEach(btn => {
+      btn.onclick = () => {
+        const pid = parseInt(btn.dataset.pid);
+        if (pid <= 2) { toast('Cannot kill system process'); return; }
+        const idx = S.processes.findIndex(p => p.pid === pid);
+        if (idx > -1) { S.processes.splice(idx, 1); saveState(); render(); toast('Killed PID '+pid); }
+      };
+    });
+  }
+  render();
+  const interval = setInterval(() => {
+    if (document.body.contains(r.el)) render();
+    else clearInterval(interval);
+  }, 3000);
+}
+
+// ---------- System Log ----------
+function appLogs() {
+  const r = createWin('logs', 'System Log', 500, 350,
+    `<div class="pad" id="lg" style="font-family:var(--mono);font-size:0.75rem;overflow-y:auto;height:100%;">
+      <div style="margin-bottom:6px;display:flex;gap:8px;">
+        <button class="btn" data-filter="all">All</button>
+        <button class="btn" data-filter="INFO">Info</button>
+        <button class="btn" data-filter="WARN">Warn</button>
+        <button class="btn" data-filter="ERROR">Error</button>
+      </div>
+      <div id="loglist"></div>
+    </div>`);
+  const container = r.el.querySelector('#loglist');
+  let filter = 'all';
+  r.el.querySelectorAll('[data-filter]').forEach(btn => {
+    btn.onclick = () => { filter = btn.dataset.filter; render(); };
+  });
+  function render() {
+    const logs = filter === 'all' ? S.logs : S.logs.filter(l => l.level === filter);
+    container.innerHTML = logs.map(l => {
+      const time = new Date(l.time).toLocaleTimeString();
+      const cls = 'log-'+l.level.toLowerCase();
+      return `<div class="${cls}">[${time}] [${l.level}] ${l.msg}</div>`;
+    }).join('') || '<div style="color:var(--dim)">No logs</div>';
+  }
+  render();
+  const interval = setInterval(() => {
+    if (document.body.contains(r.el)) render();
+    else clearInterval(interval);
+  }, 2000);
+}
+
+// ---------- Kernel Modules ----------
+function appModules() {
+  const r = createWin('modules', 'Kernel Modules', 320, 250,
+    '<div class="pad" id="km"></div>');
+  const container = r.el.querySelector('#km');
+  function render() {
+    let html = '<h3>Loaded Modules</h3>';
+    S.modules.forEach(mod => {
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+        <span>${mod}</span>
+        <span style="color:var(--green)">● loaded</span>
+        <button class="btn" data-mod="${mod}" style="font-size:0.6rem;">unload</button>
+      </div>`;
+    });
+    container.innerHTML = html;
+    container.querySelectorAll('[data-mod]').forEach(btn => {
+      btn.onclick = () => {
+        const mod = btn.dataset.mod;
+        const idx = S.modules.indexOf(mod);
+        if (idx > -1) {
+          S.modules.splice(idx, 1);
+          saveState();
+          render();
+          toast('Unloaded '+mod);
+        }
+      };
+    });
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn';
+    addBtn.textContent = 'Load module';
+    addBtn.onclick = () => {
+      const name = prompt('Module name:');
+      if (name && !S.modules.includes(name)) {
+        S.modules.push(name);
+        saveState();
+        render();
+        toast('Loaded '+name);
+      }
+    };
+    container.appendChild(addBtn);
+  }
+  render();
+}
+
+// ===================================================================
+//  AUTOMATION APP – Full UI
+// ===================================================================
+function appAutomation() {
+  const r = createWin('automation', 'Automation', 560, 450,
+    `<div class="auto-dash" id="auto-dash">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn pri" id="auto-new">+ New Rule</button>
+        <button class="btn" id="auto-refresh">⟳ Refresh</button>
+        <span style="font-size:0.7rem;color:var(--dim);margin-left:auto;">${S.automations.length} rules</span>
+      </div>
+      <div id="auto-list"></div>
+      <div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
+        <div style="font-size:0.7rem;color:var(--dim);margin-bottom:4px;">Execution Log</div>
+        <div class="auto-logs" id="auto-logs"></div>
+      </div>
+    </div>`);
+  const listEl = r.el.querySelector('#auto-list');
+  const logsEl = r.el.querySelector('#auto-logs');
+
+  function renderLogs() {
+    const logs = S.automationLogs.slice(-20);
+    logsEl.innerHTML = logs.map(l => {
+      const time = new Date(l.time).toLocaleTimeString();
+      const cls = l.ok ? 'ok' : 'err';
+      return `<div class="log-entry"><span class="time">[${time}]</span> <span class="${cls}">${l.msg}</span></div>`;
+    }).join('') || '<div style="color:var(--dim);font-size:0.7rem;">No automation logs</div>';
+    logsEl.scrollTop = logsEl.scrollHeight;
+  }
+
+  function renderRules() {
+    listEl.innerHTML = '';
+    if (!S.automations.length) {
+      listEl.innerHTML = '<div style="color:var(--dim);padding:12px;">No automation rules. Create one!</div>';
+      return;
+    }
+    S.automations.forEach(rule => {
+      const div = document.createElement('div');
+      div.className = 'auto-rule';
+      const statusClass = rule.enabled ? 'on' : 'off';
+      const statusText = rule.enabled ? '● ON' : '○ OFF';
+      div.innerHTML = `
+        <div class="header">
+          <span class="name">${rule.name}</span>
+          <span class="status ${statusClass}">${statusText}</span>
+        </div>
+        <div class="details">
+          <span>Trigger: ${rule.trigger.type}</span>
+          <span>Action: ${rule.action.type}</span>
+          ${rule.lastRun ? `<span>Last: ${new Date(rule.lastRun).toLocaleTimeString()}</span>` : ''}
+          ${rule.nextRun ? `<span>Next: ${new Date(rule.nextRun).toLocaleTimeString()}</span>` : ''}
+        </div>
+        <div class="actions">
+          <button class="btn" data-action="run" data-id="${rule.id}">▶ Run</button>
+          <button class="btn" data-action="toggle" data-id="${rule.id}">${rule.enabled ? 'Disable' : 'Enable'}</button>
+          <button class="btn red" data-action="delete" data-id="${rule.id}">✕</button>
+        </div>
+      `;
+      listEl.appendChild(div);
+    });
+    // bind events
+    listEl.querySelectorAll('[data-action="run"]').forEach(btn => {
+      btn.onclick = () => { runAutomation(btn.dataset.id); renderRules(); renderLogs(); };
+    });
+    listEl.querySelectorAll('[data-action="toggle"]').forEach(btn => {
+      btn.onclick = () => { toggleAutomation(btn.dataset.id); renderRules(); };
+    });
+    listEl.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.onclick = () => { if (confirm('Delete this rule?')) { deleteAutomation(btn.dataset.id); renderRules(); renderLogs(); } };
+    });
+  }
+
+  // New rule dialog
+  r.el.querySelector('#auto-new').onclick = () => {
+    const formHtml = `
+      <div class="auto-form" style="padding:12px;">
+        <h4>New Automation Rule</h4>
+        <div class="row"><label>Name</label><input id="af-name" placeholder="My Rule"></div>
+        <div class="row"><label>Trigger Type</label>
+          <select id="af-trigger">
+            <option value="startup">Startup</option>
+            <option value="time">Time (daily)</option>
+            <option value="interval">Interval</option>
+            <option value="fileChange">File Change</option>
+            <option value="appOpen">App Open</option>
+            <option value="appClose">App Close</option>
+            <option value="networkChange">Network Change</option>
+            <option value="bluetoothConnect">Bluetooth Connect</option>
+            <option value="event">Custom Event</option>
+          </select>
+        </div>
+        <div class="row"><label>Trigger Params</label><input id="af-tparams" placeholder="e.g. path=/file.txt or appId=chat or event=myEvent"></div>
+        <div class="row"><label>Action Type</label>
+          <select id="af-action">
+            <option value="sendToast">Send Toast</option>
+            <option value="sendLog">Send Log</option>
+            <option value="openApp">Open App</option>
+            <option value="closeApp">Close App</option>
+            <option value="runScript">Run Script (JS)</option>
+            <option value="runPython">Run Python</option>
+            <option value="writeFile">Write File</option>
+            <option value="readFile">Read File</option>
+            <option value="bluetoothScan">Bluetooth Scan</option>
+            <option value="wifiToggle">Toggle WiFi</option>
+            <option value="hotspotToggle">Toggle Hotspot</option>
+            <option value="mountFolder">Mount Folder</option>
+            <option value="systemCommand">System Command</option>
+            <option value="httpRequest">HTTP Request</option>
+            <option value="customEvent">Emit Custom Event</option>
+          </select>
+        </div>
+        <div class="row"><label>Action Params</label><input id="af-aparams" placeholder="e.g. message=Hello or appId=chat or script=..."></div>
+        <div class="row"><label>Schedule (optional)</label><input id="af-schedule" placeholder="interval:10s, daily:09:00, weekly:1 09:00"></div>
+        <div class="row"><button class="btn pri" id="af-save">Create</button><button class="btn" id="af-cancel">Cancel</button></div>
+      </div>
+    `;
+    // overlay on the automation app
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.6);z-index:100;display:flex;align-items:center;justify-content:center;';
+    overlay.innerHTML = `<div style="background:var(--panel);border-radius:12px;padding:16px;max-width:400px;width:90%;max-height:80%;overflow-y:auto;">${formHtml}</div>`;
+    r.el.querySelector('.wbody').appendChild(overlay);
+    overlay.querySelector('#af-cancel').onclick = () => overlay.remove();
+    overlay.querySelector('#af-save').onclick = () => {
+      const name = overlay.querySelector('#af-name').value || 'Unnamed';
+      const triggerType = overlay.querySelector('#af-trigger').value;
+      const actionType = overlay.querySelector('#af-action').value;
+      const tparams = overlay.querySelector('#af-tparams').value;
+      const aparams = overlay.querySelector('#af-aparams').value;
+      const scheduleStr = overlay.querySelector('#af-schedule').value;
+      // parse params
+      const parseParams = (str) => {
+        const obj = {};
+        if (!str) return obj;
+        str.split(',').forEach(pair => {
+          const [k, ...v] = pair.split('=');
+          if (k) obj[k.trim()] = v.join('=').trim();
+        });
+        return obj;
+      };
+      const trigger = { type: triggerType, params: parseParams(tparams) };
+      const action = { type: actionType, params: parseParams(aparams) };
+      let schedule = null;
+      if (scheduleStr) {
+        if (scheduleStr.startsWith('interval:')) {
+          const val = scheduleStr.replace('interval:','');
+          const match = val.match(/(\d+)(s|m|h)/);
+          if (match) {
+            const num = parseInt(match[1]);
+            const unit = match[2];
+            const obj = { type: 'interval' };
+            if (unit === 's') obj.seconds = num;
+            else if (unit === 'm') obj.minutes = num;
+            else if (unit === 'h') obj.hours = num;
+            schedule = obj;
+          }
+        } else if (scheduleStr.startsWith('daily:')) {
+          const time = scheduleStr.replace('daily:','');
+          const [h,m] = time.split(':').map(Number);
+          schedule = { type: 'daily', hour: h || 0, minute: m || 0 };
+        } else if (scheduleStr.startsWith('weekly:')) {
+          const parts = scheduleStr.replace('weekly:','').split(' ');
+          const [day, time] = parts;
+          const [h,m] = (time || '09:00').split(':').map(Number);
+          schedule = { type: 'weekly', day: parseInt(day) || 0, hour: h || 0, minute: m || 0 };
+        }
+      }
+      const rule = addAutomation(name, trigger, action, schedule);
+      if (schedule) {
+        rule.nextRun = calculateNextRun(schedule);
+        saveState();
+      }
+      overlay.remove();
+      renderRules();
+      renderLogs();
+      toast('Rule created: '+name);
+    };
+  };
+
+  r.el.querySelector('#auto-refresh').onclick = () => { renderRules(); renderLogs(); };
+
+  // auto-refresh logs every 2s
+  const logInterval = setInterval(() => {
+    if (document.body.contains(r.el)) renderLogs();
+    else clearInterval(logInterval);
+  }, 2000);
+
+  renderRules();
+  renderLogs();
+}
+
+// ---------- Settings ----------
+function appSettings() {
+  const r = createWin('settings', 'Settings', 300, 220,
+    `<div class="pad"><label>Status label</label><input id="sl">
+      <button class="btn" id="clr" style="margin-top:12px">Clear stored data</button>
+      <p style="margin-top:12px;color:var(--dim);font-size:0.78rem">Right-click desktop · Start search · Automation enabled</p>
+    </div>`);
+  const sl = r.el.querySelector('#sl');
+  sl.value = S.settings.label || '';
+  sl.onchange = () => { S.settings.label = sl.value; saveState(); toast('Saved'); };
+  r.el.querySelector('#clr').onclick = () => {
+    if (confirm('Clear all saved data?')) {
+      localStorage.removeItem('aether-ultimate');
+      location.reload();
+    }
+  };
+}
+
+// ---------- System ----------
+function appSys() {
+  const up = (Date.now()-S.boot)/1000|0;
+  const st = {
+    wifi: S.net.wifi ? S.net.ssid+' ('+S.net.signal+'%)' : 'off',
+    bt: S.net.bt?'on':'off',
+    hotspot: S.net.hotspot?S.net.hsName:'off',
+    link: S.net.link.mode+' · '+S.net.link.ms+'ms · '+S.net.link.mbps+' Mbps'
+  };
+  createWin('sys', 'System', 320, 280,
+    `<div class="mono-block">Æther OS Ultimate\nAutomation ${S.automations.length} rules\nUptime   ${up}s\nWindows  ${S.wins.size}\nFiles    ${S.fs.size}\nMounts   ${(S.mounts||[]).length}\nKnowledge ${S.knowledge.length}\nWi‑Fi    ${st.wifi}\nBT       ${st.bt}\nHotspot  ${st.hotspot}\nLink     ${st.link}\nCPU      ${S.hardware.cpu.load.toFixed(1)}%\nRAM      ${(S.hardware.ram.used/S.hardware.ram.total*100).toFixed(1)}%\nBattery  ${S.hardware.battery.level.toFixed(0)}%</div>`);
+}
+
+// ---------- About ----------
+function appAbout() {
+  createWin('about', 'About', 320, 220,
+    `<div class="pad"><h2 style="margin-bottom:6px">Æther OS – Ultimate</h2>
+      <p>Automation Engine · Real Folders · Bluetooth · VHW · Pixels · LLM · 3D · Video · Terminal · Editor · Playground</p>
+      <p style="margin-top:10px;color:var(--dim);font-size:0.8rem">Built with File System Access API, Web Bluetooth, Pyodide, WebLLM, Three.js</p>
+    </div>`);
+}
+
+function appConnectors() {
+  const c = S.connectors;
+  const statusColor = (v) => v > 0 ? 'var(--green)' : 'var(--dim)';
+  createWin('connectors', 'Connectors', 620, 440,
+    `<div class="pad">
+      <h2 style="margin-bottom:10px">Connector Status Dashboard</h2>
+      <div class="conn-grid">
+        <div class="conn-card"><span class="conn-label">VFS</span><span class="conn-value" style="color:${statusColor(c.vfs.count)}">${c.vfs.count} keys</span><span class="conn-lat">${c.vfs.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Agents</span><span class="conn-value" style="color:${statusColor(c.agents.count)}">${c.agents.count}</span><span class="conn-lat">${c.agents.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">LLM</span><span class="conn-value" style="color:${statusColor(c.llm.count)}">${c.llm.provider}/${c.llm.model}</span><span class="conn-lat">${c.llm.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Database</span><span class="conn-value" style="color:${statusColor(c.db.count)}">${c.db.count} rows</span><span class="conn-lat">${c.db.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Routes</span><span class="conn-value" style="color:${statusColor(c.routes.count)}">${c.routes.count}</span><span class="conn-lat">${c.routes.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Project</span><span class="conn-value" style="color:${statusColor(c.project.name!=='none')?1:0}">${c.project.name}</span><span class="conn-lat">${c.project.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">PWA</span><span class="conn-value" style="color:${c.pwa.registered?'var(--green)':'var(--dim)'}">${c.pwa.registered?'registered':'none'}</span><span class="conn-lat">${c.pwa.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Emergence</span><span class="conn-value" style="color:${statusColor(c.emergence.score)}">${c.emergence.score}</span><span class="conn-lat">${c.emergence.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Twitter/X</span><span class="conn-value" style="color:${statusColor(c.social.twitter)?1:0}">${c.social.twitter?'connected':'none'}</span><span class="conn-lat">${c.social.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Facebook</span><span class="conn-value" style="color:${statusColor(c.social.facebook)?1:0}">${c.social.facebook?'connected':'none'}</span><span class="conn-lat">${c.social.latency}ms</span></div>
+        <div class="conn-card"><span class="conn-label">Web</span><span class="conn-value" style="color:var(--accent2)">${c.web.fetchCount} fetches</span><span class="conn-lat">${c.web.latency}ms</span></div>
+      </div>
+      <p style="margin-top:10px;font-size:0.75rem;color:var(--dim)">Last activity: ${c.agents.lastActivity} | ${c.db.lastActivity}</p>
+    </div>`);
+}
+
+// ===================================================================
+//  BOOT
+// ===================================================================
+function clock() {
+  const t = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+  document.getElementById('tclock').textContent = t;
+  document.getElementById('bclock').textContent = t;
+}
+setInterval(clock, 1000);
+clock();
+
+buildIcons();
+buildStart('');
+buildPins();
+netScan();
+updateBadge();
+updateBTBadge();
+
+// Run startup automations
+setTimeout(() => {
+  S.automations.forEach(rule => {
+    if (rule.enabled && rule.trigger.type === 'startup') {
+      setTimeout(() => executeAutomation(rule), 500);
+    }
+  });
+}, 1000);
+
+// Expose automation functions globally
+window.addAutomation = addAutomation;
+window.deleteAutomation = deleteAutomation;
+window.toggleAutomation = toggleAutomation;
+window.runAutomation = runAutomation;
+window.executeAction = executeAction;
+window.triggerAutomationEvent = triggerAutomationEvent;
+window.calculateNextRun = calculateNextRun;
+
+// ═══════════════════════════════════════════════════════════════════════
+// AETHER LANGUAGE · META-INTERPRETER · FROM AETHER PROGRAMING LANGUAGE
+// Self-hosting Aether runtime integrated into Æther OS
+// ═══════════════════════════════════════════════════════════════════════
+
+function metaTokenize(expr) {
+  const toks = [];
+  let i = 0, n = expr.length;
+  while (i < n) {
+    let c = expr[i], two = expr.slice(i, i + 2);
+    if (c === ' ' || c === '\n') { i += 1; continue; }
+    if (/[0-9]/.test(c)) {
+      let start = i;
+      while (i < n && /[0-9]/.test(expr[i])) i += 1;
+      toks.push(['num', parseInt(expr.slice(start, i))]);
+    } else if (/[a-zA-Z_]/.test(c)) {
+      let start = i;
+      while (i < n && /[a-zA-Z0-9_]/.test(expr[i])) i += 1;
+      toks.push(['id', expr.slice(start, i)]);
+    } else if (two === '<=' || two === '>=' || two === '==' || two === '!=') {
+      toks.push(['op', two]); i += 2;
+    } else if ('<>=!'.indexOf(c) >= 0) {
+      toks.push(['op', c]); i += 1;
+    } else if (/[+\-*/%]/.test(c)) {
+      toks.push(['op', c]); i += 1;
+    } else if (c === '(') { toks.push(['lp', '(']); i += 1; }
+    else if (c === ')') { toks.push(['rp', ')']); i += 1; }
+    else if (c === ',') { toks.push(['comma', ',']); i += 1; }
+    else if (c === '?') { toks.push(['q', '?']); i += 1; }
+    else if (c === ':') { toks.push(['colon', ':']); i += 1; }
+    else { i += 1; }
+  }
+  toks.push({ type: 'EOF', value: null });
+  return toks;
+}
+
+function metaParsePrimary(toks, pos) {
+  let t = toks[pos], type = t[0];
+  if (type === 'num') return [['num', t[1]], pos + 1];
+  if (type === 'id') {
+    let name = t[1];
+    if (pos + 1 < toks.length && toks[pos + 1][0] === 'lp') {
+      let args = [], p = pos + 2;
+      while (toks[p][0] !== 'rp') {
+        let a = metaParseExpr(toks, p); args.push(a[0]); p = a[1];
+        if (p < toks.length && toks[p][0] === 'comma') p += 1;
+      }
+      return [['call', name, args], p + 1];
+    }
+    return [['id', name], pos + 1];
+  }
+  if (type === 'lp') {
+    let inner = metaParseExpr(toks, pos + 1); return [inner[0], inner[1] + 1];
+  }
+  if (type === 'op' && t[1] === '-') {
+    let u = metaParsePrimary(toks, pos + 1); return [['neg', u[0]], u[1]];
+  }
+  return [['num', 0], pos + 1];
+}
+
+function metaIsMulOp(toks, p) {
+  if (p >= toks.length) return false;
+  let t = toks[p]; if (t[0] !== 'op') return false;
+  let op = t[1]; return op === '*' || op === '/' || op === '%';
+}
+function metaIsAddOp(toks, p) {
+  if (p >= toks.length) return false;
+  let t = toks[p]; if (t[0] !== 'op') return false;
+  let op = t[1]; return op === '+' || op === '-';
+}
+function metaIsCmpOp(toks, p) {
+  if (p >= toks.length) return false;
+  let t = toks[p]; if (t[0] !== 'op') return false;
+  let op = t[1]; return ['<','>','<=','>=','==','!='].indexOf(op) >= 0;
+}
+
+function metaParseMul(toks, pos) {
+  let l = metaParsePrimary(toks, pos), ast = l[0], p = l[1];
+  while (metaIsMulOp(toks, p)) {
+    let op = toks[p][1], r = metaParsePrimary(toks, p + 1);
+    ast = ['bin', op, ast, r[0]]; p = r[1];
+  }
+  return [ast, p];
+}
+function metaParseAdd(toks, pos) {
+  let l = metaParseMul(toks, pos), ast = l[0], p = l[1];
+  while (metaIsAddOp(toks, p)) {
+    let op = toks[p][1], r = metaParseMul(toks, p + 1);
+    ast = ['bin', op, ast, r[0]]; p = r[1];
+  }
+  return [ast, p];
+}
+function metaParseCmp(toks, pos) {
+  let l = metaParseAdd(toks, pos), ast = l[0], p = l[1];
+  while (metaIsCmpOp(toks, p)) {
+    let op = toks[p][1], r = metaParseAdd(toks, p + 1);
+    ast = ['bin', op, ast, r[0]]; p = r[1];
+  }
+  return [ast, p];
+}
+function metaParseExpr(toks, pos) {
+  let left = metaParseCmp(toks, pos), p = left[1];
+  if (p < toks.length && toks[p][0] === 'q') {
+    let thenR = metaParseExpr(toks, p + 1), p2 = thenR[1], elseR = metaParseExpr(toks, p2 + 1);
+    return [['tern', left[0], thenR[0], elseR[0]], elseR[1]];
+  }
+  return left;
+}
+
+function metaParseSource(src) {
+  let funcs = [], lines = src.split('\n');
+  for (let line of lines) {
+    if (line.startsWith('fn ')) {
+      let lp = line.indexOf('('), rp = line.indexOf(')'), arrow = line.indexOf('->');
+      let name = line.slice(3, lp).trim();
+      let paramsPart = line.slice(lp + 1, rp).trim();
+      let exprPart = line.slice(arrow + 2).trim();
+      let params = [];
+      if (paramsPart.length > 0) {
+        for (let p of paramsPart.split(',')) params.push(p.trim());
+      }
+      let toks = metaTokenize(exprPart);
+      let parsed = metaParseExpr(toks, 0);
+      funcs.push([name, params, parsed[0]]);
+    }
+  }
+  return funcs;
+}
+
+function metaEnv() { return []; }
+function metaDefine(env, name, value) { env.push([name, value]); return value; }
+
+function metaLookup(env, name) {
+  for (let i = env.length - 1; i >= 0; i--) { if (env[i][0] === name) return env[i][1]; }
+  return 0;
+}
+
+function metaApply(op, l, r) {
+  switch (op) {
+    case '+': return l + r; case '-': return l - r; case '*': return l * r;
+    case '/': return Math.floor(l / r); case '%': return l % r;
+    case '<': return l < r ? 1 : 0; case '<=': return l <= r ? 1 : 0;
+    case '>': return l > r ? 1 : 0; case '>=': return l >= r ? 1 : 0;
+    case '==': return l == r ? 1 : 0; case '!=': return l != r ? 1 : 0;
+  }
+  return 0;
+}
+
+function metaCall(name, args, env) {
+  let fnv = metaLookup(env, name);
+  if (fnv.length === 4 && fnv[0] === 'meta-fn') {
+    let child = [];
+    for (let i = 0; i < env.length; i++) child.push(env[i]);
+    for (let k = 0; k < fnv[1].length; k++) child.push([fnv[1][k], args[k]]);
+    return metaEval(fnv[2], child);
+  }
+  if (name === 'len') return args[0] ? args[0].length : 0;
+  if (name === 'str') return String(args[0] === undefined ? '' : args[0]);
+  if (name === 'int') return args[0] | 0;
+  if (name === 'abs') return Math.abs(args[0]);
+  if (name === 'min') return Math.min(args[0], args[1]);
+  if (name === 'max') return Math.max(args[0], args[1]);
+  if (name === 'sum') return args.reduce((s, v) => s + v, 0);
+  if (name === 'mean') return args.length ? args.reduce((s, v) => s + v, 0) / args.length : 0;
+  if (name === 'sqrt') return Math.sqrt(args[0]);
+  if (name === 'pow') return Math.pow(args[0], args[1]);
+  if (name === 'push') { let a = args[0]; a.push(args[1]); return a; }
+  if (name === 'pop') { let a = args[0]; return a.pop(); }
+  if (name === 'reverse') return args[0].slice().reverse();
+  if (name === 'sort') return args[0].slice().sort();
+  if (name === 'join') return args[0].join(args[1] || ',');
+  if (name === 'split') return String(args[0]).split(args[1] || ',');
+  if (name === 'upper') return String(args[0]).toUpperCase();
+  if (name === 'lower') return String(args[0]).toLowerCase();
+  if (name === 'trim') return String(args[0]).trim();
+  if (name === 'indexOf') return args[0].indexOf(args[1]);
+  if (name === 'includes') return args[0].includes(args[1]);
+  if (name === 'startsWith') return String(args[0]).startsWith(args[1]);
+  if (name === 'endsWith') return String(args[0]).endsWith(args[1]);
+  if (name === 'range') { let r = []; for (let i = args[0]; i < (args[1] || 0); i++) r.push(i); return r; }
+  if (name === 'now') return Date.now();
+  if (name === 'sleep') { let t = Date.now() + args[0]; while (Date.now() < t) {} return args[0]; }
+  if (name === 'print') { log(String(args[0]), 'info'); return 0; }
+  if (name === 'connectors_status') return JSON.parse(JSON.stringify(S.connectors));
+  if (name === 'agents_count') return S.connectors.agents.count;
+  if (name === 'llm_count') return S.connectors.llm.count;
+  if (name === 'db_count') return S.connectors.db.count;
+  if (name === 'routes_count') return S.connectors.routes.count;
+  if (name === 'project_name') return S.connectors.project.name;
+  if (name === 'pwa_registered') return S.connectors.pwa.registered;
+  if (name === 'emergence_score') return S.connectors.emergence.score;
+  if (name === 'web_fetch') { const url = args[0]; log('web_fetch: ' + url, 'INFO'); return { url: url, status: 200, fetched: Date.now() }; }
+  if (name === 'runAether') { return AetherLanguage(args[0], args[1]); }
+  if (name === 'wasm_compile') { const r = aetherWasmCompile(args[0]); return { funcs: r[0].length, wasmSize: r[1].length, b64Len: r[2].length }; }
+  if (name === 'meta_run') { return metaRun(args[0], args[1]); }
+  return 0;
+}
+
+function metaEval(ast, env) {
+  if (!ast) return null;
+  let t = ast[0];
+  if (t === 'num') return ast[1];
+  if (t === 'id') return metaLookup(env, ast[1]);
+  if (t === 'neg') return 0 - metaEval(ast[1], env);
+  if (t === 'list') { let out = []; for (let i = 0; i < ast[1].length; i++) out.push(metaEval(ast[1][i], env)); return out; }
+  if (t === 'bin') return metaApply(ast[1], metaEval(ast[2], env), metaEval(ast[3], env));
+  if (t === 'tern') return metaEval(ast[1], env) !== 0 ? metaEval(ast[2], env) : metaEval(ast[3], env);
+  if (t === 'call') { let args = []; for (let i = 0; i < ast[2].length; i++) args.push(metaEval(ast[2][i], env)); return metaCall(ast[1], args, env); }
+  return 0;
+}
+
+function metaRun(src, expr) {
+  let funcs = metaParseSource(src);
+  let env = metaEnv();
+  for (let f of funcs) metaDefine(env, f[0], ['meta-fn', f[1], f[2], f[0]]);
+  let toks = metaTokenize(expr);
+  let parsed = metaParseExpr(toks, 0);
+  return metaEval(parsed[0], env);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AETHER LANGUAGE · FULL INTERPRETER v3 · self-hosting runtime
+// Full language support: fn (block & arrow with return types), let/mut, if/else,
+// while, for..in, return, operators (incl. ++ concat, ternary ?:), strings,
+// numbers, lists, dicts, builtins, closures, juxtaposition, dotted identifiers.
+// Indentation defines block structure; every line emits an indent token.
+// ═════════════════════════════════════════════════════════════════════════
+
+// Aether Interpreter v3 — full language support, indentation-aware// Supports: fn decls, let/mut, if/else, while, for..in, return,
+// strings, numbers, lists, dicts, operators, builtins, closures, juxtaposition
+
+const TRACE = false;
+
+function AetherTokenizer(src) {
+  const toks = [];
+  let i = 0, n = src.length;
+  let atLineStart = true;
+  while (i < n) {
+    const c = src[i];
+    const two = src.slice(i, i + 2);
+    // At the start of each line, emit an explicit indent token (including 0).
+    if (atLineStart) {
+      let j = i;
+      while (j < n && (src[j] === ' ' || src[j] === '\t')) j++;
+      toks.push(['indent', j - i]);
+      i = j;
+      atLineStart = false;
+      if (i < n && src[i] === '\n') continue; // blank line: indent just before newline
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+    if (c === '\n') { toks.push(['nl', '\n']); i++; atLineStart = true; continue; }
+    atLineStart = false;
+    if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
+    if (c === '"') {
+      let s = '', j = i + 1;
+      while (j < n && src[j] !== '"') { if (src[j] === '\\' && j + 1 < n) j++; s += src[j]; j++; }
+      toks.push(['str', s]); i = j + 1; continue;
+    }
+    if (/[0-9]/.test(c)) {
+      let j = i, isFloat = false;
+      while (j < n && /[0-9.]/.test(src[j])) { if (src[j] === '.') isFloat = true; j++; }
+      const raw = src.slice(i, j);
+      toks.push(['num', isFloat ? parseFloat(raw) : parseInt(raw, 10)]);
+      i = j; continue;
+    }
+    if (/[a-zA-Z_]/.test(c)) {
+      let j = i;
+      while (j < n && /[a-zA-Z0-9_]/.test(src[j])) j++;
+      toks.push(['id', src.slice(i, j)]); i = j; continue;
+    }
+    if (two === '&&' || two === '||' || two === '<=' || two === '>=' ||
+        two === '==' || two === '!=' || two === '->' ||
+        two === '+=' || two === '-=' || two === '*=' || two === '/=' ||
+        two === '**' || two === '++' || two === '|>') {
+      toks.push(['op', two]); i += 2; continue;
+    }
+    if ('+-*/%<>=!&|^?:,.()[]{}'.indexOf(c) >= 0) { toks.push(['op', c]); i++; continue; }
+    i++;
+  }
+  toks.push(['eof', null]);
+  return toks;
+}
+
+// Pre-process: collapse indent tokens into 'block' / 'dedent' markers
+function AetherParser(toks) {
+  let pos = 0;
+  const peek = () => toks[pos];
+  const next = () => toks[pos++];
+  const isOp = (t, v) => t && t[0] === 'op' && t[1] === v;
+
+  function parseProgram() {
+    const stmts = parseBlock(0);
+    return { type: 'prog', stmts };
+  }
+
+  // Parse a block at given indent level. Every statement line begins with an
+  // explicit `indent` token (emitted by the tokenizer for all lines, incl. 0).
+  // A statement belongs to this block when its line indent >= blockIndent; a
+  // lower indent ends the block WITHOUT consuming its indent token (the parent
+  // block/statement re-reads it).
+  function parseBlock(blockIndent) {
+    const stmts = [];
+    while (true) {
+      while (peek()[0] === 'nl') pos++;
+      if (peek()[0] === 'eof') break;
+      if (peek()[0] !== 'indent') {
+        // No leading indent token (unexpected) — bail defensively.
+        break;
+      }
+      const ind = peek()[1];
+      if (ind < blockIndent) break;       // dedent (leave token for parent)
+      pos++;                              // consume this statement's indent
+      const s = parseStatement();
+      if (s) stmts.push(s);
+      // For our dialect, a bare return ends the surrounding function block.
+      // Other statement types continue the block.
+    }
+    return stmts;
+  }
+
+  function parseStatement() {
+    const t = peek();
+    if (t[0] === 'nl') { pos++; return null; }
+    if (t[0] === 'id') {
+      const kw = t[1];
+      if (kw === 'fn') return parseFn();
+      if (kw === 'let') return parseLet(false);
+      if (kw === 'mut') return parseLet(true);
+      if (kw === 'if') return parseIf();
+      if (kw === 'while') return parseWhile();
+      if (kw === 'for') return parseFor();
+      if (kw === 'return') { pos++; return { type: 'return', expr: parseExpr() }; }
+      if (kw === 'else') return parseElseBlock();
+      // assignment
+      if (pos + 1 < toks.length && toks[pos + 1][0] === 'op' &&
+          (toks[pos + 1][1] === '=' || toks[pos + 1][1] === '+=' || toks[pos + 1][1] === '-=' || toks[pos + 1][1] === '*=' || toks[pos + 1][1] === '/=')) {
+        const op = toks[pos + 1][1]; pos += 2;
+        return { type: 'assign', name: kw, op, rhs: parseExpr() };
+      }
+    }
+    return { type: 'exprStmt', expr: parseExpr() };
+  }
+
+  function parseFn() {
+    next(); // 'fn'
+    const name = peek()[1]; pos++;
+    const params = [];
+    if (isOp(peek(), '(')) { pos++;
+      while (!isOp(peek(), ')')) {
+        if (peek()[0] === 'id') { params.push(peek()[1]); pos++; }
+        else pos++;
+        if (isOp(peek(), ',')) pos++;
+      }
+      pos++;
+    }
+    // optional return type annotation `-> Int` (block body below)
+    // vs arrow-body `-> expr`. If `->` is followed by a bare identifier that is
+    // itself followed by an end-of-line, it is a return-type annotation.
+    if (isOp(peek(), '->')) {
+      pos++;
+      if (peek()[0] === 'id') {
+        // Look ahead: is the id a lone type-name ending the line (block body next)?
+        const save = pos;
+        pos++;
+        const endsLine = peek()[0] === 'nl' || peek()[0] === 'eof';
+        if (endsLine) {
+          // return-type annotation + block body
+          const body = parseFnBody();
+          return { type: 'fn', name, params, body };
+        }
+        pos = save; // it's an arrow body starting with an id expression
+      }
+      const body = parseExpr();
+      return { type: 'fn', name, params, body: [{ type: 'return', expr: body }] };
+    }
+    const body = parseFnBody();
+    return { type: 'fn', name, params, body };
+  }
+
+  function parseFnBody() {
+    // Expect newline then indented block. parseBlock consumes the leading indent.
+    while (peek()[0] === 'nl') pos++;
+    if (peek()[0] === 'indent') {
+      const ind = peek()[1];
+      return parseBlock(ind);
+    }
+    return [];
+  }
+
+  function parseLet(mut) {
+    pos++;
+    const name = peek()[1]; pos++;
+    const stmt = { type: 'let', name, mut, value: null };
+    if (isOp(peek(), '=')) { pos++; stmt.value = parseExpr(); }
+    return stmt;
+  }
+
+  function parseIf() {
+    pos++; // 'if'
+    const cond = parseExpr();
+    const then = parseBodyBlock();
+    let elseBranch = [];
+    // Peek past newlines/indent to see if the next statement is 'else'.
+    const savePos = pos;
+    while (peek()[0] === 'nl' || peek()[0] === 'indent') pos++;
+    if (peek()[0] === 'id' && peek()[1] === 'else') {
+      pos++; // consume 'else'
+      elseBranch = parseBodyBlock();
+    } else {
+      pos = savePos;
+    }
+    return { type: 'if', cond, then, else: elseBranch };
+  }
+  function parseBodyBlock() {
+    while (peek()[0] === 'nl') pos++;
+    if (peek()[0] === 'indent') {
+      const ind = peek()[1];
+      return parseBlock(ind);
+    }
+    return [];
+  }
+  function parseElseBlock() {
+    // 'else' on its own line or with block
+    pos++; // consume 'else'
+    return parseBodyBlock();
+  }
+
+  function parseWhile() {
+    pos++;
+    const cond = parseExpr();
+    const body = parseBodyBlock();
+    return { type: 'while', cond, body };
+  }
+
+  function parseFor() {
+    pos++;
+    const varName = peek()[1]; pos++;
+    if (peek()[0] === 'id' && peek()[1] === 'in') pos++;
+    const iter = parseExpr();
+    const body = parseBodyBlock();
+    return { type: 'for', var: varName, iter, body };
+  }
+
+  function parseExpr() {
+    let left = parseLogical();
+    if (isOp(peek(), '?')) {
+      pos++;
+      const a = parseExpr();
+      if (isOp(peek(), ':')) pos++;
+      const b = parseExpr();
+      return { type: 'tern', c: left, a, b };
+    }
+    // juxtaposition handled in primary
+    return left;
+  }
+  function parseLogical() {
+    let left = parseComparison();
+    while (isOp(peek(), '&&') || isOp(peek(), '||')) { const op = next()[1]; const r = parseComparison(); left = { type: 'bin', op, l: left, r }; }
+    return left;
+  }
+  function parseComparison() {
+    let left = parseAdditive();
+    while (isOp(peek(), '<') || isOp(peek(), '>') || isOp(peek(), '<=') || isOp(peek(), '>=') || isOp(peek(), '==') || isOp(peek(), '!=')) { const op = next()[1]; const r = parseAdditive(); left = { type: 'bin', op, l: left, r }; }
+    return left;
+  }
+  function parseAdditive() {
+    let left = parseMultiplicative();
+    while (isOp(peek(), '+') || isOp(peek(), '-') || isOp(peek(), '++')) { const op = next()[1]; const r = parseMultiplicative(); left = { type: 'bin', op, l: left, r }; }
+    return left;
+  }
+  function parseMultiplicative() {
+    let left = parseUnary();
+    while (isOp(peek(), '*') || isOp(peek(), '/') || isOp(peek(), '%') || isOp(peek(), '**')) { const op = next()[1]; const r = parseUnary(); left = { type: 'bin', op, l: left, r }; }
+    return left;
+  }
+  function parseUnary() {
+    if (isOp(peek(), '-') || isOp(peek(), '!')) { const op = next()[1]; return { type: 'un', op, e: parseUnary() }; }
+    return parsePostfix();
+  }
+  function parsePostfix() {
+    let e = parsePrimary();
+    while (isOp(peek(), '[')) {
+      pos++; const idx = parseExpr();
+      if (isOp(peek(), ']')) pos++;
+      e = { type: 'index', obj: e, idx };
+    }
+    return e;
+  }
+  function startsExpr(t) {
+    if (!t) return false;
+    if (t[0] === 'num' || t[0] === 'str' || t[0] === 'id') return true;
+    if (t[0] === 'op' && (t[1] === '(' || t[1] === '[' || t[1] === '-')) return true;
+    return false;
+  }
+  function parsePrimary() {
+    const t = peek(); const ty = t[0];
+    if (ty === 'num') { pos++; return { type: 'num', v: t[1] }; }
+    if (ty === 'str') { pos++; return { type: 'str', v: t[1] }; }
+    if (isOp(t, '[')) return parseListLiteral();
+    if (isOp(t, '{')) return parseDictLiteral();
+    if (ty === 'id') {
+      let name = t[1]; pos++;
+      // Dotted identifier: `kae.read` becomes one name.
+      while (isOp(peek(), '.') && toks[pos + 1] && toks[pos + 1][0] === 'id') {
+        pos++; // consume '.'
+        name += '.' + toks[pos][1]; pos++;
+      }
+      if (name === 'fn') return parseFnLiteral();
+      if (isOp(peek(), '(')) {
+        pos++;
+        const args = [];
+        if (!isOp(peek(), ')')) { while (true) { args.push(parseExpr()); if (isOp(peek(), ',')) { pos++; continue; } break; } }
+        if (isOp(peek(), ')')) pos++;
+        return { type: 'call', name, args };
+      }
+      // juxtaposition: id followed by another expr on same line => call
+      if (startsExpr(peek()) && peek()[0] !== 'op' /* avoid binary */) {
+        // `print "hi"` or `print fib(10)` : the bare id is applied to the
+        // following full expression. `print x * 2` => print(x*2).
+        const arg = parseExpr();
+        return { type: 'call', name, args: [arg] };
+      }
+      return { type: 'id', name };
+    }
+    if (isOp(t, '(')) { pos++; const e = parseExpr(); if (isOp(peek(), ')')) pos++; return e; }
+    pos++;
+    return { type: 'num', v: 0 };
+  }
+  function parseListLiteral() {
+    pos++;
+    const items = [];
+    if (!isOp(peek(), ']')) { while (true) { items.push(parseExpr()); if (isOp(peek(), ',')) { pos++; continue; } break; } }
+    if (isOp(peek(), ']')) pos++;
+    return { type: 'list', items };
+  }
+  function parseFnLiteral() {
+    // We are positioned on 'fn' (already consumed). Parse `fn [name] (params) -> expr`
+    // or `fn [name] (params)` + indented block, as an expression (anonymous or named).
+    let name = '';
+    if (peek()[0] === 'id' && !isOp(peek(), '(')) { name = peek()[1]; pos++; }
+    return parseFnTail(name);
+  }
+  function parseFnTail(name) {
+    const params = [];
+    if (isOp(peek(), '(')) { pos++;
+      while (!isOp(peek(), ')')) {
+        if (peek()[0] === 'id') { params.push(peek()[1]); pos++; }
+        else pos++;
+        if (isOp(peek(), ',')) pos++;
+      }
+      pos++;
+    }
+    if (isOp(peek(), '->')) {
+      pos++;
+      const body = parseExpr();
+      return { type: 'fn', name, params, body: [{ type: 'return', expr: body }] };
+    }
+    const body = parseFnBody();
+    return { type: 'fn', name, params, body };
+  }
+  function parseDictLiteral() {
+    pos++;
+    const pairs = [];
+    while (!isOp(peek(), '}')) {
+      const key = parsePrimary();
+      if (isOp(peek(), ':')) pos++;
+      const val = parseExpr();
+      pairs.push([key, val]);
+      if (isOp(peek(), ',')) { pos++; continue; }
+      break;
+    }
+    if (isOp(peek(), '}')) pos++;
+    return { type: 'dict', pairs };
+  }
+  return { parseProgram };
+}
+
+function AetherRuntime(host) {
+  host = host || {};
+  const out = [];
+  const print = (s) => { out.push(String(s)); if (host.print) host.print(String(s)); };
+  const builtinFns = host.builtins || {};
+
+  function Env(parent) {
+    // Proper scope chain: child gets its own storage that inherits from parent.
+    const m = Object.create(parent ? parent.m : null);
+    function define(name, value) { m[name] = value; return value; } // own binding (let/mut)
+    function get(name) { return m[name]; }
+    function has(name) { return name in m; }
+    function set(name, value) { // assignment: update the binding in its declaring scope
+      let cur = m;
+      while (cur && !Object.prototype.hasOwnProperty.call(cur, name)) cur = Object.getPrototypeOf(cur);
+      if (cur) cur[name] = value; else m[name] = value;
+      return value;
+    }
+    return { define, get, has, set, m };
+  }
+  const root = Env(null);
+
+  const B = {
+    print: (a) => { print(a); return a; },
+    len: (a) => { if (a == null) return 0; if (typeof a === 'string' || Array.isArray(a)) return a.length; if (typeof a === 'object') return Object.keys(a).length; return String(a).length; },
+    str: (a) => String(a == null ? '' : a),
+    int: (a) => Math.trunc(Number(a) || 0),
+    num: (a) => Number(a) || 0,
+    float: (a) => Number(a) || 0,
+    abs: (a) => Math.abs(Number(a)),
+    min: (a, b) => Math.min(Number(a), Number(b)),
+    max: (a, b) => Math.max(Number(a), Number(b)),
+    type: (a) => Array.isArray(a) ? 'list' : a === null ? 'nil' : typeof a,
+    push: (l, v) => { l.push(v); return l; },
+    pop: (l) => l.pop(),
+    get: (o, k) => { if (o == null) return undefined; return o[k]; },
+    set: (o, k, v) => { o[k] = v; return v; },
+    put: (o, k, v) => { o[k] = v; return o; },
+    typeOf: (a) => Array.isArray(a) ? 'list' : a === null ? 'nil' : typeof a,
+    count: (a) => { if (a == null) return 0; if (typeof a === 'string' || Array.isArray(a)) return a.length; if (typeof a === 'object') return Object.keys(a).length; return String(a).length; },
+    keys: (o) => o == null ? [] : Object.keys(o),
+    substr: (s, start, len) => String(s).substr(Number(start), len != null ? Number(len) : undefined),
+    startsWith: (s, p) => String(s).startsWith(String(p)),
+    endsWith: (s, p) => String(s).endsWith(String(p)),
+    contains: (a, b) => typeof a === 'string' ? String(a).indexOf(String(b)) >= 0 : (Array.isArray(a) ? a.indexOf(b) >= 0 : false),
+    split: (s, sep) => String(s).split(sep != null ? String(sep) : ','),
+    join: (l, sep) => l.join(sep != null ? String(sep) : ','),
+    map: (l, fn) => l.map((v, i) => applyFn(fn, [v, i])),
+    filter: (l, fn) => l.filter((v, i) => applyFn(fn, [v, i])),
+    reduce: (l, fn, init) => { let acc = init !== undefined ? init : l[0]; const start = init !== undefined ? 0 : 1; for (let i = start; i < l.length; i++) acc = applyFn(fn, [acc, l[i]]); return acc; },
+    range: (a, b) => { const r = []; for (let i = Number(a); i < (b != null ? Number(b) : Number(a)); i++) r.push(i); return r; },
+    sum: (l) => l.reduce((s, v) => s + Number(v), 0),
+    mean: (l) => l.length ? l.reduce((s, v) => s + Number(v), 0) / l.length : 0,
+    sqrt: (a) => Math.sqrt(Number(a)),
+    pow: (a, b) => Math.pow(Number(a), Number(b)),
+    round: (a) => Math.round(Number(a)),
+    floor: (a) => Math.floor(Number(a)),
+    ceil: (a) => Math.ceil(Number(a)),
+    indexOf: (a, v) => String(a).indexOf(String(v)),
+    now: () => Date.now(),
+    upper: (s) => String(s).toUpperCase(),
+    lower: (s) => String(s).toLowerCase(),
+    trim: (s) => String(s).trim(),
+    json: (v) => JSON.stringify(v),
+    parse: (s) => JSON.parse(String(s))
+  };
+  for (const [k, v] of Object.entries(B)) root.define(k, v);
+  for (const [k, v] of Object.entries(builtinFns)) root.define(k, v);
+
+  function applyFn(fn, args) {
+    if (fn && fn.__aetherFn) return callUserFn(fn, args);
+    if (typeof fn === 'function') return fn(...args);
+    return undefined;
+  }
+  function callUserFn(fn, args) {
+    const env = Env(fn.clos);
+    for (let i = 0; i < fn.params.length; i++) env.define(fn.params[i], args[i]);
+    const res = execBlock(fn.body, env, { value: undefined, ret: false });
+    return res.ret ? res.value : undefined;
+  }
+  function execBlock(body, env, res) {
+    for (const st of body) {
+      if (res && res.ret) return res;
+      execStmt(st, env, res);
+    }
+    return res;
+  }
+  function execStmt(st, env, res) {
+    switch (st.type) {
+      case 'let': { const v = st.value ? evalExpr(st.value, env) : undefined; env.define(st.name, v); return v; }
+      case 'assign': { const v = evalExpr(st.rhs, env); const cur = env.get(st.name); let nv = v; if (st.op === '+=') nv = Number(cur || 0) + Number(v); else if (st.op === '-=') nv = Number(cur || 0) - Number(v); else if (st.op === '*=') nv = Number(cur || 0) * Number(v); else if (st.op === '/=') nv = Number(cur || 0) / Number(v); else nv = v; env.set(st.name, nv); return nv; }
+      case 'return': res.value = st.expr ? evalExpr(st.expr, env) : undefined; res.ret = true; return res.value;
+      case 'if': { const c = evalExpr(st.cond, env); return truthy(c) ? execScopedBlock(st.then, env, res) : execScopedBlock(st.else, env, res); }
+      case 'while': { let it = 0; while (truthy(evalExpr(st.cond, env))) { if (++it > 1000000) throw new Error('loop limit'); execScopedBlock(st.body, env, res); if (res.ret) return res.value; } return undefined; }
+      case 'for': { const iter = evalExpr(st.iter, env); const arr = Array.isArray(iter) ? iter : (typeof iter === 'string' ? iter.split('') : iter && typeof iter === 'object' ? Object.values(iter) : []); for (const item of arr) { const child = Env(env); child.define(st.var, item); execBlock(st.body, child, res); if (res.ret) return res.value; } return undefined; }
+      case 'exprStmt': return evalExpr(st.expr, env);
+      case 'fn': { const f = { __aetherFn: true, name: st.name, params: st.params, body: st.body, clos: env }; if (st.name) env.define(st.name, f); return f; }
+      case 'prog': return execBlock(st.stmts, env, res).value;
+    }
+    return undefined;
+  }
+  function execScopedBlock(body, env, res) {
+    // if/else share the same env in Aether (no block scoping guarantees). Use same env.
+    return execBlock(body, env, res);
+  }
+  function truthy(v) { return v !== 0 && v !== null && v !== undefined && v !== false && v !== ''; }
+  function evalExpr(e, env) {
+    if (e == null) return undefined;
+    switch (e.type) {
+      case 'num': return e.v;
+      case 'str': return e.v;
+      case 'id': { if (e.name === 'true') return true; if (e.name === 'false') return false; if (e.name === 'nil') return null; const v = env.get(e.name); if (v === undefined) throw new Error('Undefined variable: ' + e.name); return v; }
+      case 'list': return e.items.map((i) => evalExpr(i, env));
+      case 'dict': { const o = {}; for (const [kE, vE] of e.pairs) { const k = evalExpr(kE, env); o[typeof k === 'object' ? JSON.stringify(k) : k] = evalExpr(vE, env); } return o; }
+      case 'tern': return truthy(evalExpr(e.c, env)) ? evalExpr(e.a, env) : evalExpr(e.b, env);
+      case 'bin': return applyOp(e.op, evalExpr(e.l, env), evalExpr(e.r, env));
+      case 'un': { const v = evalExpr(e.e, env); if (e.op === '-') return -Number(v); if (e.op === '!') return truthy(v) ? false : true; return v; }
+      case 'index': { const obj = evalExpr(e.obj, env); const idx = evalExpr(e.idx, env); if (obj == null) return undefined; if (Array.isArray(obj)) return obj[Number(idx)]; if (typeof obj === 'object' || typeof obj === 'string') return obj[idx]; return undefined; }
+      case 'call': {
+        // Dotted names resolve as member access: `kae.write` => kae['write'].
+        const parts = e.name.split('.');
+        let fn = env.get(parts[0]);
+        for (let pi = 1; fn != null && pi < parts.length; pi++) fn = fn[parts[pi]];
+        if (fn === undefined || fn === null) throw new Error('Undefined function: ' + e.name);
+        const args = e.args.map((a) => evalExpr(a, env));
+        return applyFn(fn, args);
+      }
+      case 'fn': { const f = { __aetherFn: true, name: e.name || '', params: e.params, body: e.body, clos: env }; if (e.name) env.define(e.name, f); return f; }
+    }
+    return undefined;
+  }
+  function applyOp(op, l, r) {
+    switch (op) {
+      case '+': if (typeof l === 'number' && typeof r === 'number') return l + r; return String(l) + String(r);
+      case '++': return String(l) + String(r);
+      case '-': return Number(l) - Number(r);
+      case '*': return Number(l) * Number(r);
+      case '/': return Number(r) === 0 ? 0 : Number(l) / Number(r);
+      case '%': return Number(l) % Number(r);
+      case '**': return Math.pow(Number(l), Number(r));
+      case '<': return Number(l) < Number(r);
+      case '>': return Number(l) > Number(r);
+      case '<=': return Number(l) <= Number(r);
+      case '>=': return Number(l) >= Number(r);
+      case '==': return l == r;
+      case '!=': return l != r;
+      case '&&': return truthy(l) ? r : l;
+      case '||': return truthy(l) ? l : r;
+    }
+    return undefined;
+  }
+  function run(src) {
+    const toks = AetherTokenizer(src);
+    const p = AetherParser(toks);
+    const ast = p.parseProgram();
+    execBlock(ast.stmts, root, { value: undefined, ret: false });
+    // Æther app convention: auto-invoke `main` when defined (entry point).
+    const mainFn = root.get('main');
+    if (mainFn && mainFn.__aetherFn) callUserFn(mainFn, []);
+    return out.slice();
+  }
+  return { run, getOutput: () => out.slice() };
+}
+// exported for browser
+
+
+
+function AetherLanguage(code, printFn) {
+  const p = printFn || ((x) => log(String(x), 'info'));
+  try {
+    const builtins = {
+      print: (x) => { p(String(x)); return x; }, len: (a) => a ? a.length : 0,
+      str: (x) => String(x), int: (x) => x | 0, abs: (x) => Math.abs(x),
+      min: (a, b) => Math.min(a, b), max: (a, b) => Math.max(a, b),
+      sum: (a) => a.reduce((s, v) => s + v, 0), mean: (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0,
+      sqrt: (x) => Math.sqrt(x), pow: (a, b) => Math.pow(a, b),
+      push: (a, v) => { a.push(v); return a; }, pop: (a) => a.pop(),
+      reverse: (a) => a.slice().reverse(), sort: (a) => a.slice().sort(),
+      join: (a, s) => a.join(s || ','), split: (s, sep) => String(s).split(sep || ','),
+      upper: (s) => String(s).toUpperCase(), lower: (s) => String(s).toLowerCase(),
+      trim: (s) => String(s).trim(), indexOf: (a, v) => a.indexOf(v),
+      includes: (a, v) => a.includes(v), startsWith: (s, pr) => s.startsWith(pr),
+      endsWith: (s, pr) => s.endsWith(pr), range: (a, b) => { let r = []; for (let i = a; i < (b || 0); i++) r.push(i); return r; },
+      now: () => Date.now(), sleep: (ms) => { let t = Date.now() + ms; while (Date.now() < t) {} return ms; },
+      meta_run: (src, code) => metaRun(src, code),
+      kos_add: (t, ty, body, tags) => { const n = KOS.add(t, ty, body, tags || '', 0.5); log('KOS: ' + n.id); return n.id; },
+      kos_query: (q, l) => KOS.query(q, l), kos_link: (f, t, ty, conf) => KOS.link(f, t, ty, conf), kos_status: () => KOS.status(),
+      ls_learn: (e, v) => LightSpeed.learn(e, v), ls_recall: (e) => LightSpeed.recall(e), ls_status: () => LightSpeed.status(),
+      engine_run: (id, ...args) => ENGINES.run(id, ...args), engine_run_name: (name, ...args) => ENGINES.runByName(name, ...args),
+      engine_list: () => ENGINES.list(), engine_stats: () => ENGINES.stats(),
+      apk_list: () => Array.from(S.apk.installed.keys()), apk_info: (pkg) => S.apk.installed.get(String(pkg)) || null,
+      apk_launch: (pkg) => { const info = S.apk.installed.get(String(pkg)); if (info) { launchApk(pkg); return info; } return null; },
+      px_encode: (v, t) => PixelCodec.encode(v, t), px_decode: (p) => PixelCodec.decode(p), px_list: () => PixelCodec.list(),
+      vhw_stat: () => S.vhw, brain_think: (t) => Brain.think(t), brain_status: () => Brain.status(),
+      heart_beat: () => Heart.beat(), heart_status: () => Heart.status(), emergence_stats: () => Emergence.stats(),
+      connectors_status: () => JSON.parse(JSON.stringify(S.connectors)), agents_count: () => S.connectors.agents.count,
+      llm_count: () => S.connectors.llm.count, db_count: () => S.connectors.db.count, routes_count: () => S.connectors.routes.count,
+      project_name: () => S.connectors.project.name, pwa_registered: () => S.connectors.pwa.registered,
+      emergence_score: () => S.connectors.emergence.score, web_fetch: (url) => { log('web_fetch: ' + url, 'INFO'); return { url: url, status: 200, fetched: Date.now() }; },
+      vfs_read: async (p) => vfsRead(p), vfs_write: async (p, c) => vfsWrite(p, c),
+      open: (app) => open(app)
+    };
+    for (const [id, eng] of ENGINES.registry) {
+      builtins['eng_' + eng.name.toLowerCase()] = (...args) => ENGINES.run(id, ...args);
+    }
+    const rt = AetherRuntime({ print: p, builtins });
+    const result = rt.run(code);
+    return result;
+  } catch (e) {
+    log('Aether runtime error: ' + e.message, 'ERROR');
+    p('Error: ' + e.message);
+    throw e;
+  }
+}
+
+// (interpreted execution now handled by the full Aether interpreter above)
+
+// WASM encoder helpers from Aether Language Library
+function uleb(n) {
+  const bytes = []; let v = n, done = false;
+  while (!done) { let b = v % 128; v = Math.floor(v / 128); if (v > 0) bytes.push(b + 128); else { bytes.push(b); done = true; } }
+  return bytes;
+}
+function sleb(n) {
+  const bytes = []; let v = n, done = false;
+  while (!done) { let b = v % 128; v = Math.floor(v / 128); if (b < 0) { b += 128; v -= 1; } if ((v === 0 && b < 64) || (v === -1 && b >= 64)) { bytes.push(b); done = true; } else bytes.push(b + 128); }
+  return bytes;
+}
+function aetherAsciiOf(c) {
+  const T = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+  const i = T.indexOf(c); return i >= 0 ? 32 + i : 0;
+}
+function aetherNameBytes(s) {
+  const out = uleb(s.length);
+  for (let i = 0; i < s.length; i++) out.push(aetherAsciiOf(s[i]));
+  return out;
+}
+function aetherConcat() {
+  const out = [];
+  for (let i = 0; i < arguments.length; i++) {
+    const a = arguments[i];
+    if (Array.isArray(a)) for (let j = 0; j < a.length; j++) out.push(a[j]);
+    else out.push(a);
+  }
+  return out;
+}
+
+function aetherEmit(ast, locals, fnMap) {
+  const t = ast[0];
+  if (t === 'num') return aetherConcat([65], sleb(ast[1]));
+  if (t === 'id') return aetherConcat([32], uleb(locals[ast[1]]));
+  if (t === 'neg') return aetherConcat([65, 0], aetherConcat(aetherEmit(ast[1], locals, fnMap), [107]));
+  if (t === 'bin') {
+    let op = ast[1], opcode = 106;
+    if (op === '-') opcode = 107; else if (op === '*') opcode = 108; else if (op === '/') opcode = 109;
+    else if (op === '%') opcode = 111; else if (op === '<') opcode = 72; else if (op === '<=') opcode = 76;
+    else if (op === '>') opcode = 74; else if (op === '>=') opcode = 78; else if (op === '==') opcode = 70;
+    else if (op === '!=') opcode = 71; else if (op === '&') opcode = 113; else if (op === '|') opcode = 114;
+    else if (op === '^') opcode = 115; else if (op === '<<') opcode = 116; else if (op === '>>') opcode = 117;
+    return aetherConcat(aetherEmit(ast[2], locals, fnMap), aetherConcat(aetherEmit(ast[3], locals, fnMap), [opcode]));
+  }
+  if (t === 'tern') return aetherConcat(aetherEmit(ast[1], locals, fnMap), aetherConcat([4, 127], aetherConcat(aetherEmit(ast[2], locals, fnMap), aetherConcat([5], aetherConcat(aetherEmit(ast[3], locals, fnMap), [11])))));
+  if (t === 'call') {
+    let out = [];
+    for (let i = 0; i < ast[2].length; i++) out = aetherConcat(out, aetherEmit(ast[2][i], locals, fnMap));
+    return aetherConcat(out, aetherConcat([16], uleb(fnMap[ast[1]])));
+  }
+  return [0, 11];
+}
+
+function aetherBuildModule(funcs) {
+  const n = funcs.length;
+  const fnMap = {}; for (let m = 0; m < n; m++) fnMap[funcs[m][0]] = m;
+  let wasm = [0, 97, 115, 109, 1, 0, 0, 0];
+  let typeContent = uleb(n);
+  for (let i = 0; i < n; i++) {
+    let f = funcs[i]; typeContent = aetherConcat(typeContent, [96]); typeContent = aetherConcat(typeContent, uleb(f[1].length));
+    for (let k = 0; k < f[1].length; k++) typeContent = aetherConcat(typeContent, [127]);
+    typeContent = aetherConcat(typeContent, [1, 127]);
+  }
+  wasm = aetherConcat(wasm, [1, uleb(typeContent.length), typeContent]);
+  let fnContent = uleb(n); for (let j = 0; j < n; j++) fnContent = aetherConcat(fnContent, uleb(j));
+  wasm = aetherConcat(wasm, [3, uleb(fnContent.length), fnContent]);
+  let expContent = uleb(n);
+  for (let e = 0; e < n; e++) { expContent = aetherConcat(expContent, aetherNameBytes(funcs[e][0])); expContent = aetherConcat(expContent, [0]); expContent = aetherConcat(expContent, uleb(e)); }
+  wasm = aetherConcat(wasm, [7, uleb(expContent.length), expContent]);
+  let codeContent = uleb(n);
+  for (let c = 0; c < n; c++) {
+    let f = funcs[c], locals = {};
+    for (let li = 0; li < f[1].length; li++) locals[f[1][li]] = li;
+    let body = aetherEmit(f[2], locals, fnMap); body = aetherConcat(body, [11]);
+    let entry = aetherConcat([0], body); codeContent = aetherConcat(aetherConcat(codeContent, uleb(entry.length)), entry);
+  }
+  wasm = aetherConcat(wasm, [10, uleb(codeContent.length), codeContent]);
+  return wasm;
+}
+
+function aetherB64encode(bytes) {
+  const T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let out = '';
+  for (let i = 0; i + 2 < bytes.length; i += 3) {
+    let b1 = bytes[i], b2 = bytes[i + 1], b3 = bytes[i + 2];
+    out += T[b1 / 4 | 0] + T[(b1 % 4) * 16 + (b2 / 16 | 0)] + T[(b2 % 16) * 4 + (b3 / 64 | 0)] + T[b3 % 64];
+  }
+  if (bytes.length % 3 === 1) { let b1 = bytes[bytes.length - 1]; out += T[b1 / 4 | 0] + T[(b1 % 4) * 16] + '=='; }
+  else if (bytes.length % 3 === 2) { let b1 = bytes[bytes.length - 2], b2 = bytes[bytes.length - 1]; out += T[b1 / 4 | 0] + T[(b1 % 4) * 16 + (b2 / 16 | 0)] + T[(b2 % 16) * 4] + '='; }
+  return out;
+}
+
+function aetherWasmCompile(src) {
+  const funcs = metaParseSource(src);
+  const wasm = aetherBuildModule(funcs);
+  return [funcs, wasm, aetherB64encode(wasm)];
+}
+
+function aetherCompile(src) {
+  const result = aetherWasmCompile(src);
+  vfsWrite('/wasm/' + Date.now() + '.wasm', result[2]);
+  return { funcs: result[0], wasm: result[1], b64: result[2], size: result[1].length };
+}
+
+window.metaRun = metaRun;
+window.AetherLanguage = AetherLanguage;
+window.aetherWasmCompile = aetherWasmCompile;
+window.aetherB64encode = aetherB64encode;
+window.aetherBuildModule = aetherBuildModule;
+window.aetherCompile = aetherCompile;
+window.uleb = uleb; window.sleb = sleb; window.metaEval = metaEval;
+window.metaParseSource = metaParseSource; window.metaTokenize = metaTokenize;
+window.metaParseExpr = metaParseExpr; window.metaParsePrimary = metaParsePrimary;
+
+log('Aether Language meta-interpreter loaded', 'SUCCESS');
+
+function runAether(code, printFn) {
+  return AetherLanguage(code, printFn);
+}
+window.runAether = runAether;
+
+window.A = { open, toggleStart, S, toast, mountRealFolder, scanBluetooth, addAutomation, runAutomation, AetherLanguage, metaRun, runAether };
+
+log('System ready – Ultimate Automation', 'INFO');
+console.log('Æther OS Ultimate – Automation Engine active!');
+</script>
+</body>
+</html>

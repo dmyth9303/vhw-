@@ -1,0 +1,14 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# NETWORK MONITOR — Aether OS enhancement program
+# Displays network signal, latency, and connection info
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn main() -> Int
+  print "═══ Network Monitor ═══"
+  let cs = connectors_status()
+  let net = get(cs, "routes")
+  print "Routes count: " ++ str(get(net, "count"))
+  print "Route list: " ++ str(get(net, "list"))
+  print "Latency: " ++ str(get(net, "latency")) ++ "ms"
+  print "Network monitor complete."
+  return 0

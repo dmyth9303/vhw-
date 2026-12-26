@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# FILE MANAGER — Aether OS enhancement program
+# Creates, reads, writes, and deletes files via VFS
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn readFile(path)
+  let content = kae.read(path)
+  if content == nil
+    return "File not found: " ++ path
+  return str(content)
+
+fn writeFile(path, content)
+  kae.write(path, content)
+  return 1
+
+fn deleteFile(path)
+  kae.delete(path)
+  return 1
+
+fn fileInfo(path)
+  let content = kae.read(path)
+  if content == nil
+    return put({}, "exists", 0)
+  return put({}, "exists", 1)
+
+fn main() -> Int
+  print "═══ File Manager ═══"
+  let testPath = "vfs:hello.txt"
+  let _ = writeFile(testPath, "Hello from Aether File Manager")
+  let content = readFile(testPath)
+  print "Read " ++ str(testPath) ++ ": " ++ str(content)
+  let info = fileInfo(testPath)
+  print "File exists: " ++ str(get(info, "exists"))
+  let _ = deleteFile(testPath)
+  print "File Manager operations complete."
+  return 0

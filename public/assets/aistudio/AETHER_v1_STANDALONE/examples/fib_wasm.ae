@@ -1,0 +1,6 @@
+fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)
+fn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)
+fn add(a, b) -> a + b
+fn mul(a, b) -> a * b
+
+# Compiled by: node aether-unified/bin/aether-unified.mjs apk-build examples/fib_wasm.ae

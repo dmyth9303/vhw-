@@ -1,0 +1,23 @@
+# Aether v1.1 — full language showcase (pure Aether, no external deps)
+print "=== Æ Aether v1.1 ==="
+
+# functions, recursion, ternary
+fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)
+print "fib(12) = " + str(fib(12))
+
+# lists + higher order
+let xs = map(range(1, 8), x => x * x)
+print "squares = " + str(xs)
+print "sum     = " + str(sum(xs))
+
+# v1.1 modern stdlib
+print "convolve = " + str(convolve([1,2,3,4],[1,1]))
+print "conv2d   = " + str(conv2d([[1,2,3],[4,5,6]],[[1,0],[0,1]]))
+print "title    = " + titleCase("aether modern tech")
+print "regex    = " + regexReplace("a1 b22","[0-9]+","#","g")
+print "hash     = " + str(fnv1a("aether"))
+
+# host bridge (LLM / OS / engines) — offline
+print "host version = " + str(kae.version())
+print "models       = " + str(len(kae.models()))
+print "=== done ==="

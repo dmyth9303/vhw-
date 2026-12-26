@@ -1,0 +1,562 @@
+# ════════════════════════════════════════════════════════════════════════════
+# AETHER NATIVE DECOMPILER — std::decompile
+# Written entirely in the Aether programming language.
+# Pipeline: decode -> CFG -> abstract state -> pseudocode -> confidence/unknowns
+# Zero host math in the semantic layer; host only supplies bit primitives.
+# ════════════════════════════════════════════════════════════════════════════
+
+fn dcNot(v)
+  if v
+    return false
+  return true
+
+fn dcOr2(a, b)
+  if a
+    return true
+  if b
+    return true
+  return false
+
+fn dcOr4(a, b, c, d)
+  if dcOr2(a, b)
+    return true
+  if dcOr2(c, d)
+    return true
+  return false
+
+fn dcOr6(a, b, c, d, e, f)
+  if dcOr4(a, b, c, d)
+    return true
+  if dcOr2(e, f)
+    return true
+  return false
+
+fn dcBetween(v, lo, hi)
+  if v < lo
+    return false
+  if v > hi
+    return false
+  return true
+
+fn dcIsShortJmp(v)
+  if v == 0xeb
+    return true
+  return dcBetween(v, 0x74, 0x7f)
+
+fn dcIsFlow(k)
+  if k == "jcc"
+    return true
+  if k == "jmp"
+    return true
+  if k == "ret"
+    return true
+  return false
+
+fn dcIsBranch(k)
+  if k == "jcc"
+    return true
+  if k == "jmp"
+    return true
+  return false
+
+fn dcIsAlu(m)
+  if m == "add"
+    return true
+  if m == "sub"
+    return true
+  if m == "xor"
+    return true
+  if m == "and"
+    return true
+  if m == "or"
+    return true
+  if m == "imul"
+    return true
+  return false
+
+fn dcSel(c, a, b)
+  return c ? a : b
+
+fn dcU8(b, o)
+  if o < 0
+    return 0
+  if o >= len(b)
+    return 0
+  return band(get(b, o), 255)
+
+fn dcU16(b, o)
+  return dcU8(b, o) + dcU8(b, o + 1) * 256
+
+fn dcU32(b, o)
+  return dcU8(b, o) + dcU8(b, o + 1) * 256 + dcU8(b, o + 2) * 65536 + dcU8(b, o + 3) * 16777216
+
+fn dcS8(v)
+  let x = band(v, 255)
+  return x > 127 ? x - 256 : x
+
+fn dcS32(v)
+  let x = band(v, 0xffffffff)
+  return x > 0x7fffffff ? x - 0x100000000 : x
+
+fn dcHex(v, n)
+  let h = "0123456789abcdef"
+  let x = band(v, 0xffffffff)
+  mut out = ""
+  mut i = n - 1
+  while i >= 0
+    out = out + substr(h, band(shr(x, i * 4), 15), 1)
+    i -= 1
+  return out
+
+fn dcReg64(i)
+  let r = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"]
+  return get(r, band(i, 15))
+
+fn dcReg32(i)
+  let r = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi", "r8d", "r9d", "r10d", "r11d", "r12d", "r13d", "r14d", "r15d"]
+  return get(r, band(i, 15))
+
+fn dcAlu(x)
+  let a = ["add", "or", "adc", "sbb", "and", "sub", "xor", "cmp"]
+  return get(a, band(x, 7))
+
+fn dcJcc(x)
+  let a = ["jo", "jno", "jb", "jae", "jz", "jnz", "jbe", "ja", "js", "jns", "jp", "jnp", "jl", "jge", "jle", "jg"]
+  return get(a, band(x, 15))
+
+fn dcMem(b, o, rex)
+  let modrm = dcU8(b, o)
+  let mod = shr(modrm, 6)
+  let rm = band(modrm, 7)
+  mut p = o + 1
+  mut base = rm + dcSel(band(rex, 1) != 0, 8, 0)
+  mut idx = -1
+  mut scale = 1
+  mut disp = 0
+  if mod != 3 && rm == 4
+    let sib = dcU8(b, p)
+    p += 1
+    scale = pow(2, shr(sib, 6))
+    idx = band(shr(sib, 3), 7) + dcSel(band(rex, 2) != 0, 8, 0)
+    base = band(sib, 7) + dcSel(band(rex, 1) != 0, 8, 0)
+  if mod == 1
+    disp = dcS8(dcU8(b, p))
+    p += 1
+  else if mod == 2
+    disp = dcS32(dcU32(b, p))
+    p += 4
+  else if mod == 0 && rm == 5
+    disp = dcS32(dcU32(b, p))
+    p += 4
+    base = -2
+  mut s = "["
+  if base == -2
+    s = s + "rip"
+  else if mod != 3
+    s = s + dcReg64(base)
+  if idx >= 0 && idx != 4
+    s = s + " + " + dcReg64(idx) + " * " + str(scale)
+  mut ds = ""
+  if disp < 0
+    ds = " - " + str(abs(disp))
+  else if disp > 0
+    ds = " + " + str(disp)
+  s = s + ds
+  return [s + "]", p]
+
+fn dcMR(b, o, rex, w)
+  let modrm = dcU8(b, o)
+  let mod = shr(modrm, 6)
+  let reg = band(shr(modrm, 3), 7) + dcSel(band(rex, 4) != 0, 8, 0)
+  let rm = band(modrm, 7)
+  let regname = w ? dcReg64(reg) : dcReg32(reg)
+  mut op = ""
+  mut p = o + 1
+  if mod == 3
+    let rn = rm + dcSel(band(rex, 1) != 0, 8, 0)
+    op = w ? dcReg64(rn) : dcReg32(rn)
+  else
+    let m = dcMem(b, o, rex)
+    op = get(m, 0)
+    p = get(m, 1)
+  return [op, p, reg, mod, regname]
+
+fn dcDecode(b, pc, base)
+  let n = len(b)
+  let addr = base + pc
+  mut o = pc
+  let b0 = dcU8(b, o)
+  o += 1
+  mut rex = 0
+  if b0 >= 0x40 && b0 <= 0x4f
+    rex = b0
+    b0 = dcU8(b, o)
+    o += 1
+  let w = band(rex, 8) != 0
+  mut mnem = "db"
+  mut ops = "0x" + dcHex(b0, 2)
+  mut kind = "data"
+  let target = -1
+  let conf = "high"
+  if b0 == 0x90
+    mnem = "nop"
+    kind = "flow"
+  else if dcOr2(b0 == 0xc3, b0 == 0xcb)
+    mnem = "ret"
+    ops = ""
+    kind = "ret"
+  else if b0 == 0xc9
+    mnem = "leave"
+    kind = "stack"
+  else if b0 >= 0x50 && b0 <= 0x57
+    mnem = "push"
+    ops = w ? dcReg64(band(b0, 7)) : dcReg32(band(b0, 7))
+    kind = "stack"
+  else if b0 >= 0x58 && b0 <= 0x5f
+    mnem = "pop"
+    ops = w ? dcReg64(band(b0, 7)) : dcReg32(band(b0, 7))
+    kind = "stack"
+  else if b0 == 0x55
+    mnem = "push"
+    ops = "rbp"
+    kind = "stack"
+  else if b0 == 0x5d
+    mnem = "pop"
+    ops = "rbp"
+    kind = "stack"
+  else if dcOr6(b0 == 0x89, b0 == 0x8b, b0 == 0x31, b0 == 0x29, b0 == 0x01, b0 == 0x8d)
+    let mr = dcMR(b, o, rex, w)
+    let rmop = get(mr, 0)
+    let regop = get(mr, 4)
+    o = get(mr, 1)
+    if dcOr4(b0 == 0x89, b0 == 0x29, b0 == 0x31, b0 == 0x01)
+      mnem = b0 == 0x89 ? "mov" : (b0 == 0x29 ? "sub" : (b0 == 0x31 ? "xor" : "add"))
+      ops = rmop + ", " + regop
+    else
+      mnem = b0 == 0x8d ? "lea" : "mov"
+      ops = regop + ", " + rmop
+    kind = "data"
+  else if b0 == 0x83
+    let mr = dcMR(b, o, rex, false)
+    let rmop = get(mr, 0)
+    let sub = get(mr, 2)
+    let imm = dcS8(dcU8(b, get(mr, 1)))
+    o = get(mr, 1) + 1
+    mnem = dcAlu(sub)
+    ops = rmop + ", " + str(imm)
+    kind = "data"
+    if get(mr, 3) == 3
+      conf = "med"
+  else if dcOr2(b0 == 0xe8, b0 == 0xe9)
+    let rel = dcS32(dcU32(b, o))
+    o += 4
+    mnem = b0 == 0xe8 ? "call" : "jmp"
+    ops = "0x" + dcHex(band(base + o + rel, 0xffffffff), 8)
+    kind = mnem
+    target = band(base + o + rel, 0xffffffff)
+  else if dcIsShortJmp(b0)
+    let rel = dcS8(dcU8(b, o))
+    o += 1
+    mnem = b0 == 0xeb ? "jmp" : dcJcc(band(b0, 15))
+    ops = "0x" + dcHex(band(base + o + rel, 0xffffffff), 8)
+    if b0 == 0xeb
+      kind = "jmp"
+    else
+      kind = "jcc"
+    target = band(base + o + rel, 0xffffffff)
+  else if b0 == 0x0f
+    let b1 = dcU8(b, o)
+    o += 1
+    if b1 == 0x05
+      mnem = "syscall"
+      kind = "trap"
+    else if b1 == 0x1f
+      let mr = dcMR(b, o, rex, w)
+      o = get(mr, 1)
+      mnem = "nop"
+      kind = "flow"
+    else if dcOr2(b1 == 0x84, b1 == 0x85)
+      let rel = dcS32(dcU32(b, o))
+      o += 4
+      mnem = b1 == 0x84 ? "jz" : "jnz"
+      ops = "0x" + dcHex(band(base + o + rel, 0xffffffff), 8)
+      kind = "jcc"
+      target = band(base + o + rel, 0xffffffff)
+    else if b1 == 0xaf
+      let mr = dcMR(b, o, rex, w)
+      mnem = "imul"
+      ops = get(mr, 4) + ", " + get(mr, 0)
+      o = get(mr, 1)
+      kind = "data"
+    else
+      mnem = "db"
+      ops = "0f " + dcHex(b1, 2)
+      conf = "low"
+  else if b0 == 0x68
+    let imm = dcU32(b, o)
+    o += 4
+    mnem = "push"
+    ops = "0x" + dcHex(imm, 8)
+    kind = "stack"
+  else if b0 >= 0xb8 && b0 <= 0xbf
+    let r = band(b0, 7) + dcSel(band(rex, 1) != 0, 8, 0)
+    mnem = "mov"
+    if w
+      let lo = dcU32(b, o)
+      let hi = dcU32(b, o + 4)
+      o += 8
+      ops = dcReg64(r) + ", 0x" + dcHex(hi, 8) + dcHex(lo, 8)
+    else
+      ops = dcReg32(r) + ", 0x" + dcHex(dcU32(b, o), 8)
+      o += 4
+    kind = "data"
+  else
+    conf = "low"
+  let l = max(1, o - pc)
+  return [addr, l, mnem, ops, kind, target, conf]
+
+fn dcBlockIndex(blk, s)
+  mut i = 0
+  while i < len(blk)
+    if get(get(blk, i), 0) == s
+      return i
+    i += 1
+  return -1
+
+fn dcFindAddr(ins, addr)
+  mut i = 0
+  while i < len(ins)
+    if get(get(ins, i), 0) == addr
+      return i
+    i += 1
+  return -1
+
+fn dcDecodeStream(b, base, lim)
+  mut out = []
+  mut pc = 0
+  mut c = 0
+  while pc < len(b) && c < lim
+    let d = dcDecode(b, pc, base)
+    mut raw = []
+    mut k = 0
+    while k < get(d, 1)
+      push(raw, dcHex(dcU8(b, pc + k), 2))
+      k += 1
+    push(d, raw)
+    push(out, d)
+    pc += get(d, 1)
+    c += 1
+  return out
+
+fn dcLeaders(ins)
+  let n = len(ins)
+  mut lead = [0]
+  mut i = 0
+  while i < n
+    let d = get(ins, i)
+    let k = get(d, 4)
+    let t = get(d, 5)
+    if dcIsFlow(k)
+      if i + 1 < n
+        if dcNot(includes(lead, i + 1))
+          push(lead, i + 1)
+    if dcIsBranch(k)
+      if t >= 0
+        let at = dcFindAddr(ins, t)
+        if at >= 0
+          if dcNot(includes(lead, at))
+            push(lead, at)
+    i += 1
+  return sort(lead)
+
+fn dcBlocks(ins)
+  let lead = dcLeaders(ins)
+  mut blocks = []
+  mut i = 0
+  while i < len(lead)
+    let s = get(lead, i)
+    let e = i + 1 < len(lead) ? get(lead, i + 1) : len(ins)
+    let last = get(get(ins, e - 1), 4)
+    let tgt = get(get(ins, e - 1), 5)
+    mut succ = []
+    if last == "jcc"
+      push(succ, dcFindAddr(ins, tgt))
+      if i + 1 < len(lead)
+        push(succ, get(lead, i + 1))
+    else if last == "jmp"
+      push(succ, dcFindAddr(ins, tgt))
+    else if last != "ret" && i + 1 < len(lead)
+      push(succ, get(lead, i + 1))
+    push(blocks, [s, e, succ])
+    i += 1
+  return blocks
+
+fn dcEval(state, v)
+  mut r = str(v)
+  mut i = 0
+  while i < len(keys(state))
+    let k = get(keys(state), i)
+    if r == k
+      return get(state, k)
+    i += 1
+  return r
+
+fn dcPseudo(ins, blocks)
+  mut lines = []
+  mut state = {}
+  mut i = 0
+  while i < len(blocks)
+    let blk = get(blocks, i)
+    let s = get(blk, 0)
+    let e = get(blk, 1)
+    push(lines, "L" + dcHex(get(get(ins, s), 0), 4) + ":")
+    mut j = s
+    while j < e
+      let d = get(ins, j)
+      let m = get(d, 2)
+      let ops = get(d, 3)
+      let k = get(d, 4)
+      let t = get(d, 5)
+      let at = dcHex(get(d, 0), 4)
+      let parts = split(ops, ", ")
+      let dst = get(parts, 0)
+      let src = get(parts, 1)
+      mut stmt = ""
+      if dcOr2(m == "nop", m == "db")
+        stmt = ""
+      else if k == "ret"
+        stmt = "return"
+      else if m == "push"
+        stmt = "push(" + dcEval(state, ops) + ")"
+      else if m == "pop"
+        stmt = dcEval(state, ops) + " = pop()"
+        put(state, ops, "pop()")
+      else if m == "call"
+        stmt = "call " + ops
+      else if dcIsBranch(k)
+        stmt = m + " L" + dcHex(t, 4)
+      else if m == "mov"
+        if includes(ops, "[") && includes(dst, "[")
+          stmt = "*" + dst + " = " + dcEval(state, src)
+        else
+          put(state, dst, dcEval(state, src))
+          stmt = dst + " = " + dcEval(state, src)
+      else if m == "lea"
+        put(state, dst, src)
+        stmt = dst + " = " + src
+      else if dcIsAlu(m)
+        mut op = "+"
+        if m == "sub"
+          op = "-"
+        else if m == "xor"
+          op = "^"
+        else if m == "and"
+          op = "&"
+        else if m == "or"
+          op = "|"
+        else if m == "imul"
+          op = "*"
+        let a = dcEval(state, dst)
+        let b = dcEval(state, src)
+        put(state, dst, a + " " + op + " " + b)
+        stmt = dst + " = " + get(state, dst)
+      else if m == "cmp"
+        stmt = "cmp " + dst + ", " + dcEval(state, src)
+      else if m == "leave"
+        stmt = ""
+      else
+        stmt = m + " " + ops
+      if stmt != ""
+        push(lines, "  " + stmt + "    @" + at)
+      j += 1
+    i += 1
+  return lines
+
+fn dcSignature(ins)
+  let first = get(get(ins, 0), 2)
+  let second = len(ins) > 1 ? get(get(ins, 1), 2) : ""
+  let args = []
+  mut i = 0
+  while i < len(ins) && len(args) < 4
+    let d = get(ins, i)
+    let ops = get(d, 3)
+    if includes(ops, "rdi") && dcNot(includes(args, "rdi"))
+      push(args, "rdi")
+    if includes(ops, "rsi") && dcNot(includes(args, "rsi"))
+      push(args, "rsi")
+    if includes(ops, "rdx") && dcNot(includes(args, "rdx"))
+      push(args, "rdx")
+    if includes(ops, "edi") && dcNot(includes(args, "rdi"))
+      push(args, "rdi")
+    if includes(ops, "esi") && dcNot(includes(args, "rsi"))
+      push(args, "rsi")
+    if includes(ops, "edx") && dcNot(includes(args, "rdx"))
+      push(args, "rdx")
+    i += 1
+  let addr = get(get(ins, 0), 0)
+  let pro = first == "push" && second == "mov"
+  return ["fn sub_" + dcHex(addr, 4) + "(" + join(args, ", ") + ")", pro]
+
+fn dcUnknowns(ins)
+  mut out = []
+  mut i = 0
+  while i < len(ins)
+    let d = get(ins, i)
+    let m = get(d, 2)
+    let c = get(d, 6)
+    if m == "db"
+      push(out, "@" + dcHex(get(d, 0), 4) + " undecoded byte " + get(d, 3))
+    if c == "low" && m != "db"
+      push(out, "@" + dcHex(get(d, 0), 4) + " " + m + " semantics inferred from opcode class")
+    if m == "call" && includes(get(d, 3), "r")
+      push(out, "@" + dcHex(get(d, 0), 4) + " indirect call target not resolvable statically")
+    i += 1
+  return out
+
+fn decompile(b, base, lim)
+  if len(b) < 1
+    return {"ok": false, "error": "empty buffer"}
+  let ins = dcDecodeStream(b, base, lim)
+  let blk = dcBlocks(ins)
+  let pseudo = dcPseudo(ins, blk)
+  let sig = dcSignature(ins)
+  let unk = dcUnknowns(ins)
+  mut conf = "high"
+  if len(unk) > 0
+    conf = "medium"
+  mut wide = 0
+  mut i = 0
+  while i < len(ins)
+    if get(get(ins, i), 6) == "low"
+      wide += 1
+    i += 1
+  if wide > len(ins) / 4
+    conf = "low"
+  mut f = [get(sig, 0) + " {", "  # confidence: " + conf + " · evidence: instruction addresses"]
+  for ln in pseudo
+    push(f, ln)
+  push(f, "}")
+  mut cfg = []
+  i = 0
+  while i < len(blk)
+    let bb = get(blk, i)
+    mut succ = []
+    mut j = 0
+    while j < len(get(bb, 2))
+      push(succ, "B" + str(dcBlockIndex(blk, get(get(bb, 2), j))))
+      j += 1
+    push(cfg, "B" + str(i) + " L" + dcHex(get(get(ins, get(bb, 0)), 0), 4) + " -> " + join(succ, ","))
+    i += 1
+  mut res = {}
+  put(res, "ok", true)
+  put(res, "base", base)
+  put(res, "instructions", len(ins))
+  put(res, "blocks", len(blk))
+  put(res, "confidence", conf)
+  put(res, "signature", get(sig, 0))
+  put(res, "prologue", get(sig, 1))
+  put(res, "pseudocode", join(f, "\n"))
+  put(res, "cfg", join(cfg, "\n"))
+  put(res, "unknowns", unk)
+  put(res, "evidence", join(map(ins, d => dcHex(get(d, 0), 4) + "  " + get(d, 2) + " " + get(d, 3) + "   [" + join(get(d, 7), " ") + "]"), "\n"))
+  return res

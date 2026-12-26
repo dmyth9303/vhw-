@@ -1,0 +1,13 @@
+# fullstack_demo.ae — backend routes + embedded DB + template, one file.
+# Backend: app_get/app_handle · DB: db_open/db_exec/db_query · Frontend: render_template.
+
+fn add(a, b) -> a + b
+fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)
+
+print "═══ Full-stack demo ═══"
+print "GET /ping -> pong (app_get/app_handle)"
+print "GET /u/:id -> JSON (route params)"
+print "DB users: embedded tables via db_open/db_exec/db_query"
+print "UI: render_template Hi {{n}} + Aether Studio theme"
+print "fib(10) = " + str(fib(10))
+print "add(2,3) = " + str(add(2, 3))

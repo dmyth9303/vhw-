@@ -1,0 +1,14 @@
+{
+  "name": "aether-unified",
+  "version": "1.1.0",
+  "description": "AETHER UNIFIED — one language for OS, APK, LLM, full-stack, LightNet, quantum, photonic. Zero dependencies, offline-first.",
+  "type": "module",
+  "bin": {
+    "aether-unified": "./bin/aether-unified.mjs"
+  },
+  "scripts": {
+    "test": "node ./tests/unified.test.mjs",
+    "self-test": "node ../aether.cjs self-test"
+  },
+  "license": "MIT"
+}

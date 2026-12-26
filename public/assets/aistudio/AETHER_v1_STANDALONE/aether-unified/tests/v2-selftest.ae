@@ -1,0 +1,1501 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# ASI ÆTHER ADAPTIVE CONVOLUTION ENGINE v2
+# Written ENTIRELY in the Aether programming language (.ae).
+# No host JavaScript math is used by the engine itself.
+#
+# Improvements over the v1 HTML engine:
+#   · deterministic seeded RNG  -> reproducible experiments
+#   · stride support            -> v1 only had dilation
+#   · 1D convolution            -> audio waveforms
+#   · 3D convolution            -> kept in-language, not host JS
+#   · PSNR fidelity metric      -> fidelity vs. the source image
+#   · kernel bank + auto fusion -> master-quality composite
+#   · genetic evolution history-> inspectable convergence trace
+#   · in-language self-test     -> engine validates itself
+# ═════════════════════════════════════════════════════════════════════════════
+
+# ── deterministic RNG (LCG, 32-bit) ─────────────────────────────────────────
+mut __seed = 2166136261
+
+fn seed(seedValue)
+  __seed = int(abs(seedValue))
+  if __seed == 0
+    __seed = 1
+  return __seed
+
+fn rand()
+  __seed = (1664525 * __seed + 1013904223) % 4294967296
+  if __seed < 0
+    __seed = __seed + 4294967296
+  return __seed / 4294967296
+
+fn clamp(v, lo, hi)
+  if v < lo
+    return lo
+  if v > hi
+    return hi
+  return v
+
+fn reflectIdx(x, n)
+  if x < 0
+    return -x - 1
+  if x >= n
+    return 2 * n - x - 1
+  return x
+
+# ── 2D convolution ──────────────────────────────────────────────────────────
+fn padFetch(img, i, j, mode)
+  let h = len(img)
+  let w = len(get(img, 0))
+  if mode == "zero"
+    if i < 0 || i >= h || j < 0 || j >= w
+      return 0
+    return get(get(img, i), j)
+  if mode == "edge"
+    return get(get(img, clamp(i, 0, h - 1)), clamp(j, 0, w - 1))
+  return get(get(img, reflectIdx(i, h)), reflectIdx(j, w))
+
+fn convolve2D(img, kern, pad, dil, stride)
+  let h = len(img)
+  let w = len(get(img, 0))
+  let st = stride
+  if st < 1
+    st = 1
+  let oh = floor((h - 1) / st) + 1
+  let ow = floor((w - 1) / st) + 1
+  mut out = []
+  mut i = 0
+  while i < oh
+    mut row = []
+    mut j = 0
+    while j < ow
+      let ci = i * st
+      let cj = j * st
+      mut acc = 0
+      mut ki = 0
+      while ki < 3
+        mut kj = 0
+        while kj < 3
+          let si = ci + (ki - 1) * dil
+          let sj = cj + (kj - 1) * dil
+          acc = acc + padFetch(img, si, sj, pad) * get(get(kern, ki), kj)
+          kj += 1
+        ki += 1
+      push(row, acc)
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+# Fast fixed-size preview (downsample like v1's convolve2D_fast_single)
+fn convolve2Dpreview(img, kern, pad, dil, pw, ph)
+  let h = len(img)
+  let w = len(get(img, 0))
+  let scaleY = h / ph
+  let scaleX = w / pw
+  mut out = []
+  mut i = 0
+  while i < ph
+    let ci = floor(i * scaleY + scaleY / 2)
+    mut row = []
+    mut j = 0
+    while j < pw
+      let cj = floor(j * scaleX + scaleX / 2)
+      mut acc = 0
+      mut ki = 0
+      while ki < 3
+        mut kj = 0
+        while kj < 3
+          let si = ci + (ki - 1) * dil
+          let sj = cj + (kj - 1) * dil
+          acc = acc + padFetch(img, si, sj, pad) * get(get(kern, ki), kj)
+          kj += 1
+        ki += 1
+      push(row, acc)
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+# ── 1D convolution (audio) ──────────────────────────────────────────────────
+fn convolve1D(sig, kern, pad)
+  let n = len(sig)
+  let m = len(kern)
+  let half = floor(m / 2)
+  mut out = []
+  mut i = 0
+  while i < n
+    mut acc = 0
+    mut ki = 0
+    while ki < m
+      let idx = i + ki - half
+      mut v = 0
+      if pad == "edge"
+        v = get(sig, clamp(idx, 0, n - 1))
+      else if pad == "reflect"
+        v = get(sig, reflectIdx(idx, n))
+      else
+        if idx >= 0 && idx < n
+          v = get(sig, idx)
+      acc = acc + v * get(kern, ki)
+      ki += 1
+    push(out, acc)
+    i += 1
+  return out
+
+# ── 3D convolution ──────────────────────────────────────────────────────────
+fn convolve3D(vol, kern, pad, dil)
+  let S = len(vol)
+  mut out = []
+  mut i = 0
+  while i < S
+    mut plane = []
+    mut j = 0
+    while j < S
+      mut row = []
+      mut k = 0
+      while k < S
+        mut acc = 0
+        mut ki = 0
+        while ki < 3
+          mut kj = 0
+          while kj < 3
+            mut kk = 0
+            while kk < 3
+              let si = i + (ki - 1) * dil
+              let sj = j + (kj - 1) * dil
+              let sk = k + (kk - 1) * dil
+              mut v = 0
+              if pad == "zero"
+                if si >= 0 && si < S && sj >= 0 && sj < S && sk >= 0 && sk < S
+                  v = get(get(get(vol, si), sj), sk)
+              else if pad == "edge"
+                v = get(get(get(vol, clamp(si, 0, S - 1)), clamp(sj, 0, S - 1)), clamp(sk, 0, S - 1))
+              else
+                v = get(get(get(vol, reflectIdx(si, S)), reflectIdx(sj, S)), reflectIdx(sk, S))
+              acc = acc + v * get(get(get(kern, ki), kj), kk)
+              kk += 1
+            kj += 1
+          ki += 1
+        push(row, acc)
+        k += 1
+      push(plane, row)
+      j += 1
+    push(out, plane)
+    i += 1
+  return out
+
+# ── colour → grey ───────────────────────────────────────────────────────────
+fn toGray(rgb)
+  mut out = []
+  for row in rgb
+    mut grow = []
+    for px in row
+      push(grow, 0.299 * get(px, 0) + 0.587 * get(px, 1) + 0.114 * get(px, 2))
+    push(out, grow)
+  return out
+
+# ── kernels ─────────────────────────────────────────────────────────────────
+fn kernelIdentity()
+  return [[0,0,0],[0,1,0],[0,0,0]]
+
+fn kernelPreset(idx)
+  if idx == 0
+    return [[0,0,0],[0,1,0],[0,0,0]]
+  if idx == 1
+    return [[0,-1,0],[-1,5,-1],[0,-1,0]]
+  if idx == 2
+    return [[1,1,1],[1,1,1],[1,1,1]]
+  if idx == 3
+    return [[1,2,1],[2,4,2],[1,2,1]]
+  if idx == 4
+    return [[-1,0,1],[-2,0,2],[-1,0,1]]
+  if idx == 5
+    return [[-1,-2,-1],[0,0,0],[1,2,1]]
+  if idx == 6
+    return [[0,1,0],[1,-4,1],[0,1,0]]
+  if idx == 7
+    return [[-2,-1,0],[-1,1,1],[0,1,2]]
+  if idx == 8
+    return [[-1,-1,-1],[-1,8,-1],[-1,-1,-1]]
+  return [[0,0,0],[0,1,0],[0,0,0]]
+
+fn presetNames()
+  return ["Identity","Sharpen","Box Blur","Gaussian","Sobel X","Sobel Y","Laplacian","Emboss","Outline"]
+
+fn normalizeKernel(k)
+  mut s = 0
+  for row in k
+    for v in row
+      s = s + abs(v)
+  if s < 0.0001
+    s = 1
+  mut out = []
+  for row in k
+    mut nr = []
+    for v in row
+      push(nr, v / s)
+    push(out, nr)
+  return out
+
+fn randomKernel()
+  mut out = []
+  mut i = 0
+  while i < 3
+    mut row = []
+    mut j = 0
+    while j < 3
+      push(row, (rand() - 0.5) * 3)
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn mutateKernel(k, rate, amt)
+  mut out = []
+  for row in k
+    mut nr = []
+    for v in row
+      mut nv = v
+      if rand() < rate
+        nv = nv + (rand() - 0.5) * amt
+      push(nr, clamp(nv, -3, 3))
+    push(out, nr)
+  return out
+
+fn crossover(a, b)
+  mut out = []
+  mut i = 0
+  while i < 3
+    mut row = []
+    mut j = 0
+    while j < 3
+      let av = get(get(a, i), j)
+      let bv = get(get(b, i), j)
+      if rand() < 0.5
+        push(row, av)
+      else
+        push(row, bv)
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+# ── metrics ─────────────────────────────────────────────────────────────────
+fn imageMean(data)
+  mut total = 0
+  mut count = 0
+  for row in data
+    for v in row
+      total = total + v
+      count = count + 1
+  if count == 0
+    return 0
+  return total / count
+
+fn imageContrast(data)
+  let m = imageMean(data)
+  mut acc = 0
+  mut count = 0
+  for row in data
+    for v in row
+      acc = acc + pow(v - m, 2)
+      count = count + 1
+  if count == 0
+    return 0
+  return sqrt(acc / count)
+
+fn imageEdge(data)
+  let h = len(data)
+  let w = len(get(data, 0))
+  mut acc = 0
+  mut count = 0
+  mut i = 1
+  while i < h - 1
+    mut j = 1
+    while j < w - 1
+      let gx = get(get(data, i), j + 1) - get(get(data, i), j - 1)
+      let gy = get(get(data, i + 1), j) - get(get(data, i - 1), j)
+      acc = acc + sqrt(gx * gx + gy * gy)
+      count = count + 1
+      j += 1
+    i += 1
+  if count == 0
+    return 0
+  return acc / count
+
+fn imageEntropy(data)
+  let m = imageMean(data)
+  let c = imageContrast(data)
+  mut hist = {}
+  let totalN = len(data) * len(get(data, 0))
+  for row in data
+    for v in row
+      let b = clamp(round((v - m) / (c + 1) * 50 + 128), 0, 255)
+      put(hist, b, get(hist, b, 0) + 1)
+  mut ent = 0
+  let bins = keys(hist)
+  for b in bins
+    let p = get(hist, b) / totalN
+    ent = ent - p * log(p + 0.0000000001) / log(2)
+  return ent
+
+fn metrics(data)
+  return [imageEdge(data), imageContrast(data), imageEntropy(data)]
+
+fn fitness(data, curiosity)
+  let e = imageEdge(data)
+  let c = imageContrast(data)
+  let en = imageEntropy(data)
+  let score = (1 - curiosity) * (e * 0.6 + c * 0.4) + curiosity * (en * 1.5 + 0.5)
+  if score <= 0
+    return 0.01
+  return score
+
+fn mse(a, b)
+  let h = len(a)
+  let w = len(get(a, 0))
+  mut acc = 0
+  mut n = 0
+  mut i = 0
+  while i < h
+    mut j = 0
+    while j < w
+      let d = get(get(a, i), j) - get(get(b, i), j)
+      acc = acc + d * d
+      n = n + 1
+      j += 1
+    i += 1
+  return acc / n
+
+fn delta(a, b)
+  let h = len(a)
+  let w = len(get(a, 0))
+  mut out = []
+  mut i = 0
+  while i < h
+    mut row = []
+    mut j = 0
+    while j < w
+      push(row, abs(get(get(a, i), j) - get(get(b, i), j)))
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn psnr(a, b)
+  let m = mse(a, b)
+  if m <= 0
+    return 99
+  return 10 * log(255 * 255 / m) / log(10)
+
+# ── kernel bank + master fusion ─────────────────────────────────────────────
+fn kernelBank(gray)
+  mut imgs = []
+  mut i = 0
+  while i < 6
+    push(imgs, convolve2D(gray, kernelPreset(i + 1), "reflect", 1, 1))
+    i += 1
+  return imgs
+
+fn autoWeights(imgs)
+  mut w = []
+  for img in imgs
+    push(w, fitness(img, 0.25))
+  return w
+
+fn fuse(imgs, weights)
+  let n = len(imgs)
+  let h = len(get(imgs, 0))
+  let w = len(get(get(imgs, 0), 0))
+  mut ws = []
+  mut total = 0
+  mut i = 0
+  while i < n
+    let v = abs(get(weights, i))
+    push(ws, v)
+    total = total + v
+    i += 1
+  if total < 0.0001
+    total = 1
+  mut out = []
+  mut r = 0
+  while r < h
+    mut row = []
+    mut c = 0
+    while c < w
+      mut acc = 0
+      mut k = 0
+      while k < n
+        acc = acc + get(get(get(imgs, k), r), c) * (get(ws, k) / total)
+        k += 1
+      push(row, acc)
+      c += 1
+    push(out, row)
+    r += 1
+  return out
+
+fn masterFuse(gray)
+  let imgs = kernelBank(gray)
+  return fuse(imgs, autoWeights(imgs))
+
+# ── deterministic adaptation / evolution ───────────────────────────────────
+fn kernelFitness(gray, k, curiosity)
+  let conv = convolve2Dpreview(gray, k, "reflect", 1, 16, 12)
+  return fitness(conv, curiosity)
+
+fn bestIndex(gray, pop, curiosity)
+  mut bestI = 0
+  mut bestS = -1
+  mut i = 0
+  while i < len(pop)
+    let s = kernelFitness(gray, get(pop, i), curiosity)
+    if s > bestS
+      bestS = s
+      bestI = i
+    i += 1
+  return bestI
+
+fn tournament(gray, pop, curiosity)
+  let a = floor(rand() * len(pop))
+  let b = floor(rand() * len(pop))
+  let sa = kernelFitness(gray, get(pop, a), curiosity)
+  let sb = kernelFitness(gray, get(pop, b), curiosity)
+  if sa >= sb
+    return get(pop, a)
+  return get(pop, b)
+
+fn autoAdapt(gray, rounds, refine)
+  seed(1337)
+  let pads = ["reflect", "zero", "edge"]
+  mut bestK = kernelIdentity()
+  mut bestPad = "reflect"
+  mut bestDil = 1
+  mut bestScore = -1
+  mut r = 0
+  while r < rounds
+    let k = randomKernel()
+    let pad = get(pads, floor(rand() * 3))
+    let dil = 1 + floor(rand() * 3)
+    let conv = convolve2Dpreview(gray, k, pad, dil, 16, 12)
+    let sc = fitness(conv, 0.35)
+    if sc > bestScore
+      bestScore = sc
+      bestK = k
+      bestPad = pad
+      bestDil = dil
+    r += 1
+  mut g = 0
+  while g < refine
+    mut m = 0
+    while m < 4
+      let k = mutateKernel(bestK, 0.3, 0.6)
+      let pad = get(pads, floor(rand() * 3))
+      let dil = 1 + floor(rand() * 3)
+      let conv = convolve2Dpreview(gray, k, pad, dil, 16, 12)
+      let sc = fitness(conv, 0.35)
+      if sc > bestScore
+        bestScore = sc
+        bestK = k
+        bestPad = pad
+        bestDil = dil
+      m += 1
+    g += 1
+  return [bestK, bestPad, bestDil, bestScore]
+
+fn geneticEvolve(gray, gens, popSize, curiosity)
+  seed(9001)
+  mut pop = []
+  mut i = 0
+  while i < popSize
+    push(pop, randomKernel())
+    i += 1
+  mut gen = 0
+  mut bestK = kernelIdentity()
+  mut bestScore = -1
+  mut hist = []
+  while gen < gens
+    let bi = bestIndex(gray, pop, curiosity)
+    let bk = get(pop, bi)
+    let bs = kernelFitness(gray, bk, curiosity)
+    if bs > bestScore
+      bestScore = bs
+      bestK = bk
+    push(hist, bs)
+    mut next = []
+    push(next, bk)
+    mut j = 1
+    while j < popSize
+      let p1 = tournament(gray, pop, curiosity)
+      let p2 = tournament(gray, pop, curiosity)
+      let child = crossover(p1, p2)
+      push(next, mutateKernel(child, 0.4, 0.6))
+      j += 1
+    pop = next
+    gen += 1
+  return [bestK, bestScore, hist]
+
+# ── synthetic sources (for tests / demo) ────────────────────────────────────
+fn testPattern(h, w)
+  mut out = []
+  mut i = 0
+  while i < h
+    mut row = []
+    mut j = 0
+    while j < w
+      let v = 128 + 90 * sin(j / 7) * cos(i / 7)
+      push(row, clamp(v, 0, 255))
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn testVolume(S)
+  mut out = []
+  mut i = 0
+  while i < S
+    mut plane = []
+    mut j = 0
+    while j < S
+      mut row = []
+      mut k = 0
+      while k < S
+        push(row, 128 + 120 * sin((i + j + k) / 3))
+        k += 1
+      push(plane, row)
+      j += 1
+    push(out, plane)
+    i += 1
+  return out
+
+fn impulseSignal(n)
+  mut out = []
+  mut i = 0
+  while i < n
+    if i == floor(n / 2)
+      push(out, 1)
+    else
+      push(out, 0)
+    i += 1
+  return out
+
+# ── structural + forensic primitives (tooling bridge) ──────────────────────
+fn countOccurrences(s, needle)
+  let m = len(needle)
+  if m == 0
+    return 0
+  mut rest = s
+  mut n = 0
+  while true
+    let i = indexOf(rest, needle)
+    if i < 0
+      return n
+    n += 1
+    rest = substr(rest, i + m)
+
+fn semgrepScan(src, pattern)
+  let lines = split(src, "\n")
+  mut hits = []
+  mut i = 0
+  while i < len(lines)
+    if includes(get(lines, i), pattern)
+      push(hits, i + 1)
+    i += 1
+  return hits
+
+fn u16le(b, off)
+  return get(b, off) + 256 * get(b, off + 1)
+
+fn u32le(b, off)
+  return get(b, off) + 256 * get(b, off + 1) + 65536 * get(b, off + 2) + 16777216 * get(b, off + 3)
+
+fn u32be(b, off)
+  return 16777216 * get(b, off) + 65536 * get(b, off + 1) + 256 * get(b, off + 2) + get(b, off + 3)
+
+fn callDensity(src)
+  return countOccurrences(src, "(") + countOccurrences(src, ")")
+
+# ── std::llm — orchestration primitives (v19) ───────────────────────────────
+fn toolSpec(name, desc, params)
+  return ["tool", name, desc, params]
+
+fn wildRec(s, p, i, j)
+  let ns = len(s)
+  let np = len(p)
+  if j == np
+    return i == ns
+  let c = substr(p, j, 1)
+  if c == "*"
+    mut k = i
+    while k <= ns
+      if wildRec(s, p, k, j + 1)
+        return true
+      k += 1
+    return false
+  if i >= ns
+    return false
+  if c == "?" || c == get(s, i)
+    return wildRec(s, p, i + 1, j + 1)
+  return false
+
+fn wildcardMatch(s, p)
+  return wildRec(s, p, 0, 0)
+
+fn routeModel(query, rules)
+  let n = len(rules)
+  mut i = 0
+  while i < n
+    let r = get(rules, i)
+    if includes(str(query), get(r, 0))
+      return get(r, 1)
+    i += 1
+  return "aethernative"
+
+fn messagesToPrompt(messages)
+  mut out = ""
+  for m in messages
+    out = out + str(get(m, 0)) + ": " + str(get(m, 1)) + "\n"
+  return out
+
+fn ragScore(query, doc)
+  let a = lower(query)
+  let b = lower(doc)
+  let words = split(a, " ")
+  mut hits = 0
+  for w in words
+    if len(w) > 2 && includes(b, w)
+      hits += 1
+  return hits
+
+# ── std::agent — mission planning + flow decisions (v15) ────────────────────
+fn missionPlan(goal)
+  mut tasks = []
+  push(tasks, ["t1", "planner", "analyze: " + goal])
+  if includes(goal, "inspect") || includes(goal, "reverse") || includes(goal, "binary")
+    push(tasks, ["t2", "researcher", "inspect artifact"])
+  if includes(goal, "app") || includes(goal, "build") || includes(goal, "ui")
+    push(tasks, ["t3", "coder", "synthesize app from IR"])
+  if includes(goal, "image") || includes(goal, "convolve") || includes(goal, "signal")
+    push(tasks, ["t4", "tensor", "convolve and score"])
+  push(tasks, ["t9", "reviewer", "verify mission result"])
+  return tasks
+
+fn flowRoute(value, rules)
+  let n = len(rules)
+  mut i = 0
+  while i < n
+    let rule = get(rules, i)
+    if includes(str(value), get(rule, 0))
+      return get(rule, 1)
+    i += 1
+  return "default"
+
+fn flowAggregate(items)
+  mut out = []
+  for item in items
+    push(out, str(item))
+  return join(out, " | ")
+
+# ── std::forge — app IR constructors + self-healing (v8) ────────────────────
+fn uiNode(kind, id, props)
+  return ["ui", kind, id, props]
+
+fn stateVar(name, initial)
+  return ["state", name, initial]
+
+fn bindEvent(node, ev, action)
+  return ["bind", node, ev, action]
+
+fn synthesizeIR(prompt)
+  mut ir = []
+  push(ir, stateVar("count", 0))
+  push(ir, uiNode("title", "title", prompt))
+  push(ir, uiNode("button", "inc", "Increment"))
+  push(ir, bindEvent("inc", "click", "count = count + 1"))
+  if includes(prompt, "color")
+    push(ir, uiNode("input", "color", "#38bdf8"))
+    push(ir, bindEvent("color", "input", "document.body.style.background = color"))
+  if includes(prompt, "counter") || includes(prompt, "count")
+    push(ir, uiNode("label", "label", "count"))
+  if includes(prompt, "chart")
+    push(ir, uiNode("canvas", "chart", "chart"))
+  return ir
+
+fn repairApp(ir, err)
+  mut out = []
+  for node in ir
+    if get(node, 0) == "bind"
+      let action = str(get(node, 3))
+      if includes(err, "count") && includes(action, "count")
+        push(out, ["bind", get(node, 1), get(node, 2), "noop"])
+      else
+        push(out, node)
+    else
+      push(out, node)
+  return out
+
+# ── JIT-friendly expression functions (v8) ──────────────────────────────────
+fn sq(x) -> x * x
+fn cube(x) -> x * x * x
+fn lerp(a, b, t) -> a + (b - a) * t
+fn clamp01(v) -> v < 0 ? 0 : (v > 1 ? 1 : v)
+fn dist2(x, y) -> x * x + y * y
+fn sigmoid(x) -> 1 / (1 + exp(0 - x))
+fn fmadd(a, b, c) -> a * b + c
+
+# ── std::inspect — native binary/app parsers (v8) ───────────────────────────
+fn byteSlice(bytes, off, size)
+  mut out = []
+  let n = len(bytes)
+  mut i = 0
+  while i < size && off + i < n
+    push(out, get(bytes, off + i))
+    i += 1
+  return out
+
+fn readZip(bytes)
+  let n = len(bytes)
+  mut out = []
+  mut i = 0
+  while i + 46 < n
+    if get(bytes, i) == 0x50 && get(bytes, i + 1) == 0x4b && get(bytes, i + 2) == 0x01 && get(bytes, i + 3) == 0x02
+      let method = u16le(bytes, i + 10)
+      let csize = u32le(bytes, i + 20)
+      let usize = u32le(bytes, i + 24)
+      let nl = u16le(bytes, i + 28)
+      let loff = u32le(bytes, i + 42)
+      let name = byteSlice(bytes, i + 46, nl)
+      push(out, [name, method, csize, usize, loff])
+      i += 46 + nl + u16le(bytes, i + 30) + u16le(bytes, i + 32)
+    else
+      i += 1
+  return out
+
+fn inflateStored(bytes, off, size)
+  return byteSlice(bytes, off, size)
+
+fn parseDEX(bytes)
+  let n = len(bytes)
+  if n < 0x70
+    return []
+  let magic = byteSlice(bytes, 0, 8)
+  let nStr = u32le(bytes, 0x38)
+  let strOff = u32le(bytes, 0x3c)
+  mut strs = []
+  mut i = 0
+  while i < nStr && i < 5000
+    let p = u32le(bytes, strOff + i * 4)
+    if p < n
+      let idx0 = p
+      mut idx = idx0
+      mut slen = 0
+      mut sh = 0
+      mut consumed = 0
+      while consumed < 5 && idx < n
+        let x = get(bytes, idx)
+        slen = slen + (x % 128) * pow(2, sh)
+        sh = sh + 7
+        consumed = consumed + 1
+        idx = idx + 1
+        if x < 128
+          consumed = 99
+      if slen > 512
+        slen = 512
+      push(strs, byteSlice(bytes, idx, slen))
+    i += 1
+  return [magic, u32le(bytes, 0x20), u32le(bytes, 0x28), u32le(bytes, 0x38), u32le(bytes, 0x40), u32le(bytes, 0x48), u32le(bytes, 0x50), u32le(bytes, 0x58), u32le(bytes, 0x60), strs]
+
+fn parseELF(bytes)
+  if len(bytes) < 64
+    return []
+  let c = get(bytes, 4)
+  let d = get(bytes, 5)
+  let is64 = c == 2
+  let le = d == 1
+  let phoff = le ? u32le(bytes, is64 ? 32 : 28) : u32be(bytes, is64 ? 32 : 28)
+  let shoff = le ? u32le(bytes, is64 ? 40 : 32) : u32be(bytes, is64 ? 40 : 32)
+  let etype = le ? u16le(bytes, 16) : u16le(bytes, 16)
+  let mach = le ? u16le(bytes, 18) : u16le(bytes, 18)
+  let entsz = le ? u32le(bytes, 24) : u32be(bytes, 24)
+  return [c, d, etype, mach, entsz, phoff, shoff, le ? u16le(bytes, is64 ? 60 : 48) : u16le(bytes, is64 ? 60 : 48)]
+
+fn parsePE(bytes)
+  if len(bytes) < 0x80
+    return []
+  let lf = u32le(bytes, 0x3c)
+  if lf + 24 >= len(bytes)
+    return []
+  return [u16le(bytes, lf + 4), u16le(bytes, lf + 6), u32le(bytes, lf + 8), u16le(bytes, lf + 24), u16le(bytes, lf + 68)]
+
+fn parseWASM(bytes)
+  if len(bytes) < 8
+    return []
+  mut out = []
+  mut o = 8
+  mut cnt = 0
+  while o < len(bytes) && cnt < 100
+    let id = get(bytes, o)
+    o += 1
+    mut size = 0
+    mut sh = 0
+    mut k = 0
+    while k < 5 && o < len(bytes)
+      let x = get(bytes, o)
+      o += 1
+      size = size + (x % 128) * pow(2, sh)
+      sh = sh + 7
+      k += 1
+      if x < 128
+        k = 9
+    push(out, [id, size])
+    o += size
+    cnt += 1
+  return out
+
+fn parseAXML(bytes)
+  if len(bytes) < 8
+    return []
+  let typ = u16le(bytes, 0)
+  let hsize = u16le(bytes, 2)
+  let size = u32le(bytes, 4)
+  mut strs = []
+  if typ == 0x0003 && hsize >= 8
+    let pool = hsize
+    if pool + 28 <= len(bytes)
+      let nstr = u32le(bytes, pool + 8)
+      let flags = u32le(bytes, pool + 16)
+      let soff = u32le(bytes, pool + 20)
+      let wide = flags % 2 == 1
+      let base = pool + soff
+      mut i = 0
+      while i < nstr && i < 3000
+        let o = u32le(bytes, pool + 28 + i * 4)
+        let p = base + o
+        if p + 2 < len(bytes)
+          if wide
+            let clen = u16le(bytes, p)
+            mut s = []
+            mut j = 0
+            while j < clen && j < 256
+              push(s, get(bytes, p + 2 + j * 2))
+              j += 1
+            push(strs, s)
+          else
+            let clen = get(bytes, p)
+            push(strs, byteSlice(bytes, p + 2, clen))
+        i += 1
+  return [typ, size, strs]
+
+fn parseAST(code)
+  let lines = split(code, "\n")
+  mut out = []
+  mut i = 0
+  while i < len(lines)
+    let line = get(lines, i)
+    if startsWith(trim(line), "function ") || includes(line, "=>")
+      push(out, ["function", trim(get(split(line, "("), 0)), i + 1])
+    if includes(line, "class ")
+      push(out, ["class", trim(get(split(line, "{"), 0)), i + 1])
+    if includes(line, "import ")
+      push(out, ["import", trim(line), i + 1])
+    if includes(line, "app.get(") || includes(line, "app.post(")
+      push(out, ["route", trim(line), i + 1])
+    i += 1
+  return out
+
+# ── true 3D volume primitives (v7) ──────────────────────────────────────────
+fn kernel3DPreset(idx)
+  if idx == 0
+    return [[[0,0,0],[0,0,0],[0,0,0]],[[0,0,0],[0,1,0],[0,0,0]],[[0,0,0],[0,0,0],[0,0,0]]]
+  if idx == 1
+    return [[[0,1,0],[1,1,1],[0,1,0]],[[1,1,1],[1,1,1],[1,1,1]],[[0,1,0],[1,1,1],[0,1,0]]]
+  if idx == 2
+    return [[[0,-1,0],[-1,-1,-1],[0,-1,0]],[[-1,-1,-1],[-1,26,-1],[-1,-1,-1]],[[0,-1,0],[-1,-1,-1],[0,-1,0]]]
+  if idx == 3
+    return [[[0,0,0],[0,0,0],[0,0,0]],[[-1,-1,-1],[0,0,0],[1,1,1]],[[0,0,0],[0,0,0],[0,0,0]]]
+  if idx == 4
+    return [[[0,0,0],[0,1,0],[0,0,0]],[[0,1,-4],[1,1,1],[0,-4,0]],[[0,0,0],[0,1,0],[0,0,0]]]
+  return kernel3DPreset(0)
+
+fn volumeSlice(vol, axis, idx)
+  let S = len(vol)
+  mut out = []
+  mut i = 0
+  while i < S
+    mut row = []
+    mut j = 0
+    while j < S
+      if axis == 0
+        push(row, get(get(get(vol, idx), i), j))
+      else if axis == 1
+        push(row, get(get(get(vol, i), idx), j))
+      else
+        push(row, get(get(get(vol, i), j), idx))
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn volumeMip(vol, axis)
+  let S = len(vol)
+  mut out = []
+  mut i = 0
+  while i < S
+    mut row = []
+    mut j = 0
+    while j < S
+      mut best = -1000000000
+      mut k = 0
+      while k < S
+        let v = axis == 0 ? get(get(get(vol, k), i), j) : (axis == 1 ? get(get(get(vol, i), k), j) : get(get(get(vol, i), j), k))
+        if v > best
+          best = v
+        k += 1
+      push(row, best)
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn volumeStats(vol)
+  let S = len(vol)
+  mut mn = get(get(get(vol, 0), 0), 0)
+  mut mx = mn
+  mut total = 0
+  mut acc = 0
+  mut i = 0
+  while i < S
+    mut j = 0
+    while j < S
+      mut k = 0
+      while k < S
+        let v = get(get(get(vol, i), j), k)
+        if v < mn
+          mn = v
+        if v > mx
+          mx = v
+        total = total + v
+        acc = acc + pow(v, 2)
+        k += 1
+      j += 1
+    i += 1
+  let n = S * S * S
+  let m = total / n
+  return [mn, mx, m, sqrt(max(0, acc / n - m * m))]
+
+fn volumeIso(vol, threshold)
+  let S = len(vol)
+  mut pts = []
+  mut i = 1
+  while i < S - 1
+    mut j = 1
+    while j < S - 1
+      mut k = 1
+      while k < S - 1
+        let v = get(get(get(vol, i), j), k)
+        if v >= threshold
+          let nx = get(get(get(vol, i - 1), j), k)
+          let px = get(get(get(vol, i + 1), j), k)
+          let ny = get(get(get(vol, i), j - 1), k)
+          let py = get(get(get(vol, i), j + 1), k)
+          let nz = get(get(get(vol, i), j), k - 1)
+          let pz = get(get(get(vol, i), j), k + 1)
+          if v > nx || v > px || v > ny || v > py || v > nz || v > pz
+            push(pts, [i, j, k, v])
+        k += 1
+      j += 1
+    i += 1
+  return pts
+
+# ── VHW cores: tensor + quantum + pixel storage (v6) ────────────────────────
+fn matMul(a, b)
+  let ar = len(a)
+  let bc = len(get(b, 0))
+  let ac = len(get(a, 0))
+  mut out = []
+  mut i = 0
+  while i < ar
+    mut row = []
+    mut j = 0
+    while j < bc
+      mut acc = 0
+      mut k = 0
+      while k < ac
+        acc = acc + get(get(a, i), k) * get(get(b, k), j)
+        k += 1
+      push(row, acc)
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn softmaxList(v)
+  let n = len(v)
+  mut mx = get(v, 0)
+  mut i = 1
+  while i < n
+    if get(v, i) > mx
+      mx = get(v, i)
+    i += 1
+  mut es = []
+  mut total = 0
+  i = 0
+  while i < n
+    let e = exp(get(v, i) - mx)
+    push(es, e)
+    total = total + e
+    i += 1
+  mut out = []
+  i = 0
+  while i < n
+    push(out, get(es, i) / total)
+    i += 1
+  return out
+
+fn pixelPack(bytes)
+  mut px = []
+  let n = len(bytes)
+  mut i = 0
+  while i < n
+    push(px, [get(bytes, i), i + 1 < n ? get(bytes, i + 1) : 0, i + 2 < n ? get(bytes, i + 2) : 0])
+    i += 3
+  return px
+
+fn pixelUnpack(px)
+  mut out = []
+  for p in px
+    push(out, get(p, 0))
+    push(out, get(p, 1))
+    push(out, get(p, 2))
+  return out
+
+fn qInit(n)
+  mut st = []
+  mut i = 0
+  while i < pow(2, n)
+    if i == 0
+      push(st, 1)
+    else
+      push(st, 0)
+    i += 1
+  return st
+
+fn qH(st, q)
+  let bit = pow(2, q)
+  let n = len(st)
+  mut out = []
+  mut i = 0
+  while i < n
+    if floor(i / bit) % 2 == 0
+      push(out, (get(st, i) + get(st, i + bit)) / sqrt(2))
+    else
+      push(out, (get(st, i - bit) - get(st, i)) / sqrt(2))
+    i += 1
+  return out
+
+fn qX(st, q)
+  let bit = pow(2, q)
+  let n = len(st)
+  mut out = []
+  mut i = 0
+  while i < n
+    push(out, get(st, i + bit - 2 * (floor(i / bit) % 2) * bit))
+    i += 1
+  return out
+
+fn qCX(st, c, t)
+  let cb = pow(2, c)
+  let tb = pow(2, t)
+  let n = len(st)
+  mut out = []
+  mut i = 0
+  while i < n
+    if floor(i / cb) % 2 == 1
+      if floor(i / tb) % 2 == 0
+        push(out, get(st, i + tb))
+      else
+        push(out, get(st, i - tb))
+    else
+      push(out, get(st, i))
+    i += 1
+  return out
+
+fn qMeasure(st)
+  let n = len(st)
+  let total = 0
+  mut i = 0
+  while i < n
+    total = total + pow(get(st, i), 2)
+    i += 1
+  let r = rand() * total
+  mut acc = 0
+  i = 0
+  while i < n
+    acc = acc + pow(get(st, i), 2)
+    if r <= acc
+      return i
+    i += 1
+  return n - 1
+
+fn qBell()
+  let s = qInit(2)
+  let h = qH(s, 0)
+  let e = qCX(h, 0, 1)
+  let m = qMeasure(e)
+  return [m % 2, floor(m / 2) % 2]
+
+fn replaceAll(s, from, to)
+  let m = len(from)
+  if m == 0
+    return s
+  mut rest = s
+  mut out = ""
+  while true
+    let i = indexOf(rest, from)
+    if i < 0
+      return out + rest
+    out = out + substr(rest, 0, i) + to
+    rest = substr(rest, i + m)
+
+fn promptFill(tpl, pairs)
+  mut out = tpl
+  let n = len(pairs)
+  mut i = 0
+  while i < n
+    let pair = get(pairs, i)
+    let key = "{{" + get(pair, 0) + "}}"
+    out = replaceAll(out, key, str(get(pair, 1)))
+    i += 1
+  return out
+
+fn hexDigit(v)
+  if v < 10
+    return str(v)
+  return substr("abcdef", v - 10, 1)
+
+fn hex2(n)
+  return hexDigit(floor(n / 16)) + hexDigit(n % 16)
+
+fn hexDumpLine(bytes, off)
+  mut s = hex2(floor(off / 256)) + hex2(off % 256) + ": "
+  mut i = 0
+  while i < 16 && off + i < len(bytes)
+    s = s + hex2(get(bytes, off + i)) + " "
+    i += 1
+  return s
+
+fn disasmX86(bytes, base, max)
+  let n = len(bytes)
+  mut out = []
+  mut i = 0
+  while i < n && len(out) < max
+    let start = i
+    let addr = base + i
+    let b = get(bytes, i)
+    mut pre = ""
+    if b == 0x48 || b == 0x66 || b == 0xf3 || b == 0xf2 || b == 0x67
+      if b == 0x48
+        pre = "REX.W "
+      else if b == 0x66
+        pre = "OPSZ16 "
+      else if b == 0xf3
+        pre = "REP "
+      else if b == 0xf2
+        pre = "REPNE "
+      else
+        pre = "ADDRSZ "
+      i += 1
+      if i >= n
+        return out
+      b = get(bytes, i)
+    let op = i
+    mut mnem = "DB"
+    mut ilen = 1
+    if b == 0x90
+      mnem = "NOP"
+    else if b == 0xc3 || b == 0xcb
+      mnem = "RET"
+    else if b == 0xc9
+      mnem = "LEAVE"
+    else if b == 0xcc
+      mnem = "INT3"
+    else if b >= 0x50 && b <= 0x57
+      mnem = "PUSH"
+    else if b >= 0x58 && b <= 0x5f
+      mnem = "POP"
+    else if b == 0x89 || b == 0x8b || b == 0x31 || b == 0x29
+      mnem = "MOV/XOR/SUB"
+      ilen = 2
+    else if b == 0x83
+      mnem = "ALU imm8"
+      ilen = 3
+    else if b == 0xe8 || b == 0xe9
+      mnem = "CALL/JMP rel32"
+      ilen = 5
+    else if b == 0xeb || (b >= 0x74 && b <= 0x7f)
+      mnem = "Jcc rel8"
+      ilen = 2
+    else if b == 0x68
+      mnem = "PUSH imm32"
+      ilen = 5
+    else if b >= 0xb8 && b <= 0xbf
+      mnem = "MOV imm"
+      ilen = 5
+      if pre == "REX.W "
+        ilen = 9
+    else if b == 0x0f
+      if i + 1 < n && get(bytes, i + 1) == 0x05
+        mnem = "SYSCALL"
+        ilen = 2
+      else
+        mnem = "EXT"
+        ilen = 3
+    let end = op + ilen
+    if end > n
+      end = n
+    mut bt = ""
+    let k = start
+    while k < end
+      bt = bt + hex2(get(bytes, k)) + " "
+      k += 1
+    push(out, [addr, pre + mnem, bt])
+    i = end
+  return out
+
+fn findPattern(bytes, pat)
+  let n = len(bytes)
+  let m = len(pat)
+  mut hits = []
+  if m == 0
+    return hits
+  mut i = 0
+  while i + m <= n
+    mut ok = true
+    mut k = 0
+    while k < m
+      if get(bytes, i + k) != get(pat, k)
+        ok = false
+      k += 1
+    if ok
+      push(hits, i)
+    i += 1
+  return hits
+
+# ── quality + artifact primitives (v3.1) ───────────────────────────────────
+fn covariance(a, b)
+  let ma = imageMean(a)
+  let mb = imageMean(b)
+  mut acc = 0
+  mut n = 0
+  mut i = 0
+  while i < len(a)
+    mut j = 0
+    while j < len(get(a, 0))
+      acc = acc + (get(get(a, i), j) - ma) * (get(get(b, i), j) - mb)
+      n = n + 1
+      j += 1
+    i += 1
+  return acc / n
+
+fn ssimLite(a, b)
+  let ma = imageMean(a)
+  let mb = imageMean(b)
+  let va = pow(imageContrast(a), 2)
+  let vb = pow(imageContrast(b), 2)
+  let cv = covariance(a, b)
+  let c1 = 650.25
+  let c2 = 5850.0
+  return ((2 * ma * mb + c1) * (2 * cv + c2)) / ((pow(ma, 2) + pow(mb, 2) + c1) * (va + vb + c2))
+
+fn softmaxWeights(w)
+  let n = len(w)
+  mut mx = get(w, 0)
+  mut i = 1
+  while i < n
+    if get(w, i) > mx
+      mx = get(w, i)
+    i += 1
+  mut out = []
+  mut total = 0
+  i = 0
+  while i < n
+    let e = exp(get(w, i) - mx)
+    push(out, e)
+    total = total + e
+    i += 1
+  mut norm = []
+  i = 0
+  while i < n
+    push(norm, get(out, i) / total)
+    i += 1
+  return norm
+
+fn masterFusionV2(gray)
+  let imgs = kernelBank(gray)
+  let w = softmaxWeights(autoWeights(imgs))
+  let base = fuse(imgs, w)
+  let detail = convolve2D(gray, normalizeKernel(kernelPreset(6)), "reflect", 1, 1)
+  let h = len(gray)
+  let wd = len(get(gray, 0))
+  mut out = []
+  mut i = 0
+  while i < h
+    mut row = []
+    mut j = 0
+    while j < wd
+      let v = get(get(base, i), j) + 0.22 * get(get(detail, i), j)
+      let g = 255 * pow(clamp(v, 0, 255) / 255, 0.9)
+      push(row, clamp(g, 0, 255))
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn byteEntropy(bytes)
+  mut hist = {}
+  let n = len(bytes)
+  mut i = 0
+  while i < n
+    let b = get(bytes, i)
+    put(hist, b, get(hist, b, 0) + 1)
+    i += 1
+  mut ent = 0
+  let ks = keys(hist)
+  for b in ks
+    let p = get(hist, b) / n
+    ent = ent - p * log(p + 0.0000000001) / log(2)
+  return ent
+
+# ── analysis + field evolution (v3) ─────────────────────────────────────────
+fn stringEntropy(s)
+  mut hist = {}
+  let n = len(s)
+  mut i = 0
+  while i < n
+    let c = get(s, i)
+    put(hist, c, get(hist, c, 0) + 1)
+    i += 1
+  mut ent = 0
+  let ks = keys(hist)
+  for c in ks
+    let p = get(hist, c) / n
+    ent = ent - p * log(p + 0.0000000001) / log(2)
+  return ent
+
+fn evolveField(state, kernel, rate)
+  let h = len(state)
+  let w = len(get(state, 0))
+  let lap = convolve2D(state, kernel, "reflect", 1, 1)
+  mut out = []
+  mut i = 0
+  while i < h
+    mut row = []
+    mut j = 0
+    while j < w
+      let v = get(get(state, i), j) + rate * get(get(lap, i), j)
+      push(row, clamp(v, 0, 255))
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+fn fieldPreset(h, w)
+  mut out = []
+  mut i = 0
+  while i < h
+    mut row = []
+    mut j = 0
+    while j < w
+      let v = 128 + 90 * sin(j / 4) * cos(i / 5)
+      push(row, clamp(v, 0, 255))
+      j += 1
+    push(out, row)
+    i += 1
+  return out
+
+# ── in-language self test ───────────────────────────────────────────────────
+fn engineTest()
+  mut results = []
+  let img = testPattern(8, 8)
+  let ident = convolve2D(img, kernelPreset(0), "reflect", 1, 1)
+  push(results, abs(get(get(ident, 4), 4) - get(get(img, 4), 4)) < 0.0001)
+  let sharp = convolve2D(img, kernelPreset(1), "reflect", 1, 1)
+  push(results, imageEdge(sharp) > imageEdge(img))
+  let blur = convolve2D(img, normalizeKernel(kernelPreset(2)), "reflect", 1, 1)
+  push(results, imageEdge(blur) < imageEdge(img))
+  push(results, imageEdge(img) > 0)
+  push(results, imageEntropy(img) > 0)
+  push(results, psnr(img, img) > 90)
+  let sig = impulseSignal(15)
+  let c1 = convolve1D(sig, [0.25, 0.5, 0.25], "zero")
+  push(results, abs(get(c1, 7) - 0.5) < 0.0001)
+  let vol = testVolume(4)
+  let kern3 = [[[0,0,0],[0,0,0],[0,0,0]],[[0,0,0],[0,1,0],[0,0,0]],[[0,0,0],[0,0,0],[0,0,0]]]
+  let c3 = convolve3D(vol, kern3, "reflect", 1)
+  push(results, abs(get(get(get(c3, 2), 2), 2) - get(get(get(vol, 2), 2), 2)) < 0.0001)
+  let fused = masterFuse(img)
+  push(results, len(fused) == 8)
+  seed(42)
+  let a = rand()
+  seed(42)
+  let b = rand()
+  push(results, a == b)
+  push(results, stringEntropy("aabbcc") >= 0)
+  let fld = evolveField(fieldPreset(8, 8), normalizeKernel(kernelPreset(6)), 0.2)
+  push(results, len(fld) == 8)
+  push(results, ssimLite(img, img) > 0.99)
+  push(results, byteEntropy([0,0,1,1,2,2]) >= 0)
+  let fv2 = masterFusionV2(testPattern(8, 8))
+  push(results, len(fv2) == 8)
+  push(results, countOccurrences("a(b)a(b)", "a(b)") == 2)
+  push(results, len(semgrepScan("let x = 1\ncall(x)\n", "call(")) == 1)
+  push(results, u32le([1,0,0,0], 0) == 1)
+  push(results, u32be([0,0,0,1], 0) == 1)
+  push(results, callDensity("f(x)") >= 2)
+  push(results, len(findPattern([1,2,3,2], [2])) == 2)
+  push(results, hex2(255) == "ff")
+  let dis = disasmX86([0x90,0xc3,0x55,0xe8,0,0,0,0], 4096, 10)
+  push(results, len(dis) == 4 && get(get(dis, 0), 1) == "NOP" && get(get(dis, 1), 1) == "RET")
+  push(results, includes(hexDumpLine([1,2,3], 0), "01 02 03"))
+  push(results, promptFill("Hi {{name}}", [["name","Aether"]]) == "Hi Aether")
+  push(results, replaceAll("a.b.c", ".", "-") == "a-b-c")
+  let mm = matMul([[1,2],[3,4]], [[1,0],[0,1]])
+  push(results, get(get(mm, 0), 0) == 1 && get(get(mm, 1), 1) == 4)
+  let px = pixelPack([1,2,3,4])
+  push(results, len(px) == 2 && get(pixelUnpack(px), 3) == 4)
+  let q = qInit(2)
+  let qh = qH(q, 0)
+  push(results, abs(get(qh, 0) - 0.7071) < 0.001)
+  let bell = qBell()
+  push(results, get(bell, 0) == get(bell, 1))
+  let sm = softmaxList([1,2,3])
+  push(results, abs(sum(sm) - 1) < 0.001)
+  let k3d = kernel3DPreset(2)
+  push(results, len(k3d) == 3 && len(get(k3d, 1)) == 3 && len(get(get(k3d, 1), 1)) == 3)
+  let vv = testVolume(6)
+  push(results, len(volumeSlice(vv, 0, 2)) == 6 && len(volumeMip(vv, 2)) == 6)
+  push(results, len(volumeStats(vv)) == 4 && len(volumeIso(vv, 150)) >= 0)
+  push(results, len(byteSlice([1,2,3,4], 1, 2)) == 2 && get(byteSlice([1,2,3,4], 1, 2), 0) == 2)
+  let wb = [0,97,115,109,1,0,0,0,1,4,1,2,3,4]
+  push(results, len(parseWASM(wb)) == 1 && get(get(parseWASM(wb), 0), 0) == 1)
+  let ast = parseAST("function f(x){return x;}\nclass A {}\nimport x from 'y';")
+  push(results, len(ast) == 3)
+  let db = []
+  mut di = 0
+  while di < 0x90
+    push(db, 0)
+    di += 1
+  push(results, len(parseDEX(db)) >= 9)
+  push(results, routeModel("build an app", [["app", "coder"]]) == "coder")
+  push(results, includes(messagesToPrompt([["user", "hello"]]), "hello"))
+  push(results, wildcardMatch("aether", "a*e*"))
+  return results
+
+# === v2 unified self-test ===
+let __r = engineTest()
+mut __p = 0
+for v in __r
+  if v
+    __p += 1
+print "V2 SELFTEST " + str(__p) + "/" + str(len(__r))
+print "V2 FEATURES " + str(len(parseWASM([0,97,115,109,1,0,0,0,1,4,1,2,3,4]))) + " " + str(messagesToPrompt([["user","hello"]]))

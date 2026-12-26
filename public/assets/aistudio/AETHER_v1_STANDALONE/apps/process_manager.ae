@@ -1,0 +1,12 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# PROCESS MANAGER — Aether OS enhancement program
+# Lists and manages running processes
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn main() -> Int
+  print "═══ Process Manager ═══"
+  print "Process listing available via host engine bridge"
+  let count = len(engines())
+  print "Active engines: " ++ str(count)
+  print "Process Manager ready."
+  return 0

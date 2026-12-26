@@ -1,0 +1,15 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# WEB CLIENT — Aether OS enhancement program
+# Demonstrates web_fetch connector for HTTP requests
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn main() -> Int
+  print "═══ Web Client ═══"
+  let result = web_fetch("https://example.com")
+  print "Fetch result type: " ++ str(typeOf(result))
+  let url = get(result, "url")
+  print "URL: " ++ str(url)
+  let status = get(result, "status")
+  print "Status: " ++ str(status)
+  print "Web client complete."
+  return 0

@@ -1,0 +1,8 @@
+{
+  "name": "vhw01",
+  "description": "Pixel-superposition programming language, stacked transparent 3D screen substrate, inside-out causal execution engine, and time-machine debugger.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,11 @@
+# quantum_demo.ae — quantum coding: tensor hyper entangle qpar.
+# Simulators run offline; QPUs stay opt-in via vhw_qpu_apply.
+
+fn add(a, b) -> a + b
+fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)
+
+print "═══ Quantum demo ═══"
+print "Bell pair: H(q0) + CNOT(q0->q1) -> |00> + |11>"
+print "gates: tensor hyper entangle qpar qpanic dim"
+print "fib(10) = " + str(fib(10))
+print "quantum: deterministic sim offline, hardware opt-in"

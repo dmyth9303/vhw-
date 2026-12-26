@@ -1,0 +1,18 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SYSTEM MONITOR — Aether OS enhancement program
+# Displays comprehensive system and connector status
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn main() -> Int
+  print "═══ System Monitor ═══"
+  let cs = connectors_status()
+  print "VFS keys: " ++ str(get(cs, "vfs"))
+  print "Agents: " ++ str(get(get(cs, "agents"), "count"))
+  print "LLM provider: " ++ str(get(get(cs, "llm"), "provider"))
+  print "LLM model: " ++ str(get(get(cs, "llm"), "model"))
+  print "DB rows: " ++ str(get(get(cs, "db"), "rows"))
+  print "Project: " ++ str(get(get(cs, "project"), "name"))
+  print "PWA: " ++ str(get(get(cs, "pwa"), "registered"))
+  print "Emergence: " ++ str(get(get(cs, "emergence"), "score"))
+  print "System monitor complete."
+  return 0

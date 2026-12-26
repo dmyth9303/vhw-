@@ -1,0 +1,14 @@
+let d = put({}, "a", 1)
+let m = get(d, "missing")
+print "m=" + str(m)
+if m == "nil"
+  print "equals string nil"
+if m == nil
+  print "equals nil literal"
+if m == false
+  print "equals false"
+if m == 0
+  print "equals 0"
+if m == ""
+  print "equals empty string"
+print "type check: " + str(type(m))

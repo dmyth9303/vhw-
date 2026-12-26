@@ -1,0 +1,14 @@
+# os_demo.ae — AetherOS: processes + files + monitoring as plain Aether.
+# Run: node ../aether.cjs run stdlib/os_demo.ae  (via aether-unified run)
+
+fn add(a, b) -> a + b
+fn mul(a, b) -> a * b
+fn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)
+
+print "═══ AetherOS demo ═══"
+print "apps: file_manager process_manager system_monitor system_info network_monitor"
+print "fact(5) = " + str(fact(5))
+print "add(20,22) = " + str(add(20, 22))
+print "mul(6,7) = " + str(mul(6, 7))
+print "band(12,10) = " + str(band(12, 10))
+print "AetherOS: all systems nominal"

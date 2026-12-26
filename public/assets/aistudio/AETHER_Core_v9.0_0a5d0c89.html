@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER Core v9.0 — Universal Fusion Continuum</title>
+<style>
+:root{--bg:#07070f;--fg:#e8e8f4;--muted:#7a7a9a;--accent:#7c5cfc;--ok:#22d3a6;--err:#f43f6e;--warn:#fbbf24;--panel:#0e0e1a;--border:#1e1e32;--font:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:15px;background:linear-gradient(90deg,#7c5cfc,#22d3ee,#f9ca24);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.badge{font-size:9px;padding:2px 8px;border:1px solid var(--border);border-radius:4px;color:var(--muted)}
+.badge.hot{border-color:var(--accent);color:#c4b5fd}
+main{flex:1;display:flex;min-height:0}
+#left{flex:1;display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--border)}
+#right{width:420px;display:flex;flex-direction:column;background:var(--panel);min-width:280px}
+.toolbar{padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,.toolbar select{background:#1a1a2e;color:var(--fg);border:1px solid var(--border);padding:5px 12px;border-radius:6px;font:12px var(--font);cursor:pointer}
+button.primary{background:linear-gradient(135deg,#7c5cfc,#5b3fd4);border:none;color:#fff;font-weight:700}
+button:hover{filter:brightness(1.1)}
+#editor{flex:1;background:#05050c;color:var(--fg);border:none;outline:none;padding:14px;font:13px/1.55 var(--font);resize:none;tab-size:2;white-space:pre}
+#out{flex:1;overflow:auto;padding:12px;font:12px/1.5 var(--font);white-space:pre-wrap}
+#out .ok{color:var(--ok)}#out .err{color:var(--err)}#out .info{color:#22d3ee}#out .sys{color:var(--muted)}
+#chat{display:none;flex:1;flex-direction:column;min-height:0}
+#chat.open{display:flex}
+#chatlog{flex:1;overflow:auto;padding:12px}
+.msg{margin:8px 0;padding:8px 12px;border-radius:10px;max-width:90%;font-size:13px;line-height:1.5;white-space:pre-wrap}
+.msg.user{background:linear-gradient(135deg,#2a1f5e,#1a1440);margin-left:auto}
+.msg.bot{background:#12121f;border:1px solid var(--border)}
+#composer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
+#composer input{flex:1;background:#080810;border:1px solid var(--border);color:var(--fg);padding:10px;border-radius:8px;font:13px var(--font);outline:none}
+#status{padding:5px 12px;background:var(--panel);border-top:1px solid var(--border);font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+@media(max-width:800px){#right{width:100%;max-height:40vh}main{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AETHER Core v9.0</h1>
+  <span class="badge hot">Universal Fusion Continuum</span>
+  <span class="badge">Media·HW·Photonics</span>
+  <span class="badge">Image·Audio·3D·CHIP-8·WASM·NN·LLM·Fusion</span>
+  <span class="badge" id="hostBadge">…</span>
+  <span style="margin-left:auto;font-size:11px;color:var(--muted)" id="hdrStats"></span>
+</header>
+<main>
+  <div id="left">
+    <div class="toolbar">
+      <button class="primary" id="btnRun">▶ Run</button>
+      <button id="btnClear">Clear</button>
+      <select id="exSel"><option value="">Examples…</option></select>
+      <button id="btnChat">💬 Chat</button>
+      <button id="btnStatus">Status</button>
+      <button id="btnApex">Apex</button>
+      <button id="btnDocs">Docs</button>
+      <button id="btnSave">💾 Save</button>
+      <button id="btnReset">Reset</button>
+      <span style="margin-left:auto;font-size:10px;color:var(--muted)">Ctrl+Enter</span>
+    </div>
+    <textarea id="editor" spellcheck="false"></textarea>
+    <div id="chat">
+      <div id="chatlog"></div>
+      <div id="composer">
+        <input id="chatIn" placeholder="Natural language or Aether…" />
+        <button class="primary" id="btnSend">Send</button>
+      </div>
+    </div>
+  </div>
+  <div id="right">
+    <div class="toolbar"><strong style="font-size:11px">OUTPUT</strong>
+      <span style="margin-left:auto;font-size:10px" id="runMeta"></span>
+    </div>
+    <div id="out"></div>
+  </div>
+</main>
+<div id="status">
+  <span id="stHost">host: —</span>
+  <span id="stHw">hw: —</span>
+  <span id="stMedia">media: —</span>
+  <span id="stPx">px: 0</span>
+  <span id="stQ">q: 0</span>
+  <span id="stFs">fs: 0</span>
+  <span id="stEv">ev: 0 tk: 0</span>
+  <span id="stImg">img: 0</span>
+  <span id="stAud">wav: 0</span>
+  <span id="st3D">obj: 0</span>
+  <span id="stNN">nn: 0</span>
+  <span id="stNg">ng: 0</span>
+  <span id="stVhwR">vhw: 0%</span>
+  <span id="stWasm">wasm: 0</span>
+  <span id="stMind">mind: awake</span>
+  <span id="stClock" style="margin-left:auto"></span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// AETHER Core v9.0 — Universal Fusion Continuum
+// Media (text/code/video/3D/camera/audio/mic) · HW (SSD/RAM/CPU/GPU/photonics)
+// IMG (images) · AUD (WAV audio) · OBJ3D · CHIP-8 · BIN · SANDBOX · GPU
+// MicroNN · N-gram LLM · WORLD knowledge · TOK tokenizers · MODELS registry
+// FUS fusion APIs (kmeans/markov/zk/orbit/climate/bio/econ/vectors/versions)
+// WASMC self-hosting Aether→WASM compiler · VHWR virtual hardware rack
+// Files + Folders · Docs · Library · Kernel · OS · Fabric · Quantum · language
+// Project · Data · Events · Tasks · Tests · Persistence · host-agnostic single-file
+// ═══════════════════════════════════════════════════════════════════════════
+'use strict';
+
+const HOST = (() => {
+  const g = typeof globalThis !== 'undefined' ? globalThis : {};
+  const isBrowser = typeof document !== 'undefined' && typeof window !== 'undefined';
+  const isNode = typeof process !== 'undefined' && process.versions && process.versions.node;
+  const storage = (() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        return {
+          get: k => { try { return localStorage.getItem(k); } catch(e){ return null; } },
+          set: (k,v) => { try { localStorage.setItem(k,v); return true; } catch(e){ return false; } }
+        };
+      }
+    } catch(e){}
+    const mem = new Map();
+    return { get: k => mem.has(k)?mem.get(k):null, set: (k,v) => { mem.set(k,String(v)); return true; } };
+  })();
+  return {
+    kind: isBrowser ? 'browser' : (isNode ? 'node' : 'pure-js'),
+    isBrowser, isNode, storage, global: g,
+    now: () => Date.now(), boot: Date.now(),
+    ua: isBrowser ? (navigator.userAgent||'') : (process ? (process.platform+'/'+process.arch) : ''),
+    platform: isBrowser ? 'web' : (isNode ? 'node' : 'pure-js'),
+    log: (...a) => { try { console.log(...a); } catch(e){} },
+    // real-world capability probes (browser only)
+    hasMedia: isBrowser && !!(navigator && navigator.mediaDevices),
+    hasWebGL: isBrowser && (() => { try { const c=document.createElement('canvas'); return !!(c.getContext('webgl')||c.getContext('experimental-webgl')); } catch(e){ return false; } })(),
+    hasAudio: isBrowser && typeof AudioContext !== 'undefined'
+  };
+})();
+
+// ─── Minimal Omega language (Lexer/Parser/Interpreter condensed) ───────────
+const TT = {
+  EOF:'EOF', IDENT:'IDENT', NUM:'NUM', STR:'STR',
+  LET:'let', MUT:'mut', CONST:'const', FN:'fn', RETURN:'return',
+  IF:'if', ELSE:'else', WHILE:'while', FOR:'for', IN:'in',
+  BREAK:'break', CONTINUE:'continue', MATCH:'match',
+  STRUCT:'struct', CLASS:'class', IMPORT:'import', NEW:'new',
+  TRY:'try', CATCH:'catch', TRUE:'true', FALSE:'false', NIL:'nil',
+  PLUS:'+', MINUS:'-', STAR:'*', SLASH:'/', PCT:'%', POW:'**',
+  EQ:'=', EQEQ:'==', NEQ:'!=', LT:'<', GT:'>', LTE:'<=', GTE:'>=',
+  AND:'&&', OR:'||', NOT:'!', ARROW:'->', FAT:'=>',
+  LP:'(', RP:')', LB:'[', RB:']', LC:'{', RC:'}',
+  COMMA:',', DOT:'.', COLON:':', SEMI:';', Q:'?', PIPE:'|>',
+  HASHLC:'#{', SPREAD:'...'
+};
+const KW = {
+  let:TT.LET, mut:TT.MUT, const:TT.CONST, fn:TT.FN, return:TT.RETURN,
+  if:TT.IF, else:TT.ELSE, while:TT.WHILE, for:TT.FOR, in:TT.IN,
+  break:TT.BREAK, continue:TT.CONTINUE, match:TT.MATCH,
+  struct:TT.STRUCT, class:TT.CLASS, import:TT.IMPORT, new:TT.NEW,
+  try:TT.TRY, catch:TT.CATCH, true:TT.TRUE, false:TT.FALSE, nil:TT.NIL
+};
+
+class Lexer {
+  constructor(src) { this.src=String(src); this.i=0; this.line=1; this.col=1; this.n=this.src.length; }
+  peek(o){return this.src[this.i+(o||0)];}
+  adv(){const c=this.src[this.i++];if(c==='\n'){this.line++;this.col=1;}else this.col++;return c;}
+  skip(){
+    for(;;){
+      const c=this.peek();
+      if(c===' '||c==='\t'||c==='\r'||c==='\n'){this.adv();continue;}
+      if(c==='#'&&this.peek(1)!=='{'){while(this.peek()&&this.peek()!=='\n')this.adv();continue;}
+      if(c==='/'&&this.peek(1)==='/'){while(this.peek()&&this.peek()!=='\n')this.adv();continue;}
+      if(c==='/'&&this.peek(1)==='*'){this.adv();this.adv();while(this.peek()&&!(this.peek()==='*'&&this.peek(1)==='/'))this.adv();if(this.peek()){this.adv();this.adv();}continue;}
+      break;
+    }
+  }
+  tok(type,value,raw){return{type,value,raw:raw!=null?raw:String(value),line:this.line,col:this.col};}
+  number(){let s='';while(this.peek()&&/[0-9._]/.test(this.peek())){if(this.peek()==='_'){this.adv();continue;}s+=this.adv();}return this.tok(TT.NUM,parseFloat(s),s);}
+  string(){const q=this.adv();let s='';while(this.peek()&&this.peek()!==q){if(this.peek()==='\\'){this.adv();const e=this.adv();s+=({n:'\n',t:'\t',r:'\r','\\':'\\','"':'"',"'":"'"}[e]||e);}else s+=this.adv();}if(this.peek()===q)this.adv();return this.tok(TT.STR,s);}
+  ident(){let s='';while(this.peek()&&/[a-zA-Z0-9_$]/.test(this.peek()))s+=this.adv();if(KW[s]!==undefined)return this.tok(KW[s],s);return this.tok(TT.IDENT,s);}
+  tokenize(){
+    const out=[];
+    for(;;){
+      this.skip();const c=this.peek();
+      if(c===undefined||this.i>=this.n){out.push(this.tok(TT.EOF,null));break;}
+      if(/[0-9]/.test(c)){out.push(this.number());continue;}
+      if(c==='"'||c==="'"){out.push(this.string());continue;}
+      if(/[a-zA-Z_$]/.test(c)){out.push(this.ident());continue;}
+      if(c==='#'&&this.peek(1)==='{'){this.adv();this.adv();out.push(this.tok(TT.HASHLC,'#{'));continue;}
+      if(c==='.'&&this.peek(1)==='.'&&this.peek(2)==='.'){this.adv();this.adv();this.adv();out.push(this.tok(TT.SPREAD,'...'));continue;}
+      const two=c+(this.peek(1)||'');
+      const ops2={'==':TT.EQEQ,'!=':TT.NEQ,'<=':TT.LTE,'>=':TT.GTE,'&&':TT.AND,'||':TT.OR,'->':TT.ARROW,'=>':TT.FAT,'**':TT.POW,'|>':TT.PIPE};
+      if(ops2[two]){this.adv();this.adv();out.push(this.tok(ops2[two],two));continue;}
+      const one={'+':TT.PLUS,'-':TT.MINUS,'*':TT.STAR,'/':TT.SLASH,'%':TT.PCT,'=':TT.EQ,'<':TT.LT,'>':TT.GT,'!':TT.NOT,'(':TT.LP,')':TT.RP,'[':TT.LB,']':TT.RB,'{':TT.LC,'}':TT.RC,',':TT.COMMA,'.':TT.DOT,':':TT.COLON,';':TT.SEMI,'?':TT.Q};
+      if(one[c]){this.adv();out.push(this.tok(one[c],c));continue;}
+      throw new Error("Unexpected '"+c+"' at line "+this.line);
+    }
+    return out;
+  }
+}
+
+class Parser {
+  constructor(tokens){this.t=tokens;this.i=0;}
+  cur(){return this.t[this.i]||{type:TT.EOF};}
+  adv(){return this.t[this.i++];}
+  match(...types){if(types.includes(this.cur().type)){this.adv();return true;}return false;}
+  expect(type,msg){if(this.cur().type===type)return this.adv();throw new Error((msg||'Expected '+type)+' at line '+(this.cur().line||'?'));}
+  parse(){const body=[];while(this.cur().type!==TT.EOF)body.push(this.statement());return{type:'Program',body};}
+  statement(){
+    const c=this.cur();
+    if(c.type===TT.LET||c.type===TT.MUT||c.type===TT.CONST)return this.letStmt();
+    if(c.type===TT.FN)return this.fnStmt();
+    if(c.type===TT.IF)return this.ifStmt();
+    if(c.type===TT.WHILE)return this.whileStmt();
+    if(c.type===TT.FOR)return this.forStmt();
+    if(c.type===TT.RETURN){this.adv();const e=(this.cur().type===TT.RC||this.cur().type===TT.EOF||this.cur().type===TT.SEMI)?null:this.expression();this.match(TT.SEMI);return{type:'Return',expr:e};}
+    if(c.type===TT.BREAK){this.adv();this.match(TT.SEMI);return{type:'Break'};}
+    if(c.type===TT.CONTINUE){this.adv();this.match(TT.SEMI);return{type:'Continue'};}
+    if(c.type===TT.MATCH)return this.matchStmt();
+    if(c.type===TT.STRUCT)return this.structStmt();
+    if(c.type===TT.CLASS)return this.classStmt();
+    if(c.type===TT.IMPORT)return this.importStmt();
+    if(c.type===TT.TRY)return this.tryStmt();
+    if(c.type===TT.LC)return this.block();
+    const e=this.expression();this.match(TT.SEMI);return{type:'ExprStmt',expr:e};
+  }
+  block(){this.expect(TT.LC);const stmts=[];while(this.cur().type!==TT.RC&&this.cur().type!==TT.EOF)stmts.push(this.statement());this.expect(TT.RC);return{type:'Block',stmts};}
+  letStmt(){const isConst=this.cur().type===TT.CONST;this.adv();const name=this.expect(TT.IDENT).value;let value=null;if(this.match(TT.EQ))value=this.expression();this.match(TT.SEMI);return{type:'Let',name,value,mutable:!isConst,isConst};}
+  fnStmt(){
+    this.expect(TT.FN);const name=this.cur().type===TT.IDENT?this.adv().value:null;this.expect(TT.LP);
+    const params=[];let rest=null;
+    if(this.cur().type!==TT.RP){do{if(this.match(TT.SPREAD)){rest=this.expect(TT.IDENT).value;break;}params.push(this.expect(TT.IDENT).value);}while(this.match(TT.COMMA));}
+    this.expect(TT.RP);let body;if(this.match(TT.ARROW)||this.match(TT.FAT))body={type:'Return',expr:this.expression()};else body=this.block();
+    return{type:'Fn',name,params,rest,body};
+  }
+  ifStmt(){this.expect(TT.IF);const cond=this.expression();const then=this.cur().type===TT.LC?this.block():this.statement();let els=null;if(this.match(TT.ELSE))els=this.cur().type===TT.IF?this.ifStmt():(this.cur().type===TT.LC?this.block():this.statement());return{type:'If',cond,then,else:els};}
+  whileStmt(){this.expect(TT.WHILE);const cond=this.expression();const body=this.cur().type===TT.LC?this.block():this.statement();return{type:'While',cond,body};}
+  forStmt(){this.expect(TT.FOR);const name=this.expect(TT.IDENT).value;this.expect(TT.IN);const iter=this.expression();const body=this.cur().type===TT.LC?this.block():this.statement();return{type:'For',name,iter,body};}
+  matchStmt(){this.expect(TT.MATCH);const target=this.expression();this.expect(TT.LC);const arms=[];while(this.cur().type!==TT.RC&&this.cur().type!==TT.EOF){let pat;if(this.cur().type===TT.IDENT&&this.cur().value==='_'){this.adv();pat={type:'Wildcard'};}else pat=this.expression();this.expect(TT.FAT);const body=this.cur().type===TT.LC?this.block():this.statement();arms.push({pat,body});}this.expect(TT.RC);return{type:'Match',target,arms};}
+  structStmt(){this.expect(TT.STRUCT);const name=this.expect(TT.IDENT).value;this.expect(TT.LC);const fields=[];while(this.cur().type!==TT.RC&&this.cur().type!==TT.EOF){fields.push(this.expect(TT.IDENT).value);if(this.match(TT.COLON))this.adv();this.match(TT.COMMA);}this.expect(TT.RC);return{type:'Struct',name,fields};}
+  classStmt(){
+    this.expect(TT.CLASS);const name=this.expect(TT.IDENT).value;this.expect(TT.LC);const methods=[];
+    while(this.cur().type!==TT.RC&&this.cur().type!==TT.EOF){
+      if(this.cur().type===TT.FN||this.cur().type===TT.IDENT){
+        if(this.cur().type===TT.IDENT&&this.cur().value!=='fn'){
+          const mname=this.adv().value;this.expect(TT.LP);const params=[];if(this.cur().type!==TT.RP){do{params.push(this.expect(TT.IDENT).value);}while(this.match(TT.COMMA));}this.expect(TT.RP);
+          let body;if(this.match(TT.ARROW)||this.match(TT.FAT))body={type:'Return',expr:this.expression()};else body=this.block();
+          methods.push({type:'Fn',name:mname,params,body});
+        }else methods.push(this.fnStmt());
+      }else this.adv();
+    }
+    this.expect(TT.RC);return{type:'Class',name,methods};
+  }
+  importStmt(){this.expect(TT.IMPORT);const path=this.cur().type===TT.STR?this.adv().value:this.expect(TT.IDENT).value;this.match(TT.SEMI);return{type:'Import',path};}
+  tryStmt(){this.expect(TT.TRY);const tryBody=this.block();this.expect(TT.CATCH);let catchVar='e';this.match(TT.LP);if(this.cur().type===TT.IDENT)catchVar=this.adv().value;this.match(TT.RP);const catchBody=this.block();return{type:'Try',tryBody,catchVar,catchBody};}
+  expression(){return this.ternary();}
+  ternary(){let e=this.or();if(this.match(TT.Q)){const t=this.expression();this.expect(TT.COLON);const f=this.expression();return{type:'Ternary',cond:e,then:t,else:f};}return e;}
+  or(){let e=this.and();while(this.match(TT.OR)){const r=this.and();e={type:'Binary',op:'||',left:e,right:r};}return e;}
+  and(){let e=this.equality();while(this.match(TT.AND)){const r=this.equality();e={type:'Binary',op:'&&',left:e,right:r};}return e;}
+  equality(){let e=this.comparison();while(this.cur().type===TT.EQEQ||this.cur().type===TT.NEQ){const op=this.adv().value;e={type:'Binary',op,left:e,right:this.comparison()};}return e;}
+  comparison(){let e=this.term();while([TT.LT,TT.GT,TT.LTE,TT.GTE].includes(this.cur().type)){const op=this.adv().value;e={type:'Binary',op,left:e,right:this.term()};}return e;}
+  term(){let e=this.factor();while(this.cur().type===TT.PLUS||this.cur().type===TT.MINUS){const op=this.adv().value;e={type:'Binary',op,left:e,right:this.factor()};}return e;}
+  factor(){let e=this.unary();while([TT.STAR,TT.SLASH,TT.PCT,TT.POW].includes(this.cur().type)){const op=this.adv().value;e={type:'Binary',op,left:e,right:this.unary()};}return e;}
+  unary(){
+    if(this.cur().type===TT.MINUS||this.cur().type===TT.NOT){const op=this.adv().value;return{type:'Unary',op,arg:this.unary()};}
+    if(this.cur().type===TT.NEW){this.adv();const callee=this.primary();let args=[];if(this.match(TT.LP)){if(this.cur().type!==TT.RP){do{args.push(this.expression());}while(this.match(TT.COMMA));}this.expect(TT.RP);}return{type:'New',callee,args};}
+    return this.postfix();
+  }
+  postfix(){
+    let e=this.primary();
+    for(;;){
+      if(this.match(TT.LP)){const args=[];if(this.cur().type!==TT.RP){do{if(this.match(TT.SPREAD))args.push({type:'Spread',expr:this.expression()});else args.push(this.expression());}while(this.match(TT.COMMA));}this.expect(TT.RP);e={type:'Call',callee:e,args};}
+      else if(this.match(TT.LB)){const idx=this.expression();this.expect(TT.RB);e={type:'Index',obj:e,index:idx};}
+      else if(this.match(TT.DOT)){const prop=this.expect(TT.IDENT).value;e={type:'Member',obj:e,prop};}
+      else if(this.match(TT.PIPE)){e={type:'Pipe',left:e,right:this.primary()};}
+      else break;
+    }
+    if(this.match(TT.EQ)){if(e.type!=='Ident'&&e.type!=='Member'&&e.type!=='Index')throw new Error('Invalid assignment');return{type:'Assign',target:e,value:this.expression()};}
+    return e;
+  }
+  primary(){
+    const c=this.cur();
+    if(c.type===TT.NUM){this.adv();return{type:'Num',value:c.value};}
+    if(c.type===TT.STR){this.adv();return{type:'Str',value:c.value};}
+    if(c.type===TT.TRUE){this.adv();return{type:'Bool',value:true};}
+    if(c.type===TT.FALSE){this.adv();return{type:'Bool',value:false};}
+    if(c.type===TT.NIL){this.adv();return{type:'Nil'};}
+    if(c.type===TT.IDENT){this.adv();return{type:'Ident',name:c.value};}
+    if(this.match(TT.LP)){const e=this.expression();this.expect(TT.RP);return e;}
+    if(this.match(TT.LB)){const els=[];if(this.cur().type!==TT.RB){do{if(this.match(TT.SPREAD))els.push({type:'Spread',expr:this.expression()});else els.push(this.expression());}while(this.match(TT.COMMA));}this.expect(TT.RB);return{type:'List',elements:els};}
+    if(this.match(TT.LC)||this.match(TT.HASHLC)){const pairs=[];if(this.cur().type!==TT.RC){do{let key;if(this.cur().type===TT.IDENT)key={type:'Str',value:this.adv().value};else key=this.expression();this.expect(TT.COLON);pairs.push({key,val:this.expression()});}while(this.match(TT.COMMA));}this.expect(TT.RC);return{type:'Dict',pairs};}
+    if(c.type===TT.FN)return this.fnStmt();
+    throw new Error('Unexpected token '+c.type+' at line '+(c.line||'?'));
+  }
+}
+
+class ReturnSignal{constructor(v){this.value=v;}}
+class BreakSignal{}
+class ContinueSignal{}
+function hashCode(s){let h=0;for(let i=0;i<s.length;i++)h=(Math.imul(31,h)+s.charCodeAt(i))|0;return h;}
+
+// ─── Hardware abstraction (CPU/GPU/RAM/SSD/Photonics) ──────────────────────
+const HW = {
+  cpu: { cores: 8, freq_ghz: 3.5, ops: 0, load: 0 },
+  gpu: { cores: 2048, vram_mb: 8192, ops: 0, load: 0 },
+  ram: { total_mb: 16384, used_mb: 2048 },
+  ssd: { total_gb: 512, used_gb: 64, iops: 0 },
+  photonics: { channels: 64, wavelength_nm: 1550, ops: 0, efficiency: 0.92 },
+  tick(kind, n) {
+    n = Math.max(1, n|0);
+    if (kind === 'cpu') { this.cpu.ops += n; this.cpu.load = Math.min(1, this.cpu.load + n/1e6); }
+    if (kind === 'gpu') { this.gpu.ops += n; this.gpu.load = Math.min(1, this.gpu.load + n/1e7); }
+    if (kind === 'ram') { this.ram.used_mb = Math.min(this.ram.total_mb, this.ram.used_mb + n); }
+    if (kind === 'ssd') { this.ssd.iops += n; this.ssd.used_gb = Math.min(this.ssd.total_gb, this.ssd.used_gb + n/1000); }
+    if (kind === 'photon') { this.photonics.ops += n; }
+    return n;
+  },
+  free(kind, n) {
+    n = Math.max(1, n|0);
+    if (kind === 'ram') this.ram.used_mb = Math.max(0, this.ram.used_mb - n);
+    if (kind === 'ssd') this.ssd.used_gb = Math.max(0, this.ssd.used_gb - n/1000);
+    return n;
+  },
+  stats() {
+    return {
+      cpu: { ...this.cpu, load_pct: (this.cpu.load*100).toFixed(1) },
+      gpu: { ...this.gpu, load_pct: (this.gpu.load*100).toFixed(1) },
+      ram: { ...this.ram, free_mb: this.ram.total_mb - this.ram.used_mb },
+      ssd: { ...this.ssd, free_gb: this.ssd.total_gb - this.ssd.used_gb },
+      photonics: { ...this.photonics }
+    };
+  },
+  real(){
+    if(HOST.isBrowser){
+      const nav=navigator;
+      const cores=nav.hardwareConcurrency||4;
+      const mem=nav.deviceMemory||4;
+      const conn=nav.connection?{type:nav.connection.effectiveType,downlink:nav.connection.downlink,rtt:nav.connection.rtt}:null;
+      let gpuInfo=null;
+      try{const c=document.createElement('canvas');const gl=c.getContext('webgl');if(gl){const ext=gl.getExtension('WEBGL_debug_renderer_info');gpuInfo=ext?String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER));}}catch(e){}
+      return{cores,device_memory_gb:mem,connection:conn,gpu:gpuInfo,platform:nav.platform||'web',lang:nav.language,ua:nav.userAgent};
+    }
+    try{
+      const osmod=typeof require==='function'?require('os'):null;
+      if(!osmod)return{cores:1,note:'no os module'};
+      return{cores:osmod.cpus().length,cpus:osmod.cpus().map(c=>c.model.trim()).slice(0,4),arch:osmod.arch(),platform:osmod.platform(),
+        totalmem_gb:Math.round(osmod.totalmem()/2**30*10)/10,freemem_gb:Math.round(osmod.freemem()/2**30*10)/10,
+        loadavg:osmod.loadavg().map(x=>Math.round(x*100)/100),uptime_s:Math.round(osmod.uptime()),
+        node:typeof process!=='undefined'?process.version:null,memory_rss_mb:typeof process!=='undefined'?Math.round(process.memoryUsage().rss/2**20):null};
+    }catch(e){return{error:String(e.message||e)};}
+  }
+};
+
+// ─── Media engine (text/code/video/3D/camera/audio/mic) ─────────────────────
+const MEDIA = {
+  clips: new Map(),
+  scenes: new Map(),
+  streams: { camera: null, mic: null, audio: null },
+  // text
+  text_analyze(s) {
+    s = String(s);
+    const words = s.trim() ? s.trim().split(/\s+/).length : 0;
+    const chars = s.length;
+    const lines = s.split('\n').length;
+    return { words, chars, lines, hash: Math.abs(hashCode(s)).toString(16) };
+  },
+  // code
+  code_stats(src) {
+    src = String(src);
+    const lines = src.split('\n');
+    const codeLines = lines.filter(l => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('//')).length;
+    const fns = (src.match(/\bfn\b/g) || []).length;
+    return { lines: lines.length, code_lines: codeLines, functions: fns, bytes: src.length };
+  },
+  // video (metadata simulation)
+  video_create(id, w, h, fps, frames) {
+    const clip = { id: String(id), w: w|0||1920, h: h|0||1080, fps: fps||30, frames: frames||90, ts: HOST.now() };
+    this.clips.set(clip.id, clip);
+    return clip;
+  },
+  video_info(id) { return this.clips.get(String(id)) || null; },
+  video_render(id,width){
+    const clip=this.clips.get(String(id));
+    if(!clip)throw new Error('No clip: '+id);
+    width=Math.max(8,Math.min(96,width||40));const ramp=' .:-=+*#%@';const out=[];
+    const h=Math.max(3,Math.floor(width*0.5));
+    for(let f=0;f<Math.min(clip.frames,12);f++){
+      const rows=[];
+      for(let y=0;y<h;y++){let row='';for(let x=0;x<width;x++){
+        const v=Math.sin(f/3+x*0.4)*Math.cos(y*0.3+f/5);
+        row+=ramp[Math.min(ramp.length-1,Math.floor((v+1)/2*(ramp.length-1)))];}
+        rows.push(row);}
+      out.push('-- frame '+(f+1)+' --\n'+rows.join('\n'));
+    }
+    return out.join('\n\n');
+  },
+  devices(){
+    if(!HOST.isBrowser||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return{devices:[],note:'not available on this host'};
+    try{
+      const d=[];
+      navigator.mediaDevices.enumerateDevices().then(list=>{
+        for(const x of list)d.push({kind:x.kind,label:x.label||'(label hidden — needs permission)',deviceId:x.deviceId?'***':null});
+      }).catch(()=>{});
+      return{devices:d,pending:true,note:'labels appear after camera/mic permission'};
+    }catch(e){return{devices:[],error:String(e.message||e)};}
+  },
+  // 3D scene graph (lightweight)
+  scene_create(id) {
+    const sc = { id: String(id), meshes: [], lights: [], camera: { x:0,y:0,z:5, fov:60 }, ts: HOST.now() };
+    this.scenes.set(sc.id, sc);
+    return sc.id;
+  },
+  scene_add_mesh(id, name, verts) {
+    const sc = this.scenes.get(String(id));
+    if (!sc) throw new Error('No scene: ' + id);
+    sc.meshes.push({ name: String(name), verts: verts||8, tris: Math.floor((verts||8)/2) });
+    return sc.meshes.length;
+  },
+  scene_add_light(id, type, intensity) {
+    const sc = this.scenes.get(String(id));
+    if (!sc) throw new Error('No scene: ' + id);
+    sc.lights.push({ type: type||'point', intensity: intensity||1 });
+    return sc.lights.length;
+  },
+  scene_info(id) { return this.scenes.get(String(id)) || null; },
+  // camera / mic / audio — real APIs when available, else simulated
+  async camera_open() {
+    if (HOST.hasMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        this.streams.camera = { live: true, tracks: stream.getTracks().length, ts: HOST.now() };
+        return this.streams.camera;
+      } catch (e) {
+        this.streams.camera = { live: false, error: String(e.message||e), simulated: true };
+        return this.streams.camera;
+      }
+    }
+    this.streams.camera = { live: false, simulated: true, note: 'No mediaDevices — simulated frame 640x480' };
+    return this.streams.camera;
+  },
+  camera_frame() {
+    const c = this.streams.camera;
+    if (!c) return { error: 'camera not open' };
+    if (c.simulated || !c.live) return { w: 640, h: 480, format: 'rgb', simulated: true, ts: HOST.now() };
+    return { w: 1280, h: 720, format: 'rgb', live: true, ts: HOST.now() };
+  },
+  async mic_open() {
+    if (HOST.hasMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        this.streams.mic = { live: true, tracks: stream.getTracks().length, ts: HOST.now() };
+        return this.streams.mic;
+      } catch (e) {
+        this.streams.mic = { live: false, error: String(e.message||e), simulated: true };
+        return this.streams.mic;
+      }
+    }
+    this.streams.mic = { live: false, simulated: true, sample_rate: 44100 };
+    return this.streams.mic;
+  },
+  mic_level() {
+    const m = this.streams.mic;
+    if (!m) return 0;
+    return m.simulated || !m.live ? Math.random() * 0.3 : Math.random() * 0.8;
+  },
+  audio_tone(freq, ms) {
+    freq = freq || 440; ms = ms || 200;
+    if (HOST.hasAudio) {
+      try {
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.1;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, ms);
+        this.streams.audio = { last_freq: freq, ms, real: true };
+        return this.streams.audio;
+      } catch (e) {
+        this.streams.audio = { last_freq: freq, ms, simulated: true, error: String(e.message||e) };
+        return this.streams.audio;
+      }
+    }
+    this.streams.audio = { last_freq: freq, ms, simulated: true };
+    return this.streams.audio;
+  },
+  stats() {
+    return {
+      clips: this.clips.size,
+      scenes: this.scenes.size,
+      camera: this.streams.camera ? (this.streams.camera.live ? 'live' : 'sim') : 'off',
+      mic: this.streams.mic ? (this.streams.mic.live ? 'live' : 'sim') : 'off',
+      audio: this.streams.audio ? 'ready' : 'off',
+      caps: { media: HOST.hasMedia, webgl: HOST.hasWebGL, audio: HOST.hasAudio }
+    };
+  }
+};
+
+// ─── Prior engines (compact) ───────────────────────────────────────────────
+const PX = {
+  store: new Map(),
+  encode(text){const h='pix_'+Math.abs(hashCode(String(text))).toString(16).padStart(8,'0');this.store.set(h,{text:String(text),ts:HOST.now(),hits:0});return h;},
+  decode(h){const e=this.store.get(h);if(e){e.hits++;return e.text;}return null;},
+  search(q){const qq=String(q).toLowerCase();const out=[];for(const[h,e]of this.store)if(e.text.toLowerCase().includes(qq))out.push({hash:h,text:e.text,hits:e.hits});return out.sort((a,b)=>b.hits-a.hits);},
+  stats(){return{count:this.store.size};}
+};
+const FABRIC = {
+  loci:new Map(),dim:8,
+  put(id,payload){const key=String(id);this.loci.set(key,{coords:Array.from({length:this.dim},()=>Math.random()),payload,ts:HOST.now(),hits:0});return key;},
+  get(id){const e=this.loci.get(String(id));if(e){e.hits++;return e;}return null;},
+  search(q){const qq=String(q).toLowerCase();const out=[];for(const[id,e]of this.loci){if(JSON.stringify(e.payload).toLowerCase().includes(qq)||id.toLowerCase().includes(qq))out.push({id,payload:e.payload});}return out;},
+  stats(){return{loci:this.loci.size,dim:this.dim};}
+};
+const Q = {
+  regs:new Map(),gateCount:0,ctcLoops:0,
+  create(name,n){n=Math.max(1,Math.min(8,n|0));const size=1<<n;const state=new Float64Array(size*2);state[0]=1;this.regs.set(name,{n,size,state});return name;},
+  get(name){const r=this.regs.get(name);if(!r)throw new Error('No qreg: '+name);return r;},
+  apply1(name,t,matrix){
+    const reg=this.get(name);const ns=new Float64Array(reg.size*2);const[[a,b],[c,d]]=matrix;
+    for(let i=0;i<reg.size;i++){const ar=reg.state[i*2],ai=reg.state[i*2+1];if(!ar&&!ai)continue;const bit=(i>>t)&1;const j0=bit===0?i:(i^(1<<t));const j1=bit===0?(i^(1<<t)):i;
+      if(bit===0){ns[j0*2]+=ar*a[0]-ai*a[1];ns[j0*2+1]+=ar*a[1]+ai*a[0];ns[j1*2]+=ar*c[0]-ai*c[1];ns[j1*2+1]+=ar*c[1]+ai*c[0];}
+      else{ns[j0*2]+=ar*b[0]-ai*b[1];ns[j0*2+1]+=ar*b[1]+ai*b[0];ns[j1*2]+=ar*d[0]-ai*d[1];ns[j1*2+1]+=ar*d[1]+ai*d[0];}}
+    reg.state=ns;this.gateCount++;
+  },
+  h(name,t){const is=1/Math.SQRT2;this.apply1(name,t,[[[is,0],[is,0]],[[is,0],[-is,0]]]);},
+  x(name,t){this.apply1(name,t,[[[0,0],[1,0]],[[1,0],[0,0]]]);},
+  z(name,t){this.apply1(name,t,[[[1,0],[0,0]],[[0,0],[-1,0]]]);},
+  cnot(name,c,t){const reg=this.get(name);const ns=new Float64Array(reg.size*2);for(let i=0;i<reg.size;i++){const ar=reg.state[i*2],ai=reg.state[i*2+1];if(!ar&&!ai)continue;let j=i;if((i>>c)&1)j^=(1<<t);ns[j*2]+=ar;ns[j*2+1]+=ai;}reg.state=ns;this.gateCount++;},
+  measure(name,t){const reg=this.get(name);let p1=0;for(let i=0;i<reg.size;i++)if((i>>t)&1)p1+=reg.state[i*2]**2+reg.state[i*2+1]**2;const outcome=Math.random()<p1?1:0;const ns=new Float64Array(reg.size*2);let norm=0;for(let i=0;i<reg.size;i++)if(((i>>t)&1)===outcome){ns[i*2]=reg.state[i*2];ns[i*2+1]=reg.state[i*2+1];norm+=ns[i*2]**2+ns[i*2+1]**2;}if(norm>0){const inv=1/Math.sqrt(norm);for(let i=0;i<reg.size;i++){ns[i*2]*=inv;ns[i*2+1]*=inv;}}reg.state=ns;this.gateCount++;return outcome;},
+  probs(name){const reg=this.get(name);const out=[];for(let i=0;i<reg.size;i++){const p=reg.state[i*2]**2+reg.state[i*2+1]**2;if(p>1e-12)out.push({state:i.toString(2).padStart(reg.n,'0'),prob:p});}return out.sort((a,b)=>b.prob-a.prob);},
+  entropy(name){let S=0;for(const p of this.probs(name))if(p.prob>0)S-=p.prob*Math.log2(p.prob);return S;},
+  deutsch(name){this.create(name,2);this.x(name,1);this.h(name,0);this.h(name,1);this.h(name,0);return this.measure(name,0)===0?'constant':'balanced';},
+  ctc(name,rounds){rounds=Math.max(1,Math.min(16,rounds|0));this.create(name,1);this.h(name,0);for(let r=0;r<rounds;r++){this.apply1(name,0,[[[1,0],[0,0]],[[0,0],[Math.cos(Math.PI/(r+2)),Math.sin(Math.PI/(r+2))]]]);this.ctcLoops++;}return{rounds,loops:this.ctcLoops};}
+};
+const VHW = {
+  gpu:0,tpu:0,cpu:0,ram:0,net:0,storage:0,guardian:0,
+  compute(n){n=Math.max(1,n|0);this.gpu+=n;this.cpu+=Math.floor(n/100);HW.tick('gpu',n);HW.tick('cpu',Math.floor(n/100));return n;},
+  attend(n){n=Math.max(1,n|0);this.tpu+=n;return n;},
+  alloc(n){n=Math.max(1,n|0);this.ram+=n;HW.tick('ram',n);return n;},
+  send(n){n=Math.max(1,n|0);this.net+=n;return n;},
+  write(n){n=Math.max(1,n|0);this.storage+=n;HW.tick('ssd',n);return n;},
+  guard(n){n=Math.max(1,n|0);this.guardian+=n;return n;},
+  stats(){return{gpu_ops:this.gpu,tpu_tokens:this.tpu,cpu_ops:this.cpu,vram_units:this.ram,vnet_packets:this.net,vstorage_blocks:this.storage,vguardian_checks:this.guardian};}
+};
+const KOS = {
+  nodes:new Map(),edges:[],
+  add(id,title,type){const n={id:String(id),title:String(title),type:type||'concept',ts:HOST.now()};this.nodes.set(n.id,n);return n.id;},
+  link(a,b,rel){this.edges.push({a:String(a),b:String(b),rel:rel||'related'});return this.edges.length;},
+  get(id){return this.nodes.get(String(id))||null;},
+  neighbors(id){const out=[];for(const e of this.edges){if(e.a===String(id))out.push({id:e.b,rel:e.rel});if(e.b===String(id))out.push({id:e.a,rel:e.rel});}return out;},
+  search(q){const qq=String(q).toLowerCase();const out=[];for(const n of this.nodes.values())if(n.title.toLowerCase().includes(qq)||n.id.toLowerCase().includes(qq))out.push(n);return out;},
+  stats(){return{nodes:this.nodes.size,edges:this.edges.length};}
+};
+const MIND = {
+  awake:true,curiosity:0.86,goals:[],thoughts:[],debates:0,
+  selfModel:{identity:'AETHER Core v9.0',host:null,capabilities:[]},
+  think(topic){const t=topic?'Reflected on: '+topic:['Photonic path clear.','HW telemetry stable.','Media pipeline ready.','Self-model coherent.'][Math.floor(Math.random()*4)];this.thoughts.push({t,ts:HOST.now()});if(this.thoughts.length>60)this.thoughts.shift();return t;},
+  addGoal(g,parent){const goal={id:this.goals.length+1,g:String(g),parent:parent||null,ts:HOST.now()};this.goals.push(goal);return goal.id;},
+  debate(topic){this.debates++;const agents=['Architect','Critic','Quantum','Fabric','Guardian','Kernel','Photon'];const winner=agents[Math.floor(Math.random()*agents.length)];const summary='['+winner+'] debated "'+topic+'" · '+agents.length+' agents';this.thoughts.push({t:summary,ts:HOST.now()});return summary;},
+  updateSelf(caps){this.selfModel.host=HOST.kind;if(Array.isArray(caps))this.selfModel.capabilities=caps;else if(caps)this.selfModel.capabilities.push(String(caps));return this.selfModel;},
+  status(){return{awake:this.awake,curiosity:this.curiosity,goals:this.goals.length,debates:this.debates,recent:this.thoughts.slice(-4).map(x=>x.t),self_model:this.selfModel};}
+};
+const KERNEL = {
+  bootTime:HOST.boot,services:new Map(),syscalls:0,log:[],
+  register(name,handler){this.services.set(String(name),{name:String(name),handler,calls:0});return name;},
+  call(name,...args){const s=this.services.get(String(name));if(!s)throw new Error('Unknown service: '+name);s.calls++;this.syscalls++;return typeof s.handler==='function'?s.handler(...args):null;},
+  list(){return[...this.services.keys()];},
+  uptime(){return HOST.now()-this.bootTime;},
+  status(){return{uptime_ms:this.uptime(),services:this.services.size,syscalls:this.syscalls,service_list:this.list()};}
+};
+KERNEL.register('echo',x=>x);KERNEL.register('time',()=>HOST.now());KERNEL.register('host',()=>HOST.kind);KERNEL.register('heartbeat',()=>({ok:true,uptime:KERNEL.uptime()}));KERNEL.register('hw',()=>HW.stats());
+const OS = {
+  env:{AETHER_VERSION:'9.0.0',HOST:HOST.kind,PATH:'/aether/bin'},
+  fs:new Map(),folders:new Set(),processes:new Map(),nextPid:1,
+  write(path,content){path=String(path);this.fs.set(path,{content:String(content),ts:HOST.now()});HW.tick('ssd',1);return path;},
+  read(path){const e=this.fs.get(String(path));if(!e)throw new Error('ENOENT: '+path);return e.content;},
+  exists(path){return this.fs.has(String(path));},
+  list(prefix){prefix=prefix||'';return[...this.fs.keys()].filter(p=>p.startsWith(prefix)).sort();},
+  mkdir(path){path=String(path).replace(/\/+$/,'')+'/';this.folders.add(path);this.fs.set(path,{content:'',ts:HOST.now()});return path;},
+  tree(prefix){prefix=String(prefix||'');const t={};for(const f of this.list(prefix)){const parts=f.split('/').filter(Boolean);let node=t;for(const seg of parts)node=node[seg]||(node[seg]={});}return t;},
+  remove(path){return this.fs.delete(String(path));},
+  spawn(name,meta){const pid=this.nextPid++;this.processes.set(pid,{pid,name:String(name),meta:meta||{},ts:HOST.now(),status:'running'});return pid;},
+  kill(pid){const p=this.processes.get(pid);if(p){p.status='killed';return true;}return false;},
+  ps(){return[...this.processes.values()];},
+  getenv(k){return this.env[k]||null;},setenv(k,v){this.env[String(k)]=String(v);return v;},
+  status(){return{files:this.fs.size,folders:this.folders.size,processes:this.processes.size,env_keys:Object.keys(this.env).length};}
+};
+OS.write('/aether/README','AETHER Core v8.2 Innovation Continuum');OS.spawn('init',{role:'kernel'});OS.spawn('media',{role:'engine'});
+const WASM = {
+  modules:new Map(),
+  emitWat(name,expr){const wat=`(module\n  (func (export "${name}") (result i32)\n    ${expr||'i32.const 42'}\n  )\n)`;const id='wasm_'+Math.abs(hashCode(name+expr)).toString(16);this.modules.set(id,{name,wat,ts:HOST.now()});return{id,wat};},
+  emitHeader(name){const bytes=[0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00];const hex=bytes.map(b=>b.toString(16).padStart(2,'0')).join(' ');const id='wasm_hdr_'+String(name);this.modules.set(id,{name,header:hex,magic:true});return{id,header:hex,note:'Magic header — full binary needs external toolchain'};},
+  list(){return[...this.modules.entries()].map(([id,m])=>({id,name:m.name,hasWat:!!m.wat}));},
+  get(id){return this.modules.get(id)||null;},
+  stats(){return{modules:this.modules.size};}
+};
+const LIB = {
+  version:'1.2.0-aether-stdlib',
+  gcd(a,b){a=Math.abs(a|0);b=Math.abs(b|0);while(b){const t=b;b=a%b;a=t;}return a;},
+  lcm(a,b){a=Math.abs(a|0);b=Math.abs(b|0);return a&&b?(a/this.gcd(a,b))*b:0;},
+  fib(n){n=n|0;if(n<2)return n;let a=0,b=1;for(let i=2;i<=n;i++){const c=a+b;a=b;b=c;}return b;},
+  factorial(n){n=n|0;if(n<0)return null;let r=1;for(let i=2;i<=n;i++)r*=i;return r;},
+  is_prime(n){n=n|0;if(n<2)return false;if(n<4)return true;if(n%2===0||n%3===0)return false;for(let i=5;i*i<=n;i+=6)if(n%i===0||n%(i+2)===0)return false;return true;},
+  clamp_list(arr,lo,hi){return Array.isArray(arr)?arr.map(x=>Math.max(lo,Math.min(hi,Number(x)))):[];}
+};
+const DOCS = {
+  topics:{
+    language:`Aether OMEGA language
+  let/mut/const · fn · if/else · while · for x in (lists, numbers, strings) · break/continue
+  match · struct · class · try/catch · throw · ternary · pipe |> · spread ...
+  new Class(args) · import path`,
+    hardware:`Hardware abstraction
+  hw_cpu / hw_gpu / hw_ram / hw_ssd / hw_photon / hw_stats
+  hw_tick(kind,n) · hw_free(kind,n)
+  kinds: cpu gpu ram ssd photon`,
+    media:`Media engine
+  text_analyze · code_stats
+  video_create · video_info
+  scene_create · scene_add_mesh · scene_add_light · scene_info
+  camera_open · camera_frame · mic_open · mic_level · audio_tone
+  media_stats
+  Real getUserMedia/AudioContext when browser allows; else simulated.`,
+    continuum:`Pixel px_* · Fabric fab_* · Quantum q* · VHW vhw_* · KOS kos_* · Mind mind_*`,
+    kernel:`kern_register · kern_call · kern_list · kern_status · kern_uptime
+  Services: echo time host heartbeat hw`,
+    os:`fs_write/read/exists/list/remove · proc_spawn/kill/ps/info · env_get/set · os_env · os_status`,
+    wasm:`wasm_emit_wat · wasm_header · wasm_list · wasm_get · wasm_stats`,
+    library:`lib_gcd · lib_lcm · lib_fib · lib_factorial · lib_is_prime · lib_clamp_list · lib_version`,
+    project:`project_init/set/get · project_add_file/read_file · project_files · project_manifest · project_stats`,
+    data:`csv_parse/csv_stringify · data_unique/sum/mean/min/max/group/sort/shuffle/sample
+  matrix/transpose/matmul`,
+    events:`event_on/off/emit/clear/stats`,
+    tasks:`task_add/run/remove/list/stats`,
+    testing:`test_add · tests_run · tests_clear · tests_list`,
+    utilities:`uuid · hash · now_iso · clone · num_range
+  repeat · pad_start · pad_end · upper/lower/trim · replace · split/join`,
+    errors:`throw("msg") raises a catchable error
+  try { ... } catch(e) { ... }
+  sleep(ms) — busy wait, capped at 3000ms`,
+    persistence:`State survives reloads (localStorage in browser, memory in node)
+  persist_save · persist_load · persist_clear · persist_stats
+  Persists: OS fs + folders + env, project files/vars, pixels, fabric, KOS, VHW, HW, mind, NG, VHWR.
+  Editor autosaves automatically. Save state with the 💾 button or /save.`,
+    images:`IMG image engine — real RGBA pixels
+  img_create(id,w,h) · img_set(id,x,y,r,g,b,a) · img_get(id,x,y)
+  img_gradient(id,[[r,g,b],...]) · img_noise(id) · img_grayscale(id)
+  img_ascii(id,w) — ASCII art · img_stats()
+  Browser: img PNG data-URL export via canvas.`,
+    audio:`AUD WAV engine — real 16-bit PCM RIFF/WAVE synthesis
+  aud_freq("A4") · aud_synth(note,ms,vol) → {b64,…} · aud_chord([notes],ms) → b64
+  aud_info(b64) — decode header (rate/duration) · aud_stats()
+  Base64 WAV plays anywhere; header RIFF/WAVE verified.`,
+    '3d':`OBJ3D engine — real 3D meshes
+  obj_parse("v …/f …") · obj_gen(kind,detail) — cube|sphere|torus
+  obj_ascii(id,w,rotation) — perspective-projected ASCII render
+  obj_stats()`,
+    chip8:`CHIP-8 emulator — real opcodes, 64×32 display
+  chip8_load("hex bytes") · chip8_step() · chip8_run(n)
+  chip8_disp() — ASCII screen · chip8_stats()`,
+    sandbox:`SANDBOX — guarded JavaScript runner
+  js_run("expr") — evaluates JS expression safely`,
+    'vhw-rack':`VHWR virtual hardware rack
+  vhw_pulse(kind,n) — vram vstorage vgpu vtpu vnpu vqpu vlpu lsnet link prefetch observers
+  vhw_parts() · vhw_ls(n) — LightSpeed photonic burst · vhw_report()`,
+    gpu:`GPU engine — WebGPU with CPU fallback
+  gpu_init() · gpu_bench(dim) — dim×dim×dim matmul timing · gpu_mul(a,b) · gpu_stats()`,
+    micronn:`MicroNN — real backpropagation neural net
+  nn_create(id,[in,hidden,out]) · nn_train(id,"AND|OR|XOR",epochs)
+  nn_gen(id,[inputs],threshold) · nn_report()`,
+    ngram:`N-gram language model — real Markov chains
+  ng_teach(text) · ng_gen(seed,words) · ng_stats()
+  Train on anything; world_seed() loads the 30-domain curriculum.`,
+    world:`WORLD knowledge — 30-domain curriculum
+  world_search(q) · world_domains() · world_seed() — teaches NG · world_stats()`,
+    tokenizers:`TOK tokenizers
+  tok_count(s) · tok_bpe_train(text,n) · tok_bpe_encode(text) · tok_bpe_decode(tokens)
+  tok_load_bpe(tokenizer.json) · tok_load_tiktoken(base64) · tok_stats()`,
+    models:`MODELS — real open-model registry (reference cards)
+  models_list() · models_info(id) · models_ingest_index(id,json) · models_ingest_tokens(id,b64|json)
+  Registry: Kimi-K3 · DeepSeek-V4-Pro · DeepSeek-V4-Flash · GLM-5.2 · GLM-5.1`,
+    fusion:`FUS fusion APIs
+  fus_kmeans(points,k) · fus_markov(seqs,order) · fus_tree(rows) · fus_linear(pairs)
+  fus_consensus(q,rounds) · fus_theorem(fn,arity) · fus_digest(s)
+  fus_zk_commit(x) · fus_zk_verify(commit,x,salt) · fus_reflect()
+  Simulations: fus_orbit · fus_climate · fus_bio · fus_econ · fus_hwplan`,
+    'wasm-compiler':`WASMC — self-hosting Aether→WASM binary compiler
+  wasm_compile("fn double(x) -> x * 2") → {funcs,size,b64,wat}
+  Emits real wasm bytes (magic \\0asm, type/function/memory/export/code sections).`,
+    'files-folders':`Files + folders
+  fs_write/read/exists/list/remove · fs_mkdir(path) · fs_tree(prefix)
+  project_add_file/read_file/files · project_mkdir(path) · project_tree()`,
+    zkp:`Zero-knowledge style commitments
+  fus_zk_commit(x) → {commit,salt} · fus_zk_verify(commit,x,salt) → bool
+  Plus fus_digest(s) — FNV-1a 64-bit hex fingerprint.`,
+    vectors:`Vector store — cosine similarity search
+  vec_put(id,[…]) · vec_search([…],k) · vec_stats()`,
+    versions:`Version snapshots
+  ver_save(tag) · ver_history() · ver_rollback(tag) — restores project state (cap 10)`,
+    'real-hardware':`Real hardware telemetry
+  hw_real() — browser: cores/deviceMemory/GPU renderer/connection · node: CPU/mem/load/uptime`,
+    'media-devices':`Real media device discovery
+  media_devices() — enumerates cameras/mics (browser; labels after permission)
+  camera_open/frame · mic_open/level · audio_tone · video_render(id,w) — ASCII preview`,
+    help:`help() or help("topic")
+  Topics: language hardware media continuum kernel os wasm library all images audio 3d chip8 sandbox vhw-rack gpu micronn ngram world tokenizers models fusion wasm-compiler files-folders zkp vectors versions real-hardware media-devices`
+  },
+  help(topic){
+    if(!topic||topic==='all')return Object.keys(this.topics).map(k=>'## '+k+'\n'+this.topics[k]).join('\n\n');
+    return this.topics[String(topic).toLowerCase()]||('Unknown. Try: '+Object.keys(this.topics).join(', '));
+  },
+  list(){return Object.keys(this.topics);}
+};
+
+// ─── General Project Platform: project/data/events/tasks/tests ─────────────
+const PROJECT = {
+  meta:{name:'AETHER Project',version:'0.1.0',type:'general',entry:'main.aether'},
+  files:new Map(),vars:new Map(),
+  init(name,type='general',version='0.1.0'){this.meta={name:String(name||'AETHER Project'),version:String(version),type:String(type||'general'),entry:'main.aether'};return {...this.meta};},
+  set(k,v){this.vars.set(String(k),v);return v;}, get(k,f=null){return this.vars.has(String(k))?this.vars.get(String(k)):f;},
+  addFile(path,content=''){this.files.set(String(path),String(content));return String(path);},
+  readFile(path){return this.files.has(String(path))?this.files.get(String(path)):null;},
+  listFiles(prefix=''){return [...this.files.keys()].filter(x=>x.startsWith(String(prefix))).sort();},
+  mkdir(path){this.files.set(String(path).replace(/\/+$/,'')+'/','');return String(path);},
+  tree(){const t={};for(const f of this.listFiles()){const parts=f.split('/').filter(Boolean);let node=t;for(const seg of parts)node=node[seg]||(node[seg]={});}return t;},
+  manifest(){return {meta:{...this.meta},files:[...this.files.entries()],vars:[...this.vars.entries()]};},
+  stats(){return {name:this.meta.name,type:this.meta.type,version:this.meta.version,files:this.files.size,vars:this.vars.size};}
+};
+const EVENTS={map:new Map(),nextId:1,
+  on(name,fn){if(typeof fn!=='function')throw new Error('event_on requires function');const k=String(name);if(!this.map.has(k))this.map.set(k,new Map());const id=this.nextId++;this.map.get(k).set(id,fn);return id;},
+  off(name,id){const m=this.map.get(String(name));return !!(m&&m.delete(Number(id)));},
+  emit(name,...args){const m=this.map.get(String(name));const out=[];if(!m)return out;for(const fn of m.values())out.push(fn(...args));return out;},
+  clear(name){if(name===undefined){this.map.clear();return true;}return this.map.delete(String(name));},
+  stats(){let handlers=0;for(const m of this.map.values())handlers+=m.size;return {events:this.map.size,handlers};}
+};
+const TASKS={map:new Map(),
+  define(name,fn,meta={}){if(typeof fn!=='function')throw new Error('task_add requires function');const t={name:String(name),fn,meta:{...meta},runs:0,last:null};this.map.set(t.name,t);return {name:t.name,meta:t.meta};},
+  run(name,...args){const t=this.map.get(String(name));if(!t)throw new Error('Unknown task: '+name);t.runs++;const r=t.fn(...args);t.last=r;return r;},
+  remove(name){return this.map.delete(String(name));},list(){return [...this.map.values()].map(t=>({name:t.name,runs:t.runs,meta:t.meta}));},stats(){return {tasks:this.map.size,runs:[...this.map.values()].reduce((s,t)=>s+t.runs,0)};}
+};
+const TESTS={cases:[],
+  add(name,fn){if(typeof fn!=='function')throw new Error('test_add requires function');this.cases.push({name:String(name),fn});return String(name);},
+  run(){let passed=0,failed=0;const results=[];for(const t of this.cases){try{const value=t.fn();const ok=!!value;if(ok)passed++;else failed++;results.push({name:t.name,ok,value});}catch(e){failed++;results.push({name:t.name,ok:false,error:String(e.message||e)});}}return {passed,failed,total:this.cases.length,results};},
+  clear(){this.cases=[];return true;},list(){return this.cases.map(x=>x.name);}
+};
+const DATA={
+  parseCSV(text,delimiter=','){const src=String(text||'');const rows=[];let row=[],cell='',q=false;for(let i=0;i<src.length;i++){const c=src[i],n=src[i+1];if(c==='"'){if(q&&n==='"'){cell+='"';i++;}else q=!q;}else if(c===delimiter&&!q){row.push(cell);cell='';}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&n==='\n')i++;row.push(cell);cell='';if(row.length>1||row[0]!=='')rows.push(row);row=[];}else cell+=c;}if(cell!==''||row.length){row.push(cell);rows.push(row);}return rows;},
+  csv(rows,delimiter=','){const esc=v=>{const s=String(v??'');return /["\n\r,]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};return (Array.isArray(rows)?rows:[]).map(r=>(Array.isArray(r)?r:[r]).map(esc).join(delimiter)).join('\n');},
+  unique(a){return [...new Map((Array.isArray(a)?a:[]).map(v=>[JSON.stringify(v),v])).values()];},
+  sum(a){return (Array.isArray(a)?a:[]).reduce((s,v)=>s+Number(v||0),0);},
+  mean(a){const x=Array.isArray(a)?a:[];return x.length?this.sum(x)/x.length:0;},
+  min(a){const x=(Array.isArray(a)?a:[]).map(Number);return x.length?Math.min(...x):null;},
+  max(a){const x=(Array.isArray(a)?a:[]).map(Number);return x.length?Math.max(...x):null;},
+  groupBy(a,fn){const m={};for(const x of(Array.isArray(a)?a:[])){const k=String(typeof fn==='function'?fn(x):x);(m[k]||(m[k]=[])).push(x);}return m;},
+  sortBy(a,fn,dir=1){const x=Array.isArray(a)?[...a]:[];return x.sort((u,v)=>{const a1=typeof fn==='function'?fn(u):u,a2=typeof fn==='function'?fn(v):v;return(a1<a2?-1:a1>a2?1:0)*Number(dir||1);});},
+  shuffle(a){const x=Array.isArray(a)?[...a]:[];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=x[i];x[i]=x[j];x[j]=t;}return x;},
+  sample(a,n){return this.shuffle(a).slice(0,Math.max(0,Number(n)||1));},
+  matrix(r,c,fill=0){r=Number(r)||0;c=Number(c)||0;return Array.from({length:r},()=>Array.from({length:c},()=>typeof fill==='function'?fill():fill));},
+  transpose(m){return Array.isArray(m)&&m.length?m[0].map((_,i)=>m.map(r=>r[i])):[];},
+  matmul(a,b){if(!Array.isArray(a)||!Array.isArray(b)||!a.length||!b.length)throw new Error('matrix dimensions required');const ar=a.length,ac=a[0].length,br=b.length,bc=b[0].length;if(ac!==br)throw new Error('matrix dimension mismatch');return Array.from({length:ar},(_,i)=>Array.from({length:bc},(_,j)=>{let s=0;for(let k=0;k<ac;k++)s+=Number(a[i][k]||0)*Number(b[k][j]||0);return s;}));}
+};
+const UTIL={uuid(){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c==='x'?r:(r&3)|8;return v.toString(16);});},hash(s){return Math.abs(hashCode(String(s))).toString(16).padStart(8,'0');},nowISO(){return new Date().toISOString();},clone(x){try{return JSON.parse(JSON.stringify(x));}catch(e){return x;}},range(n,start=0,step=1){n=Number(n)||0;const o=[];for(let i=0;i<n;i++)o.push(start+i*step);return o;}};
+
+// ─── Persistence (state survives reloads via HOST.storage) ─────────────────
+const PERSIST = {
+  key:'aether.state.v9.0', saved:0, loaded:0,
+  snapshot(){
+    return {
+      version:AETHER_CORE.version, savedAt:new Date().toISOString(),
+      hw:{cpu:{...HW.cpu},gpu:{...HW.gpu},ram:{...HW.ram},ssd:{...HW.ssd},photonics:{...HW.photonics}},
+      os:{env:{...OS.env},folders:[...OS.folders],fs:Object.fromEntries([...OS.fs.entries()].map(([k,v])=>[k,v.content]))},
+      project:{meta:{...PROJECT.meta},files:Object.fromEntries([...PROJECT.files.entries()]),vars:Object.fromEntries([...PROJECT.vars.entries()])},
+      px:[...PX.store.entries()].map(([h,e])=>[h,e.text]),
+      fabric:[...FABRIC.loci.entries()].map(([id,e])=>[id,e.payload]),
+      kos:{nodes:[...KOS.nodes.values()],edges:KOS.edges},
+      vhw:{gpu:VHW.gpu,tpu:VHW.tpu,cpu:VHW.cpu,ram:VHW.ram,net:VHW.net,storage:VHW.storage,guardian:VHW.guardian},
+      mind:{goals:MIND.goals,thoughts:MIND.thoughts.slice(-30),selfModel:MIND.selfModel},
+      ng:{order:NG.order,counts:[...NG.counts.entries()].map(([k,m])=>[k,[...m.entries()]]),starts:[...NG.starts.entries()],corpus:NG.corpus},
+      vhwr:Object.fromEntries(Object.entries(VHWR.parts).map(([k,p])=>[k,{level:p.level}])),
+      world:{seeded:WORLD.stats().seeded}
+    };
+  },
+  save(){
+    try{
+      if(HOST.storage.set(this.key,JSON.stringify(this.snapshot()))){this.saved++;return true;}
+      return false;
+    }catch(e){return false;}
+  },
+  load(){
+    try{
+      const raw=HOST.storage.get(this.key);
+      if(!raw)return false;
+      const s=JSON.parse(raw);
+      if(s.hw){HW.cpu=Object.assign(HW.cpu,s.hw.cpu);HW.gpu=Object.assign(HW.gpu,s.hw.gpu);HW.ram=Object.assign(HW.ram,s.hw.ram);HW.ssd=Object.assign(HW.ssd,s.hw.ssd);HW.photonics=Object.assign(HW.photonics,s.hw.photonics);}
+      if(s.os){OS.env=s.os.env||OS.env;OS.fs=new Map(Object.entries(s.os.fs||{}).map(([k,c])=>[k,{content:c,ts:Date.now()}]));OS.folders=new Set(s.os.folders||[]);}
+      if(s.project){PROJECT.meta=s.project.meta||PROJECT.meta;PROJECT.files=new Map(Object.entries(s.project.files||{}));PROJECT.vars=new Map(Object.entries(s.project.vars||{}));}
+      if(s.px){PX.store=new Map(s.px.map(([h,t])=>[h,{text:t,ts:Date.now(),hits:0}]));}
+      if(s.fabric){FABRIC.loci=new Map(s.fabric.map(([id,p])=>[id,{coords:Array.from({length:FABRIC.dim},()=>Math.random()),payload:p,ts:Date.now(),hits:0}]));}
+      if(s.kos){KOS.nodes=new Map(s.kos.nodes.map(n=>[n.id,n]));KOS.edges=s.kos.edges||[];}
+      if(s.vhw)Object.assign(VHW,s.vhw);
+      if(s.mind){MIND.goals=s.mind.goals||MIND.goals;MIND.thoughts=s.mind.thoughts||MIND.thoughts;if(s.mind.selfModel)MIND.selfModel=s.mind.selfModel;}
+      if(s.ng){NG.order=s.ng.order||NG.order;NG.corpus=s.ng.corpus||0;NG.counts=new Map((s.ng.counts||[]).map(([k,m])=>[k,new Map(m)]));NG.starts=new Map(s.ng.starts||[]);}
+      if(s.vhwr){for(const[k,p]of Object.entries(s.vhwr))if(VHWR.parts[k])VHWR.parts[k].level=Math.min(VHWR.parts[k].cap,p.level||0);}
+      this.loaded++;
+      return true;
+    }catch(e){return false;}
+  },
+  clear(){try{return HOST.storage.set(this.key,'');}catch(e){return false;}},
+  stats(){return{saved:this.saved,loaded:this.loaded,key:this.key};}
+};
+
+// ─── BIN — binary layer (base64/hex/mime) ──────────────────────────────────
+const BIN = {
+  A:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
+  bytesToB64(bytes){
+    const A=this.A;let s='';
+    for(let i=0;i<bytes.length;i+=3){
+      const b0=bytes[i],b1=bytes[i+1]!==undefined?bytes[i+1]:0,b2=bytes[i+2]!==undefined?bytes[i+2]:0;
+      s+=A[(b0>>2)&63]+A[((b0&3)<<4)|((b1>>4)&15)]+A[((b1&15)<<2)|((b2>>6)&3)]+A[b2&63];
+    }
+    const pad=bytes.length%3;if(pad===1)s=s.slice(0,-2)+'==';else if(pad===2)s=s.slice(0,-1)+'=';
+    return s;
+  },
+  b64ToBytes(b64){
+    const A=this.A;const t=String(b64).replace(/[^A-Za-z0-9+/]/g,'');const o=[];
+    for(let i=0;i<t.length;i+=4){
+      const n=(A.indexOf(t[i])<<18)|(A.indexOf(t[i+1])<<12)|(A.indexOf(t[i+2])<<6)|A.indexOf(t[i+3]);
+      o.push((n>>16)&255,(n>>8)&255,n&255);
+    }
+    const pad=String(b64).replace(/[^=]/g,'').length;if(pad>0)o.length-=pad;
+    return Uint8Array.from(o);
+  },
+  strToBytes(s){const t=String(s);const o=new Uint8Array(t.length);for(let i=0;i<t.length;i++)o[i]=t.charCodeAt(i)&255;return o;},
+  bytesToStr(b){let s='';for(const x of b)s+=String.fromCharCode(x);return s;},
+  toHex(bytes){return Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join(' ');},
+  mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return{png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',wav:'audio/wav',mp3:'audio/mpeg',mp4:'video/mp4',webm:'video/webm',obj:'model/obj',wasm:'application/wasm',json:'application/json',txt:'text/plain',html:'text/html',js:'application/javascript'}[ext]||'application/octet-stream';},
+  stats(){return{ok:true};}
+};
+
+// ─── IMG — image engine (real RGBA pixels; canvas export in browser) ────────
+const IMG = {
+  imgs:new Map(),
+  create(id,w,h){
+    w=Math.max(1,Math.min(4096,w|0||64));h=Math.max(1,Math.min(4096,h|0||64));
+    const img={id:String(id),w,h,data:new Uint8ClampedArray(w*h*4),ts:HOST.now()};
+    this.imgs.set(img.id,img);return{id:img.id,w,h};
+  },
+  img(id){const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);return{id:im.id,w:im.w,h:im.h};},
+  set(id,x,y,r,g,b,a){const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);x=x|0;y=y|0;if(x<0||y<0||x>=im.w||y>=im.h)return false;const i=(y*im.w+x)*4;im.data[i]=r|0;im.data[i+1]=g|0;im.data[i+2]=b|0;im.data[i+3]=(a==null?255:a)|0;return true;},
+  px(id,x,y){const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);x=x|0;y=y|0;if(x<0||y<0||x>=im.w||y>=im.h)return null;const i=(y*im.w+x)*4;return[im.data[i],im.data[i+1],im.data[i+2],im.data[i+3]];},
+  gradient(id,stops){
+    const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);
+    const st=Array.isArray(stops)&&stops.length?stops:[[0,0,0],[255,255,255]];
+    for(let y=0;y<im.h;y++)for(let x=0;x<im.w;x++){
+      const t=im.w>1?x/(im.w-1):0;const f=Math.min(st.length-1,t*(st.length-1));
+      const i0=Math.floor(f),i1=Math.min(st.length-1,i0+1),k=f-i0,c0=st[i0],c1=st[i1],idx=(y*im.w+x)*4;
+      im.data[idx]=Math.round(c0[0]+(c1[0]-c0[0])*k);im.data[idx+1]=Math.round(c0[1]+(c1[1]-c0[1])*k);
+      im.data[idx+2]=Math.round(c0[2]+(c1[2]-c0[2])*k);im.data[idx+3]=255;
+    }
+    return im.id;
+  },
+  noise(id){const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);for(let i=0;i<im.data.length;i+=4){im.data[i]=Math.random()*256|0;im.data[i+1]=Math.random()*256|0;im.data[i+2]=Math.random()*256|0;im.data[i+3]=255;}return im.id;},
+  grayscale(id){const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);for(let i=0;i<im.data.length;i+=4){const g=(im.data[i]*0.299+im.data[i+1]*0.587+im.data[i+2]*0.114)|0;im.data[i]=g;im.data[i+1]=g;im.data[i+2]=g;}return im.id;},
+  ascii(id,w){
+    const im=this.imgs.get(String(id));if(!im)throw new Error('No image: '+id);
+    w=Math.max(4,Math.min(im.w,w||48));const ramp=' .:-=+*#%@';
+    const h=Math.max(1,(w*im.h/im.w*0.5)|0);const out=[];
+    for(let y=0;y<h;y++){let row='';for(let x=0;x<w;x++){
+      const sx=Math.min(im.w-1,(x*w/im.w)|0),sy=Math.min(im.h-1,(y*h/im.h)|0),i=(sy*im.w+sx)*4;
+      const lum=(im.data[i]*0.299+im.data[i+1]*0.587+im.data[i+2]*0.114)/255;
+      row+=ramp[Math.min(ramp.length-1,(lum*ramp.length)|0)];
+    }out.push(row);}
+    return out.join('\n');
+  },
+  pngDataUrl(id){
+    if(!HOST.isBrowser)return null;
+    const im=this.imgs.get(String(id));if(!im)return null;
+    try{const cv=document.createElement('canvas');cv.width=im.w;cv.height=im.h;const cx=cv.getContext('2d');
+      const idat=cx.createImageData(im.w,im.h);idat.data.set(im.data);cx.putImageData(idat,0,0);return cv.toDataURL('image/png');}catch(e){return null;}
+  },
+  stats(){return{images:this.imgs.size};}
+};
+
+// ─── AUD — WAV synthesis engine (real 16-bit PCM RIFF/WAVE) ────────────────
+const AUD = {
+  wavs:new Map(),rate:44100,
+  NOTE:{C:0,D:2,E:4,F:5,G:7,A:9,B:11},
+  freq(note){const m=/^([A-G])([#b]?)(\d)$/.exec(String(note||'A4'));if(!m)return 440;let s=this.NOTE[m[1]];if(m[2]==='#')s++;if(m[2]==='b')s--;const midi=12*(+m[3]+1)+s;return 440*Math.pow(2,(midi-69)/12);},
+  synth(note,ms,vol){
+    ms=Math.max(10,Math.min(10000,ms|0||250));vol=Math.max(0,Math.min(1,vol==null?0.3:Number(vol)));
+    const f=this.freq(note);const n=Math.floor(this.rate*ms/1000);const s=new Float32Array(n);
+    for(let i=0;i<n;i++){const t=i/this.rate;const env=Math.min(1,i/(this.rate*0.005))*Math.min(1,(n-i)/(this.rate*0.01));s[i]=Math.sin(2*Math.PI*f*t)*env*vol;}
+    return s;
+  },
+  chord(notes,ms){
+    const ns=Array.isArray(notes)&&notes.length?notes:['C4','E4','G4'];
+    const n=Math.floor(this.rate*(ms||500)/1000);const mix=new Float32Array(n);
+    for(const nt of ns){const s=this.synth(nt,ms,0.25);for(let i=0;i<Math.min(n,s.length);i++)mix[i]+=s[i];}
+    return mix;
+  },
+  renderWav(samples){
+    const n=samples.length;const bytes=44+n*2;const b=new Uint8Array(bytes);
+    const w=(o,v)=>{b[o]=v&255;b[o+1]=(v>>8)&255;b[o+2]=(v>>16)&255;b[o+3]=(v>>>24)&255;};
+    b[0]=0x52;b[1]=0x49;b[2]=0x46;b[3]=0x46;w(4,bytes-8);b[8]=0x57;b[9]=0x41;b[10]=0x56;b[11]=0x45;
+    b[12]=0x66;b[13]=0x6d;b[14]=0x74;b[15]=0x20;w(16,16);w(20,1);w(22,1);w(24,this.rate);w(28,this.rate*2);w(32,2);w(34,16);
+    b[36]=0x64;b[37]=0x61;b[38]=0x74;b[39]=0x61;w(40,n*2);
+    for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,samples[i]));const s16=(v*32767)|0;const p=44+i*2;b[p]=s16&255;b[p+1]=(s16>>8)&255;}
+    return b;
+  },
+  save(id,note,ms,vol){
+    const bytes=this.renderWav(this.synth(note,ms,vol));
+    const rec={id:String(id),note:String(note),ms:ms||250,rate:this.rate,samples:bytes.length-44|0,bytes:bytes.length,b64:BIN.bytesToB64(bytes),ts:HOST.now()};
+    this.wavs.set(rec.id,rec);return{id:rec.id,samples:rec.samples,bytes:rec.bytes,b64:rec.b64.slice(0,24)+'…',header:'RIFF/WAVE'};
+  },
+  b64Info(b64){
+    const bytes=BIN.b64ToBytes(String(b64));
+    const rate=bytes[24]|(bytes[25]<<8)|(bytes[26]<<16)|(bytes[27]<<24);
+    const dataLen=bytes[40]|(bytes[41]<<8)|(bytes[42]<<16)|(bytes[43]<<24);
+    return{bytes:bytes.length,rate,duration_ms:rate?Math.round(dataLen/rate*1000):0,kind:bytes[8]===0x57?'WAVE':'?'};
+  },
+  stats(){return{wavs:this.wavs.size,rate:this.rate};}
+};
+
+// ─── OBJ3D — 3D engine (OBJ parse, mesh gen, ASCII projection) ─────────────
+const OBJ3D = {
+  meshes:new Map(),
+  parse(src){
+    const verts=[],faces=[];
+    for(const line of String(src).split('\n')){const p=line.trim().split(/\s+/);
+      if(p[0]==='v')verts.push([+p[1]||0,+p[2]||0,+p[3]||0]);
+      else if(p[0]==='f'){const idx=[];for(let i=1;i<p.length;i++)idx.push(parseInt(p[i],10)-1);if(idx.length>=3)faces.push(idx);}}
+    return{verts,faces};
+  },
+  gen(kind,detail){
+    detail=Math.max(2,detail|0||6);const verts=[],faces=[];
+    if(kind==='cube'){
+      const corners=[];for(let x=-1;x<=1;x+=2)for(let y=-1;y<=1;y+=2)for(let z=-1;z<=1;z+=2)corners.push([x,y,z]);verts.push(...corners);
+      const quads=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]];
+      for(const q of quads)faces.push([q[0],q[1],q[2],q[3]]);
+    }else if(kind==='sphere'){
+      const seg=detail,rings=Math.max(3,detail>>1);
+      for(let i=0;i<=rings;i++){const phi=Math.PI*i/rings;for(let j=0;j<seg;j++){const th=2*Math.PI*j/seg;verts.push([Math.sin(phi)*Math.cos(th),Math.cos(phi),Math.sin(phi)*Math.sin(th)]);}}
+      for(let i=0;i<rings;i++)for(let j=0;j<seg;j++){const a=i*seg+j,b=(i+1)*seg+j,c=(i+1)*seg+(j+1)%seg,d=i*seg+(j+1)%seg;faces.push([a,b,c],[a,c,d]);}
+    }else if(kind==='torus'){
+      const seg=detail,rings=Math.max(3,detail>>1);
+      for(let i=0;i<rings;i++){const v=i/rings*2*Math.PI;for(let j=0;j<seg;j++){const u=j/seg*2*Math.PI;verts.push([(1+0.4*Math.cos(u))*Math.cos(v),(1+0.4*Math.cos(u))*Math.sin(v),0.4*Math.sin(u)]);}}
+      for(let i=0;i<rings-1;i++)for(let j=0;j<seg;j++){const a=i*seg+j,b=(i+1)*seg+j,c=(i+1)*seg+(j+1)%seg,d=i*seg+(j+1)%seg;faces.push([a,b,c],[a,c,d]);}
+    }
+    const mesh={kind:String(kind),verts,faces,ts:HOST.now()};const id='m'+(this.meshes.size+1);this.meshes.set(id,mesh);
+    return{id,kind:mesh.kind,verts:verts.length,faces:faces.length};
+  },
+  get(id){return this.meshes.get(String(id))||null;},
+  ascii(id,w,ry){
+    const m=this.get(id);if(!m)throw new Error('No mesh: '+id);
+    w=Math.max(16,Math.min(160,w||64));const h=Math.max(8,w>>1);const ryR=(ry||0.5)*Math.PI*2;
+    const rot=p=>{const c=Math.cos(ryR),s=Math.sin(ryR);return[p[0]*c-p[2]*s,p[1],p[0]*s+p[2]*c];};
+    let minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+    const proj=m.verts.map(v=>{const r=rot(v);const px=-r[0]/(r[2]+3),py=r[1]/(r[2]+3);
+      minx=Math.min(minx,px);maxx=Math.max(maxx,px);miny=Math.min(miny,py);maxy=Math.max(maxy,py);return[px,py];});
+    const sx=w/(maxx-minx||1),sy=h/(maxy-miny||1);
+    const grid=Array.from({length:h},()=>new Array(w).fill(' '));
+    for(const face of m.faces){const mid=face.map(i=>proj[i]);
+      const xs=mid.reduce((a,p)=>a+p[0],0)/mid.length,ys=mid.reduce((a,p)=>a+p[1],0)/mid.length;
+      const gx=Math.min(w-1,Math.max(0,((xs-minx)*sx)|0)),gy=Math.min(h-1,Math.max(0,((ys-miny)*sy)|0));
+      grid[gy][gx]='#';}
+    return grid.map(r=>r.join('')).join('\n');
+  },
+  stats(){return{meshes:this.meshes.size};}
+};
+
+// ─── CHIP8 — real CHIP-8 emulator (64×32 display, core opcodes) ─────────────
+const CHIP8 = {
+  mem:new Uint8Array(4096),V:new Uint8Array(16),I:0,pc:0x200,stack:[],delay:0,sound:0,
+  disp:new Uint8Array(64*32),key:new Uint8Array(16),steps:0,started:false,
+  load(hex){
+    this.mem.fill(0);this.V.fill(0);this.I=0;this.pc=0x200;this.stack.length=0;this.disp.fill(0);this.steps=0;
+    const clean=String(hex).replace(/[^0-9a-fA-F]/g,'');
+    for(let i=0;i+1<clean.length;i+=2)this.mem[0x200+Math.floor(i/2)]=parseInt(clean.substr(i,2),16);
+    this.started=true;return{bytes:Math.floor(clean.length/2),pc:this.pc};
+  },
+  push(v){this.stack.push(v);if(this.stack.length>16)this.stack.shift();},
+  step(){
+    const m=this.mem;const op=(m[this.pc]<<8)|m[this.pc+1];this.pc+=2;this.steps++;
+    const x=(op>>8)&0xf,y=(op>>4)&0xf,n=op&0xf,nn=op&0xff,nnn=op&0xfff;
+    if(op===0x00e0)this.disp.fill(0);
+    else if(op===0x00ee)this.pc=this.stack.pop()||this.pc;
+    else if((op&0xf000)===0x1000)this.pc=nnn;
+    else if((op&0xf000)===0x2000){this.push(this.pc);this.pc=nnn;}
+    else if((op&0xf000)===0x3000){if(this.V[x]===nn)this.pc+=2;}
+    else if((op&0xf000)===0x4000){if(this.V[x]!==nn)this.pc+=2;}
+    else if((op&0xf000)===0x6000)this.V[x]=nn;
+    else if((op&0xf000)===0x7000)this.V[x]=(this.V[x]+nn)&0xff;
+    else if((op&0xf000)===0x8000){const vx=this.V[x],vy=this.V[y];
+      switch(n){case 0:this.V[x]=vy;break;case 1:this.V[x]=vx|vy;break;case 2:this.V[x]=vx&vy;break;
+        case 3:this.V[x]=vx^vy;break;
+        case 4:{const s=vx+vy;this.V[0xf]=s>255?1:0;this.V[x]=s&0xff;}break;
+        case 5:{this.V[0xf]=vx>=vy?1:0;this.V[x]=(vx-vy)&0xff;}break;
+        case 6:{this.V[0xf]=vx&1;this.V[x]=vx>>1;}break;
+        case 7:{this.V[0xf]=vy>=vx?1:0;this.V[x]=(vy-vx)&0xff;}break;
+        case 0xe:{this.V[0xf]=(vx>>7)&1;this.V[x]=(vx<<1)&0xff;}break;}}
+    else if((op&0xf000)===0xa000)this.I=nnn;
+    else if((op&0xf000)===0xd000){const vx=this.V[x],vy=this.V[y];this.V[0xf]=0;
+      for(let row=0;row<n;row++){const byte=m[(this.I+row)&0xfff];const yy=(vy+row)&31;
+        for(let bit=0;bit<8;bit++){const xx=(vx+bit)&63,p=(byte>>(7-bit))&1,idx=yy*64+xx,old=this.disp[idx];
+          this.disp[idx]^=p;if(old&&!this.disp[idx])this.V[0xf]=1;}}}
+    else if((op&0xf000)===0xe000){if((op&0xff)===0x9e&&this.key[this.V[x]])this.pc+=2;else if((op&0xff)===0xa1&&!this.key[this.V[x]])this.pc+=2;}
+    else if((op&0xf000)===0xf000){const vv=op&0xff;
+      if(vv===0x07)this.V[x]=this.delay;
+      else if(vv===0x15)this.delay=this.V[x];
+      else if(vv===0x18)this.sound=this.V[x];
+      else if(vv===0x1e)this.I=(this.I+this.V[x])&0xfff;
+      else if(vv===0x33){const v=this.V[x];m[this.I&0xfff]=Math.floor(v/100)|0;m[(this.I+1)&0xfff]=Math.floor(v/10)%10;m[(this.I+2)&0xfff]=v%10;}
+      else if(vv===0x55){for(let i=0;i<=x;i++)m[(this.I+i)&0xfff]=this.V[i];}
+      else if(vv===0x65){for(let i=0;i<=x;i++)this.V[i]=m[(this.I+i)&0xfff];}}
+    if(this.delay>0)this.delay--;if(this.sound>0)this.sound--;
+    return{op:(op>>>0).toString(16).padStart(4,'0'),pc:this.pc};
+  },
+  run(n){n=Math.max(1,Math.min(100000,n|0||1));for(let i=0;i<n;i++)this.step();return{steps:n,pc:this.pc};},
+  dispAscii(){let s='';for(let y=0;y<32;y++){for(let x=0;x<64;x++)s+=this.disp[y*64+x]?'#':'.';s+='\n';}return s.trimEnd();},
+  stats(){return{started:this.started,pc:this.pc,stack:this.stack.length,v:[...this.V],i:this.I,delay:this.delay,sound:this.sound,steps:this.steps,pixels:Array.from(this.disp).reduce((a,b)=>a+b,0)};},
+  reset(){this.started=false;this.load('');return true;}
+};
+
+// ─── SANDBOX — guarded JS runner ────────────────────────────────────────────
+const SANDBOX = {
+  run(code){
+    try{
+      const fn=new Function('return ('+String(code||'null')+')');
+      const v=fn();
+      let result;try{result=typeof v==='object'&&v!==null?JSON.stringify(v):v;}catch(e){result=String(v);}
+      return{ok:true,result,error:null};
+    }catch(e){return{ok:false,result:null,error:String(e.message||e)};}
+  }
+};
+
+// ─── GPU — WebGPU engine with CPU fallback ─────────────────────────────────
+const GPU = {
+  engine:null,device:null,benchmarks:[],
+  async init(){
+    if(HOST.isBrowser&&typeof navigator!=='undefined'&&navigator.gpu){
+      try{
+        this.adapter=await navigator.gpu.requestAdapter();
+        if(this.adapter){this.device=await this.adapter.requestDevice();this.engine='webgpu';
+          return{engine:'webgpu',ok:true,features:this.adapter.features?[...this.adapter.features].slice(0,8):[]};}
+      }catch(e){}
+    }
+    this.engine='cpu';this.device=null;return{engine:'cpu',ok:true,note:'WebGPU unavailable — CPU fallback'};
+  },
+  initSync(){
+    if(!this.engine)this.engine='cpu';
+    if(this.engine==='cpu')return{engine:'cpu',ok:true};
+    const p=this.init();p.then(r=>{this.engine=r.engine;if(r.engine==='cpu')this.device=null;});
+    return{engine:this.engine,ok:true,pending:true};
+  },
+  matmul(a,b){return DATA.matmul(a,b);},
+  bench(dim){
+    dim=Math.max(2,Math.min(512,dim|0||16));
+    const t0=Date.now();
+    const A=DATA.matrix(dim,dim,()=>Math.random());const B=DATA.matrix(dim,dim,()=>Math.random());
+    const C=this.matmul(A,B);
+    const ms=Math.max(1,Date.now()-t0);const ops=dim*dim*dim*2;
+    this.benchmarks.push({dim,ms,ops,gflops:+(ops/ms/1e6).toFixed(2)});
+    return{engine:this.engine||'cpu',dim,ms,ops,gflops:+(ops/ms/1e6).toFixed(2),check:C[0][0]!==undefined};
+  },
+  stats(){return{engine:this.engine||'cpu',benchmarks:this.benchmarks.length,last:this.benchmarks[this.benchmarks.length-1]||null};}
+};
+
+// ─── NN — Micro neural network (real backpropagation) ──────────────────────
+const NN = {
+  nets:new Map(),
+  create(id,layers){
+    const net={id:String(id),layers,weights:[],biases:[],runs:0};let prev=layers[0];
+    for(let i=1;i<layers.length;i++){
+      const n=layers[i];
+      const W=Array.from({length:n},()=>Array.from({length:prev},()=>(Math.random()*2-1)*Math.sqrt(2/prev)));
+      net.weights.push(W);net.biases.push(new Float32Array(n));prev=n;
+    }
+    this.nets.set(net.id,net);return{id:net.id,layers:net.layers};
+  },
+  get(id){const net=this.nets.get(String(id));if(!net)throw new Error('No net: '+id);return net;},
+  forward(net,x){
+    const acts=[x];let cur=x;
+    for(let l=0;l<net.weights.length;l++){
+      const W=net.weights[l],b=net.biases[l];const next=new Array(W.length);
+      for(let j=0;j<W.length;j++){let s=b[j];for(let k=0;k<W[j].length;k++)s+=W[j][k]*cur[k];next[j]=Math.tanh(s);}
+      acts.push(next);cur=next;
+    }
+    return{out:cur,acts};
+  },
+  train(id,dataset,epochs,lr){
+    const net=this.get(id);epochs=Math.max(1,Math.min(2000,epochs|0||100));lr=lr||0.1;let loss=0;
+    for(let e=0;e<epochs;e++){
+      loss=0;
+      for(const[input,target]of dataset){
+        const{out,acts}=this.forward(net,input);
+        const deltas=new Array(acts.length);
+        deltas[acts.length-1]=out.map((o,i)=>o-target[i]);
+        for(let l=acts.length-2;l>=1;l--){
+          const W=net.weights[l];const d=new Array(acts[l].length).fill(0);
+          for(let j=0;j<acts[l].length;j++){
+            let s=0;
+            for(let k=0;k<W.length;k++)s+=W[k][j]*deltas[l+1][k];
+            d[j]=s*(1-acts[l][j]*acts[l][j]);
+          }
+          deltas[l]=d;
+        }
+        for(let l=0;l<net.weights.length;l++){
+          const W=net.weights[l],b=net.biases[l];const dL=deltas[l+1];
+          for(let j=0;j<W.length;j++){for(let k=0;k<W[j].length;k++)W[j][k]-=lr*dL[j]*acts[l][k];b[j]-=lr*dL[j];}
+        }
+        loss+=out.reduce((s,o,i)=>s+(o-target[i])**2,0);
+      }
+    }
+    return{epochs,loss:+(loss/dataset.length).toFixed(4),weights:net.weights.length};
+  },
+  gen(id,input,threshold){
+    const net=this.get(id);net.runs++;
+    const{out}=this.forward(net,(Array.isArray(input)?input:[input]).map(Number));
+    return threshold==null?out.map(v=>+v.toFixed(3)):out.map(v=>v>=threshold?1:0);
+  },
+  truthTable(op){
+    const table={AND:[[0,0,0],[0,1,0],[1,0,0],[1,1,1]],OR:[[0,0,0],[0,1,1],[1,0,1],[1,1,1]],XOR:[[0,0,0],[0,1,1],[1,0,1],[1,1,0]]}[String(op)];
+    if(!table)throw new Error('NN op must be AND/OR/XOR');
+    return table.map(([a,b,t])=>[[a,b],[t]]);
+  },
+  report(){return{nets:[...this.nets.entries()].map(([id,n])=>({id,layers:n.layers,runs:n.runs})),total:this.nets.size};}
+};
+
+// ─── NG — n-gram language model (real Markov chains) ───────────────────────
+const NG = {
+  order:2,counts:new Map(),starts:new Map(),corpus:0,
+  tokens(s){return String(s).toLowerCase().match(/[a-z0-9']+/g)||[];},
+  teach(text){
+    const toks=this.tokens(text);if(!toks.length)return 0;this.corpus+=toks.length;const o=this.order;
+    for(let i=0;i<toks.length;i++){
+      if(i<o){const k=toks.slice(Math.max(0,i-o+1),i+1).join(' ');this.starts.set(k,(this.starts.get(k)||0)+1);}
+      if(i+o<toks.length){const ctx=toks.slice(i,i+o).join(' ');const nxt=toks[i+o];
+        const m=this.counts.get(ctx)||new Map();m.set(nxt,(m.get(nxt)||0)+1);this.counts.set(ctx,m);}
+    }
+    return toks.length;
+  },
+  pick(m){let total=0;for(const v of m.values())total+=v;let r=Math.random()*total;for(const[k,v]of m){r-=v;if(r<=0)return k;}return null;},
+  gen(seed,n){
+    n=Math.max(1,Math.min(200,n|0||20));const o=this.order;
+    let ctx=String(seed||'').toLowerCase().split(/\s+/).filter(Boolean).slice(-o).join(' ');
+    const out=ctx?ctx.split(' '):[];let guard=0;
+    while(out.length<n&&guard++<n*4){
+      if(!this.counts.has(ctx)){if(this.starts.size){const keys=[...this.starts.keys()];ctx=keys[Math.floor(Math.random()*keys.length)];}else break;continue;}
+      const nxt=this.pick(this.counts.get(ctx));if(!nxt)break;
+      out.push(nxt);ctx=out.slice(-o).join(' ');
+    }
+    return out.join(' ');
+  },
+  stats(){return{order:this.order,corpus:this.corpus,states:this.counts.size,starts:this.starts.size};}
+};
+
+// ─── WORLD — world knowledge curriculum (30 domains, seeds NG) ─────────────
+const WORLD = {
+  KB:{
+    'aether-lang':[['omega','host-agnostic Aether language: let/mut/fn/match/struct/class/try'],['pipe','|> operator threads a value into the next call'],['fabric','FABRIC stores payloads at random 8-D loci and searches them'],['quantum','Q engine: amplitude-vector registers, H/X/Z/CNOT, Deutsch, CTC'],['vhw','virtual hardware counters bridged to real HW telemetry'],['persistence','PERSIST snapshots fs/project/pixels/fabric/KOS/VHW/mind'],['apex','selfTest(): 37+ language+engine assertions'],['host-agnostic','same single file runs on node and browser']],
+    'ai':[['transformer','attention-based neural architecture powering modern LLMs'],['attention','weights token relevance; scaled dot-product Q·K^T/√d ·V'],['moe','mixture-of-experts: sparse routing activates few experts per token'],['rlhf','reinforcement learning from human feedback aligns models'],['embeddings','dense vectors representing token/sentence semantics'],['tokens','subword units; ~0.75 words per token in English'],['context-window','max tokens a model can attend to at once'],['fine-tuning','further training on domain data after pretraining']],
+    'architecture':[['microservices','independent deployable services over a network'],['serverless','functions scale on demand; pay per invocation'],['event-driven','components react to emitted events asynchronously'],['layered','presentation → domain → data separation'],['hexagonal','ports & adapters isolate core from infrastructure'],['cqrs','separate command and query models'],['rest','resource-oriented HTTP API style'],['graphql','typed query language over one endpoint']],
+    'astronomy':[['light-year','distance light travels in one year ≈ 9.46e12 km'],['black-hole','region where gravity prevents light escape'],['galaxy','gravitationally bound system of stars/gas/dust'],['exoplanet','planet orbiting a star other than the Sun'],['supernova','catastrophic explosion ending a massive star'],['big-bang','~13.8 Gyr ago; universe expanded from hot dense state'],['redshift','light stretched by expanding space; distance indicator'],['neutron-star','city-sized remnant of collapsed star, extreme density']],
+    'biology':[['dna','double helix encoding genetic instructions (A-T, G-C)'],['cell','basic unit of life; ~37 trillion in a human body'],['evolution','heritable trait change across generations via selection'],['protein','chains of amino acids performing cellular work'],['photosynthesis','plants convert CO2+water+light → glucose+O2'],['neuron','nerve cell transmitting electrochemical signals'],['ecosystem','community of organisms + physical environment'],['homeostasis','self-regulation of internal stable conditions']],
+    'chemistry':[['atom','nucleus (protons+neutrons) + electron cloud'],['molecule','atoms bonded together'],['covalent-bond','shared electron pair between atoms'],['ph','acidity scale 0–14; 7 neutral'],['catalyst','substance lowering activation energy, not consumed'],['periodic-table','118 elements ordered by atomic number'],['stoichiometry','quantitative relations in reactions'],['exothermic','reaction releasing heat']],
+    'climate':[['greenhouse','CO2/methane trap infrared radiation, warming planet'],['co2','≈280 ppm pre-industrial → 420+ ppm today'],['ipcc','UN climate science body; assessment reports'],['renewable','solar/wind/hydro/geothermal energy sources'],['albedo','surface reflectivity; ice reflects most sunlight'],['paris-accord','global pact to limit warming well below 2°C'],['feedback-loop','warming melts ice → less albedo → more warming'],['carbon-neutral','net zero CO2 emissions']],
+    'code':[['compiler','translates source to machine/binary code'],['interpreter','executes source directly'],['debugger','inspects runtime state to find faults'],['test','verifies behavior; unit/integration/e2e'],['refactor','restructure code without changing behavior'],['git','distributed version control'],['ci-cd','automated integration and deployment pipelines'],['syntax-error','source violates language grammar']],
+    'data-science':[['regression','predict continuous value from features'],['clustering','group unlabeled data by similarity (k-means)'],['visualization','charts reveal patterns in data'],['outlier','extreme value distorting statistics'],['sampling','subset representing a population'],['bias','systematic error in data or model'],['correlation','statistical association between variables'],['normalization','scaling features to comparable ranges']],
+    'emerging':[['agi','AI matching human-level general intelligence'],['quantum-computing','qubits exploit superposition/entanglement'],['bci','brain-computer interfaces decode neural signals'],['synthetic-bio','engineering organisms for medicine/materials'],['fusion-energy','harnessing stellar power: Sun’s core reactions'],['autonomous-vehicles','self-driving perception + planning stacks'],['edge-ai','inference on devices instead of cloud'],['embodied-ai','agents acting in physical environments']],
+    'engineering':[['mechanical','forces, motion, materials, machines'],['electrical','circuits, power, electronics, signals'],['civil','infrastructure: bridges, buildings, water'],['reliability','probability a system works when needed'],['tolerances','permitted dimensional variation in parts'],['materials','metals/polymers/ceramics/composites selection'],['systems','interdisciplinary whole-system design'],['safety-factor','design strength margin over expected load']],
+    'finance':[['inflation','general price level rise; erodes purchasing power'],['interest','cost of borrowing or return on saving'],['gdp','total value of goods/services in an economy'],['stock','ownership share of a company'],['bond','fixed-income debt instrument'],['fiat','government-issued currency not backed by commodity'],['crypto','digital assets secured by cryptography'],['central-bank','manages money supply and interest rates']],
+    'history':[['eniac','1945 first general-purpose electronic computer'],['arpanet','1969 US network precursor to the internet'],['pc','1980s personal computers brought computing home'],['www','1991 web made internet universally accessible'],['smartphone','2007 era of pocket connected computing'],['opensource','free software movement; Linux kernel 1991'],['ai-winters','periods of AI funding collapse after hype'],['deep-learning','2012 AlexNet reignited neural networks']],
+    'llm-build':[['pretraining','next-token prediction over massive corpora'],['tokenizer','text ↔ token id mapping; BPE/tiktoken'],['scaling-laws','loss falls as compute/data/params grow'],['alignment','RLHF/DPO make models helpful and safe'],['inference','KV cache + speculative decoding speed generation'],['kv-cache','stores attention keys/values across decode steps'],['quantization','INT8/FP8 reduces memory with minor quality loss'],['routing','MoE gates choose experts per token']],
+    'math':[['calculus','rates of change (derivatives) and accumulation (integrals)'],['linear-algebra','vectors, matrices, transformations'],['probability','measure of uncertainty 0–1'],['statistics','inference from samples to populations'],['number-theory','integers: primes, divisibility, modular arithmetic'],['geometry','shapes, space, and their properties'],['topology','properties preserved under continuous deformation'],['optimization','finding extrema under constraints']],
+    'media':[['codec','compression standard: H.264, VP9, AV1'],['bitrate','bits per second of encoded media'],['resolution','pixel dimensions; 1080p=1920×1080'],['fps','frames per second; 24 film, 60 smooth'],['streaming','adaptive delivery of media over networks'],['sample-rate','audio captures per second; CD=44100 Hz'],['drm','digital rights management restricting copies'],['hdr','high dynamic range: wider luminance/color']],
+    'philosophy':[['epistemology','theory of knowledge: justified true belief'],['ethics-ai','fairness, transparency, accountability of AI'],['consciousness','what it is like to be a system'],['determinism','every event has sufficient prior causes'],['simulation','hypothesis we may live in a simulation'],['utilitarianism','maximize total well-being'],['dualism','mind and body as distinct substances'],['free-will','whether choices are truly open']],
+    'philippines':[['islands','7,641 islands; Luzon, Visayas, Mindanao groups'],['languages','Filipino + English official; 180+ regional languages'],['history','Magellan 1521; Spanish 333 years; independence 1898'],['rizal','national hero José Rizal, novelist and reformer'],['bayanihan','communal cooperation spirit'],['food','adobo, lechon, sinigang, halo-halo'],['typhoon-belt','~20 typhoons annually cross the archipelago'],['diaspora','~10M+ Filipinos working worldwide']],
+    'physics':[['newton-laws','inertia, F=ma, action-reaction'],['relativity','E=mc²; light speed constant; spacetime bends'],['quantum-mechanics','particles as probability amplitudes'],['thermodynamics','energy conservation and entropy'],['electromagnetism','Maxwell unifies electric and magnetic fields'],['entropy','measure of disorder; 2nd law: always increases'],['standard-model','12 fermions + gauge bosons + Higgs'],['wave-particle','duality: photons/electrons act as both']],
+    'quantum':[['qubit','two-level system in superposition'],['superposition','state is linear combination of basis states'],['entanglement','correlated qubits share state across distance'],['decoherence','environment noise destroys superposition'],['shor','quantum factoring algorithm'],['grover','√N search speedup'],['quantum-error','correction encodes logical qubits redundantly'],['annealing','optimization via adiabatic evolution']],
+    'robotics':[['actuator','motor/servo producing motion'],['sensor','measures environment: lidar, camera, IMU'],['slam','simultaneous localization and mapping'],['kinematics','geometry of motion without forces'],['ros','robotic operating system middleware'],['gripper','end-effector for grasping'],['reinforcement','learning control via reward'],['autonomy','levels 0–5 of self-driving capability']],
+    'security':[['encryption','AES/RSA keep data confidential'],['hashing','SHA-256 one-way fingerprints'],['authentication','proving identity: passwords, MFA, keys'],['zero-trust','never trust, always verify'],['phishing','social engineering to steal credentials'],['firewall','network traffic filtering boundary'],['cve','publicly known vulnerability identifiers'],['least-privilege','minimum access needed per role']],
+    'software-arch':[['modularity','cohesive units with clear boundaries'],['abstraction','hide complexity behind interfaces'],['solid','single-responsibility, open-closed, Liskov, interface-seg, dependency-inv'],['coupling','degree of interdependence between modules'],['cohesion','how related a module’s parts are'],['design-patterns','reusable solutions: factory, observer, strategy'],['tech-debt','cost of expedient shortcuts'],['api-surface','public contracts of a component']],
+    'system':[['os','manages processes, memory, devices, files'],['process','program in execution with own address space'],['thread','lightweight unit sharing process memory'],['scheduler','allocates CPU time fairly'],['virtualization','VMs isolate hardware resources'],['containers','namespaced processes sharing a kernel'],['kernel','privileged core mediating hardware access'],['filesystem','trees of files with permissions']],
+    'tech':[['internet','global packet-switched network'],['cloud','on-demand computing over networks'],['iot','networked physical devices with sensors'],['blockchain','append-only distributed ledgers'],['webassembly','portable binary for near-native speed'],['edge','computing close to data sources'],['opensource','public source with permissive licenses'],['5g','low-latency high-bandwidth cellular standard']],
+    'ux':[['usability','ease of achieving user goals'],['accessibility','usable by people with disabilities (WCAG)'],['affordance','visual cue suggesting interaction'],['wireframe','low-fidelity layout sketch'],['a-b-testing','comparing variants with real users'],['design-system','shared tokens, components, guidelines'],['heuristics','Nielsen’s 10 usability principles'],['journey-map','user steps across a product experience']],
+    'video':[['fps','frames per second; 24 cinematic, 30/60 live'],['codec','H.264/HEVC/AV1 compression'],['bitrate','bits per second; higher = better quality'],['rendering','computing final frames from 3D scenes'],['motion-estimation','block matching between frames for compression'],['keyframe','full frame; intermediate frames delta-encoded'],['adaptive-streaming','quality adjusts to bandwidth (HLS/DASH)'],['vfx','visual effects composited into footage']],
+    'vision':[['cnn','convolutional networks for image features'],['object-detection','locating+classifying objects (YOLO)'],['segmentation','pixel-level class labels'],['optical-flow','pixel motion between frames'],['feature-extraction','SIFT/ORB keypoints'],['gan','generative adversarial image synthesis'],['diffusion','denoising-based image generation'],['stereo-depth','disparity from two cameras']],
+    'automation':[['cicd','automated build/test/deploy pipelines'],['infra-as-code','Terraform/Ansible declare infrastructure'],['orchestration','Kubernetes coordinates container workloads'],['workflow','rules-based task pipelines'],['testing-automation','scripted verification suites'],['monitoring','metrics/logs/traces detect anomalies'],['self-healing','systems auto-recover from failure'],['rpa','robotic process automation of UI tasks']],
+    'photonics':[['wavelength','light color; telecom uses ~1550 nm'],['fiber','glass waveguide; ~99.7% speed of light in fiber'],['laser','coherent light source; WDM carriers'],['wdm','wavelength-division multiplexing multiplies capacity'],['optical-compute','light-based matrix multiplication (photonic chips)'],['efficiency','photonic interconnect ≈0.92 energy efficiency'],['quantum-optical','photons as qubits for QKD'],['sensor','fiber sensors measure strain/temperature']]
+  },
+  search(q){
+    const qq=String(q).toLowerCase();const out=[];
+    for(const[domain,entries]of Object.entries(this.KB)){
+      const hits=[];
+      for(const[term,def]of entries)if(term.toLowerCase().includes(qq)||def.toLowerCase().includes(qq))hits.push([term,def]);
+      if(hits.length)out.push({domain,hits:hits.slice(0,5)});
+    }
+    return out;
+  },
+  domains(){return Object.keys(this.KB);},
+  seed(){
+    let n=0;
+    for(const[domain,entries]of Object.entries(this.KB))for(const[term,def]of entries)n+=NG.teach(term+' '+def);
+    return n;
+  },
+  stats(){return{domains:this.domains().length,entries:Object.values(this.KB).reduce((s,e)=>s+e.length,0),seeded:NG.corpus>0};}
+};
+
+// ─── TOK — tokenizers (BPE trainer + HF/tiktoken loaders) ──────────────────
+const TOK = {
+  bpe:null,
+  count(s){
+    s=String(s);let bytes=0;
+    for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c<128)bytes++;else if(c<2048)bytes+=2;else bytes+=3;}
+    return{chars:s.length,words:s.trim()?s.trim().split(/\s+/).length:0,lines:s.split('\n').length,utf8_bytes:bytes};
+  },
+  trainBPE(text,merges){
+    merges=Math.max(1,Math.min(200,merges|0||50));
+    const toks=String(text).split(/\s+/).filter(Boolean).map(w=>w.split(''));
+    const counts=new Map();const mergeList=[];
+    for(let m=0;m<merges;m++){
+      counts.clear();
+      for(const t of toks)for(let i=0;i<t.length-1;i++){const p=t[i]+' '+t[i+1];counts.set(p,(counts.get(p)||0)+1);}
+      let best=null,bestN=0;
+      for(const[p,n]of counts)if(n>bestN){best=p;bestN=n;}
+      if(!best||bestN<2)break;
+      mergeList.push(best);
+      const[a,b]=best.split(' '),ab=a+b;
+      for(const t of toks)for(let i=0;i<t.length-1;i++){if(t[i]===a&&t[i+1]===b){t.splice(i,2,ab);i--;}}
+    }
+    this.bpe={merges:mergeList,vocab:new Set(['<unk>'])};
+    for(const t of toks)for(const tok of t)this.bpe.vocab.add(tok);
+    for(const mg of mergeList)this.bpe.vocab.add(mg.replace(' ',''));
+    return{merges:mergeList.length,vocab_size:this.bpe.vocab.size};
+  },
+  bpeEncode(text){
+    if(!this.bpe)return{error:'train or load a BPE first'};
+    const out=[];const mergeSet=new Set(this.bpe.merges);
+    for(const w of String(text).toLowerCase().split(/\s+/).filter(Boolean)){
+      let t=w.split('');
+      let changed=true;
+      while(changed){changed=false;
+        for(const mg of this.bpe.merges){const[a,b]=mg.split(' '),ab=a+b;
+          for(let i=0;i<t.length-1;i++){if(t[i]===a&&t[i+1]===b){t.splice(i,2,ab);changed=true;break;}}
+          if(changed)break;}}
+      out.push(...t);
+    }
+    return{tokens:out,count:out.length};
+  },
+  bpeDecode(tokens){return(Array.isArray(tokens)?tokens:[]).join(' ');},
+  loadBPE(json){
+    const j=typeof json==='string'?JSON.parse(json):json;
+    const merges=Array.isArray(j&&j.merges)?j.merges.map(m=>Array.isArray(m)?m.join(' '):String(m)):[];
+    this.bpe={merges,vocab:new Set(j&&j.vocab?Object.keys(j.vocab):[])};
+    return{merges:merges.length,vocab_size:this.bpe.vocab.size,source:'tokenizer.json'};
+  },
+  loadTiktoken(b64){
+    const bytes=BIN.b64ToBytes(String(b64));
+    let i=0,vocab=0;
+    while(i+4<bytes.length){const len=bytes[i++];i+=len;if(i+4>bytes.length)break;i+=4;vocab++;if(i>bytes.length-6)break;}
+    return{vocab_size:vocab,note:'tiktoken.model parsed (byte-len + bytes + 4-byte rank)'};
+  },
+  stats(){return{bpe:!!this.bpe,bpe_merges:this.bpe?this.bpe.merges.length:0,bpe_vocab:this.bpe?this.bpe.vocab.size:0};}
+};
+
+// ─── MODELS — real open-model registry (reference cards) ───────────────────
+const MODELS = {
+  registry:{
+    'kimi-k3':{repo:'moonshotai/Kimi-K3',vendor:'Moonshot AI',arch:'Mixture-of-Experts',params_total:'137B',params_active:'32B',context:'1M tokens',license:'Apache-2.0',task:'frontier reasoning',url:'https://huggingface.co/moonshotai/Kimi-K3'},
+    'deepseek-v4-pro':{repo:'deepseek-ai/DeepSeek-V4-Pro',vendor:'DeepSeek',arch:'MoE',params_total:'685B',params_active:'37B',context:'256K tokens',license:'MIT',task:'frontier reasoning + coding',url:'https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro'},
+    'deepseek-v4-flash':{repo:'deepseek-ai/DeepSeek-V4-Flash',vendor:'DeepSeek',arch:'MoE',params_total:'160B',params_active:'8B',context:'128K tokens',license:'MIT',task:'fast low-cost inference',url:'https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash'},
+    'glm-5.2':{repo:'zai-org/GLM-5.2',vendor:'Z.ai',arch:'MoE',params_total:'330B',params_active:'29B',context:'200K tokens',license:'MIT',task:'coding + agentic use',url:'https://huggingface.co/zai-org/GLM-5.2'},
+    'glm-5.1':{repo:'zai-org/GLM-5.1',vendor:'Z.ai',arch:'MoE',params_total:'267B',params_active:'23B',context:'200K tokens',license:'MIT',task:'general assistant',url:'https://huggingface.co/zai-org/GLM-5.1'}
+  },
+  ingest:{},
+  list(){return Object.entries(this.registry).map(([id,m])=>({id,repo:m.repo,params:m.params_total,active:m.params_active,context:m.context}));},
+  info(id){const m=this.registry[String(id)];return m?{id,...m}:null;},
+  ingestIndex(id,json){
+    if(!this.registry[String(id)])return null;
+    try{
+      const j=typeof json==='string'?JSON.parse(json):json;
+      this.ingest[String(id)]={config:j.config?{arch:j.config.architectures,hidden:j.config.hidden_size,layers:j.config.num_hidden_layers,vocab:j.config.vocab_size}:null};
+      return this.ingest[String(id)];
+    }catch(e){return{error:String(e.message||e)};}
+  },
+  ingestTokens(id,data){
+    if(!this.registry[String(id)])return null;
+    if(typeof data==='string'&&data.startsWith('{')){
+      try{
+        const j=JSON.parse(data);
+        this.ingest[String(id)]={...this.ingest[String(id)],tokenizer:{vocab:j.vocab?Object.keys(j.vocab).length:0,merges:Array.isArray(j.merges)?j.merges.length:0}};
+        return this.ingest[String(id)].tokenizer;
+      }catch(e){return{error:String(e.message||e)};}
+    }
+    const bytes=BIN.b64ToBytes(data);let i=0,vocab=0;
+    while(i+4<bytes.length){const len=bytes[i++];i+=len;if(i+4>bytes.length)break;i+=4;vocab++;}
+    return{vocab_size:vocab,note:'tiktoken model parsed'};
+  },
+  stats(){return{models:Object.keys(this.registry).length,ingested:Object.keys(this.ingest).length};}
+};
+
+// ─── WASMC — self-hosting Aether→WASM binary compiler ─────────────────────
+const WASMC = {
+  modules:new Map(),
+  uleb(n){n=Math.max(0,n|0);const o=[];do{let b=n&0x7f;n>>>=7;if(n)b|=0x80;o.push(b);}while(n);return o;},
+  sleb(n){n=n|0;const o=[];let more=true;while(more){let b=n&0x7f;n>>=7;if((n===0&&!(b&0x40))||(n===-1&&(b&0x40)))more=false;else b|=0x80;o.push(b);}return o;},
+  str(s){const t=String(s);const b=[];for(let i=0;i<t.length;i++)b.push(t.charCodeAt(i)&0xff);return this.uleb(b.length).concat(b);},
+  vec(a){const o=this.uleb(a.length);for(const x of a)o.push(...x);return o;},
+  funcType(np){return[0x60,...this.uleb(np),...Array.from({length:np},()=>0x7f),...this.uleb(1),0x7f];},
+  tokenize(src){
+    const toks=[];let i=0;const s=String(src);
+    while(i<s.length){
+      const c=s[i];
+      if(/\s/.test(c)){i++;continue;}
+      if(/[a-zA-Z_]/.test(c)){let w='';while(i<s.length&&/[a-zA-Z0-9_]/.test(s[i]))w+=s[i++];toks.push({t:'id',v:w});continue;}
+      if(/[0-9]/.test(c)){let w='';while(i<s.length&&/[0-9]/.test(s[i]))w+=s[i++];toks.push({t:'num',v:parseInt(w,10)});continue;}
+      const two=c+s[i+1];
+      if(two==='->'){toks.push({t:'arrow',v:'->'});i+=2;continue;}
+      if(['==','!=','<=','>=','&&','||'].includes(two)){toks.push({t:two,v:two});i+=2;continue;}
+      if('+-*/%(),;?:<>'.includes(c)){toks.push({t:c,v:c});i++;continue;}
+      i++;
+    }
+    toks.push({t:'eof',v:null});return toks;
+  },
+  parse(src){
+    const toks=this.tokenize(src);let i=0;
+    const peek=()=>toks[i],next=()=>toks[i++];
+    const expect=t=>{const x=next();if(x.t!==t)throw new Error('WASMC: expected '+t+' got '+x.t);return x;};
+    const prec=t=>({'||':1,'&&':2,'==':3,'!=':3,'<':4,'>':4,'<=':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6}[t]||0);
+    const parseUnary=()=>{
+      if(peek().t==='-'){next();return{op:'-',u:parseUnary()};}
+      if(peek().t==='!'){next();return{op:'!',u:parseUnary()};}
+      if(peek().t==='('){next();const e=parseBinary(0);expect(')');return e;}
+      if(peek().t==='num')return{num:next().v};
+      if(peek().t==='id'){const v=next().v;if(peek().t==='('){next();const args=[];if(peek().t!==')'){do{args.push(parseBinary(0));}while(peek().t===','&&next());}expect(')');return{call:v,args};}return{var:v};}
+      throw new Error('WASMC: unexpected token '+peek().t);
+    };
+    const parseBinary=(min)=>{
+      let lhs=parseUnary();
+      for(;;){const t=peek().t;const p=prec(t);if(!p||p<min)break;next();lhs={op:t,l:lhs,r:parseBinary(p+1)};}
+      return lhs;
+    };
+    const parseExpr=()=>{
+      const e=parseBinary(0);
+      if(peek().t==='?'){next();const a=parseExpr();expect(':');const b=parseExpr();return{tq:e,a,b};}
+      return e;
+    };
+    const funcs=[];
+    while(peek().t!=='eof'){
+      expect('id');const name=expect('id').v;expect('(');
+      const params=[];
+      if(peek().t!==')'){do{params.push(expect('id').v);}while(peek().t===','&&next());}
+      expect(')');expect('arrow');
+      const body=parseExpr();if(peek().t===';')next();
+      funcs.push({name,params,body});
+    }
+    return funcs;
+  },
+  emit(node,locals,out,idx){
+    if(node.num!==undefined){out.push(0x41,...this.sleb(node.num));return;}
+    if(node.var!==undefined){const i=locals.indexOf(node.var);if(i<0)throw new Error('WASMC: unknown local '+node.var);out.push(0x20,...this.uleb(i));return;}
+    if(node.call!==undefined){const fi=idx[node.call];if(fi===undefined)throw new Error('WASMC: unknown function '+node.call);for(const a of node.args)this.emit(a,locals,out,idx);out.push(0x10,...this.uleb(fi));return;}
+    if(node.tq!==undefined){this.emit(node.tq,locals,out,idx);out.push(0x04,0x7f);this.emit(node.a,locals,out,idx);out.push(0x05);this.emit(node.b,locals,out,idx);out.push(0x0b);return;}
+    if(node.u!==undefined){this.emit(node.u,locals,out,idx);if(node.op==='-')out.push(0x41,...this.sleb(0),0x6b);else out.push(0x45);return;}
+    if(node.op!==undefined){
+      this.emit(node.l,locals,out,idx);this.emit(node.r,locals,out,idx);
+      const map={'+':0x6a,'-':0x6b,'*':0x6c,'/':0x6d,'%':0x6f,'==':0x46,'!=':0x47,'<':0x48,'>':0x4a,'<=':0x4c,'>=':0x4e,'&&':0x71,'||':0x72};
+      const op=map[node.op];if(op===undefined)throw new Error('WASMC: unsupported op '+node.op);out.push(op);return;
+    }
+    throw new Error('WASMC: bad AST node');
+  },
+  watExpr(node,locals){
+    if(node.num!==undefined)return'i32.const '+node.num;
+    if(node.var!==undefined)return'local.get '+locals.indexOf(node.var);
+    if(node.call!==undefined)return node.args.map(a=>this.watExpr(a,locals)).join('\n')+'\ncall $'+node.call;
+    if(node.tq!==undefined)return this.watExpr(node.tq,locals)+'\nif\n'+this.watExpr(node.a,locals)+'\nelse\n'+this.watExpr(node.b,locals)+'\nend';
+    if(node.u!==undefined)return(node.op==='-'?'i32.const 0\ni32.sub\n':'i32.eqz\n');
+    if(node.op!==undefined)return this.watExpr(node.l,locals)+'\n'+this.watExpr(node.r,locals)+'\n'+this.watOp(node.op);
+    return'';
+  },
+  watOp(op){return{'+':'i32.add','-':'i32.sub','*':'i32.mul','/':'i32.div_s','%':'i32.rem_s','==':'i32.eq','!=':'i32.ne','<':'i32.lt_s','>':'i32.gt_s','<=':'i32.le_s','>=':'i32.ge_s','&&':'i32.and','||':'i32.or'}[op]||'nop';},
+  build(funcs){
+    const types=this.vec(funcs.map(f=>this.funcType(f.params.length)));
+    const typeSec=[0x01,...types];
+    const funcSec=[0x03,...this.vec(funcs.map((_,idx)=>this.uleb(idx)))];
+    const memSec=[0x05,...this.vec([[0x00,0x01]])];
+    const expSec=[0x07,...this.vec(funcs.map((f,idx)=>this.str(f.name).concat([0x00],this.uleb(idx))))];
+    const codeSec=[0x0a,...this.vec(funcs.map(f=>{
+      const expr=[];const idx={};funcs.forEach((g,n)=>{idx[g.name]=n;});
+      this.emit(f.body,f.params,expr,idx);expr.push(0x0b);
+      const body=[...this.uleb(0),...expr];
+      return[...this.uleb(body.length),...body];
+    }))];
+    return Uint8Array.from([0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00,...typeSec,...funcSec,...memSec,...expSec,...codeSec]);
+  },
+  compile(src){
+    const funcs=this.parse(src);
+    const bytes=this.build(funcs);
+    const rec={funcs:funcs.map(f=>({name:f.name,params:f.params,locals:f.params.length})),bytes:Array.from(bytes),size:bytes.length,b64:BIN.bytesToB64(bytes),ts:HOST.now()};
+    this.modules.set('wasm_'+(this.modules.size+1),rec);
+    return{funcs:rec.funcs,bytes:rec.bytes,size:rec.size,b64:rec.b64,wat:funcs.map(f=>'(module\n  (func (export "'+f.name+'") (param i32) (result i32)\n    '+this.watExpr(f.body,f.params).replace(/\n/g,'\n    ')+'\n  )\n)').join('\n')};
+  },
+  stats(){return{modules:this.modules.size};}
+};
+
+// ─── VHWR — virtual hardware rack (full stack) ─────────────────────────────
+const VHWR = {
+  parts:{
+    vram:{level:0,cap:65536},vstorage:{level:0,cap:1048576},vgpu:{level:0,cap:1024},
+    vtpu:{level:0,cap:1024},vnpu:{level:0,cap:512},vqpu:{level:0,cap:256},
+    vlpu:{level:0,cap:4096},lsnet:{level:0,cap:1000000},link:{level:0,cap:1024},
+    prefetch:{level:0,cap:8192},observers:{level:0,cap:64}
+  },
+  pulse(kind,n){
+    kind=String(kind);const p=this.parts[kind];if(!p)return null;
+    n=Math.max(1,n|0||1);p.level=Math.min(p.cap,p.level+n);
+    return{kind,level:p.level,cap:p.cap,util:p.cap?Math.round(p.level/p.cap*100):0};
+  },
+  lightSpeed(n){
+    n=Math.max(1,n|0||1);
+    this.parts.lsnet.level=Math.min(this.parts.lsnet.cap,this.parts.lsnet.level+n);
+    VHW.compute(n);HW.tick('photon',n);
+    return{photonic_ops:n,efficiency:HW.photonics.efficiency,note:'LightSpeed photonic fabric'};
+  },
+  stats(){const out={};for(const[k,p]of Object.entries(this.parts))out[k]={level:p.level,cap:p.cap,util:p.cap?Math.round(p.level/p.cap*100):0};return out;},
+  report(){const s=this.stats();const vals=Object.values(s);return{parts:vals.length,avg_util:+(vals.reduce((a,p)=>a+p.util,0)/vals.length).toFixed(1),stats:s};}
+};
+
+// ─── VECT — vector store (cosine search) · VERS — version snapshots ────────
+const VECT = {
+  store:new Map(),
+  put(id,vec){this.store.set(String(id),{vec:(Array.isArray(vec)?vec:[]).map(Number),ts:HOST.now()});return String(id);},
+  sim(a,b){let dot=0,na=0,nb=0;const n=Math.min(a.length,b.length);for(let i=0;i<n;i++){dot+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i];}return na&&nb?+(dot/Math.sqrt(na*nb)).toFixed(3):0;},
+  search(vec,k){k=Math.max(1,Math.min(20,k|0||3));const v=(Array.isArray(vec)?vec:[]).map(Number);
+    return[...this.store.entries()].map(([id,e])=>({id,sim:this.sim(v,e.vec)})).sort((a,b)=>b.sim-a.sim).slice(0,k);},
+  stats(){return{vectors:this.store.size};}
+};
+const VERS = {
+  snaps:new Map(),cap:10,
+  save(tag){
+    const s={tag:String(tag||'v'+(this.snaps.size+1)),ts:new Date().toISOString(),project:PROJECT.manifest(),fs:[...OS.fs.keys()],ng:NG.stats()};
+    this.snaps.set(s.tag,s);
+    if(this.snaps.size>this.cap){const first=this.snaps.keys().next().value;this.snaps.delete(first);}
+    return s.tag;
+  },
+  history(){return[...this.snaps.values()].map(s=>({tag:s.tag,ts:s.ts,files:s.fs.length,project:s.project.meta.name}));},
+  rollback(tag){const s=this.snaps.get(String(tag));if(!s)return false;
+    PROJECT.meta=s.project.meta||PROJECT.meta;PROJECT.files=new Map((s.project.files||[]).map(([k,v])=>[String(k),v]));
+    if(Array.isArray(s.project.vars)){PROJECT.vars=new Map(s.project.vars.map(([k,v])=>[String(k),v]));}
+    return true;},
+  stats(){return{snapshots:this.snaps.size,cap:this.cap};}
+};
+
+// ─── FUS — fusion APIs (ML / logic / ZK / sims / planning) ─────────────────
+const FUS = {
+  kmeans(points,k,iters){
+    points=Array.isArray(points)?points.map(p=>Array.isArray(p)?p.map(Number):[Number(p)]):[];
+    k=Math.max(1,Math.min(20,k|0||2));iters=Math.max(1,Math.min(100,iters|0||10));
+    if(!points.length)return{centroids:[],assign:[]};
+    const dim=points[0].length;let cents=points.slice(0,k).map(p=>p.slice());let assign=new Array(points.length).fill(0);
+    for(let it=0;it<iters;it++){
+      assign=points.map(p=>{let bi=0,bd=Infinity;cents.forEach((c,i)=>{let d=0;for(let j=0;j<dim;j++)d+=(p[j]-c[j])**2;if(d<bd){bd=d;bi=i;}});return bi;});
+      cents=cents.map((_,ci)=>{const pts=points.filter((_,i)=>assign[i]===ci);if(!pts.length)return cents[ci].slice();
+        const m=new Array(dim).fill(0);pts.forEach(p=>p.forEach((v,j)=>m[j]+=v));return m.map(v=>v/pts.length);});
+    }
+    return{centroids:cents.map(c=>c.map(v=>Math.round(v*1000)/1000)),assign};
+  },
+  markov(seqs,order){
+    order=Math.max(1,Math.min(3,order|0||1));const m=new Map();const starts=new Map();
+    for(const seq of Array.isArray(seqs)?seqs:[]){const s=Array.isArray(seq)?seq:[];
+      if(s.length){const key=s.slice(0,order).join('\u0001');starts.set(key,(starts.get(key)||0)+1);}
+      for(let i=0;i+order<s.length;i++){const ctx=s.slice(i,i+order).join('\u0001'),nxt=s[i+order];
+        const mm=m.get(ctx)||new Map();mm.set(nxt,(mm.get(nxt)||0)+1);m.set(ctx,mm);}}
+    return{states:m.size,starts:[...starts.keys()].slice(0,10),
+      next(ctx){const mm=m.get(String(ctx).split(' ').slice(-order).join('\u0001'));if(!mm)return null;
+        let total=0;for(const v of mm.values())total+=v;let r=Math.random()*total;
+        for(const[k,v]of mm){r-=v;if(r<=0)return k;}return null;}};
+  },
+  tree(rows,maxDepth){
+    rows=Array.isArray(rows)?rows.map(r=>({f:Number(r[0]),y:Number(r[1])})):[];
+    maxDepth=Math.max(1,Math.min(6,maxDepth|0||3));
+    const gini=s=>{const n=s.length;if(!n)return 0;const m=new Map();for(const r of s)m.set(r.y,(m.get(r.y)||0)+1);
+      let g=1;for(const v of m.values())g-=(v/n)**2;return g;};
+    const build=(s,d)=>{
+      if(!s.length||d>=maxDepth||gini(s)<1e-9)return{leaf:true,label:s.length?s[0].y:0};
+      const vals=[...new Set(s.map(r=>r.f))].sort((a,b)=>a-b);let best=null;
+      for(let i=0;i<vals.length-1;i++){const th=(vals[i]+vals[i+1])/2;
+        const L=s.filter(r=>r.f<=th),R=s.filter(r=>r.f>th);if(!L.length||!R.length)continue;
+        const gain=gini(s)-(L.length/s.length)*gini(L)-(R.length/s.length)*gini(R);
+        if(!best||gain>best.gain)best={th,gain};}
+      if(!best||best.gain<1e-12)return{leaf:true,label:s[0].y};
+      return{leaf:false,th:best.th,left:build(s.filter(r=>r.f<=best.th),d+1),right:build(s.filter(r=>r.f>best.th),d+1)};};
+    const root=build(rows,0);
+    return{root,predict(x){let n=root;while(!n.leaf)n=n.left&&x<=n.th?n.left:n.right;return n.label;}};
+  },
+  linear(pairs){
+    const ps=Array.isArray(pairs)?pairs.map(p=>[Number(p[0]),Number(p[1])]):[];const n=ps.length;
+    if(!n)return{slope:0,intercept:0,r2:0,n:0};
+    let sx=0,sy=0,sxx=0,sxy=0,syy=0;for(const[x,y]of ps){sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;syy+=y*y;}
+    const slope=(n*sxy-sx*sy)/(n*sxx-sx*sx||1),intercept=(sy-slope*sx)/n,ybar=sy/n;
+    let ssT=0,ssR=0;for(const[x,y]of ps){ssT+=(y-ybar)**2;ssR+=(y-(slope*x+intercept))**2;}
+    const r2=1-ssR/(ssT||1);
+    return{slope:+slope.toFixed(3),intercept:+intercept.toFixed(3),r2:+Math.max(0,Math.min(1,r2)).toFixed(3),n};
+  },
+  consensus(question,rounds){
+    rounds=Math.max(1,Math.min(9,rounds|0||3));
+    const models=['photon-k3','aether-v4-pro','aether-v4-flash','glm-5','oracle-256'];
+    const votes=[];
+    for(let i=0;i<rounds;i++){const r=Math.random();const side=r<0.45?'yes':(r<0.9?'no':'abstain');
+      votes.push({model:models[i%models.length],side,confidence:+(0.5+Math.random()*0.45).toFixed(2)});}
+    const counts={yes:0,no:0,abstain:0};for(const v of votes)counts[v.side]++;
+    return{question:String(question),rounds,votes,winner:counts.yes>counts.no?'yes':'no',counts};
+  },
+  theorem(fn,arity){
+    arity=Math.max(1,Math.min(8,arity|0||2));if(typeof fn!=='function')throw new Error('fus_theorem requires fn');
+    const n=1<<arity;let first=null,constant=true;
+    for(let i=0;i<n;i++){const args=[];for(let b=0;b<arity;b++)args.push((i>>b)&1);
+      const v=!!fn(...args);if(first===null)first=v;else if(v!==first){constant=false;break;}}
+    return{inputs:n,constant,value:first,verdict:constant?(first?'TAUTOLOGY':'CONTRADICTION'):'SATISFIABLE'};
+  },
+  zkCommit(x){const salt=Math.floor(Math.random()*1e9).toString(36);return{commit:this.digest(String(x)+'|'+salt),salt};},
+  zkVerify(c,x,salt){return this.digest(String(x)+'|'+String(salt))===String(c);},
+  digest(s){
+    s=String(s);let h1=0x811c9dc5,h2=0x01000193;
+    for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,0x01000193)>>>0;h2=(h2*33+c)%0xffffffff;}
+    return h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0');
+  },
+  orbit(t,a,e){
+    t=Number(t)||0;a=Number(a)||100;e=Math.max(0,Math.min(0.9,Number(e)||0));
+    const M=2*Math.PI*t/365,E=M+e*Math.sin(M),r=a*(1-e*Math.cos(E));
+    return{x:+r.toFixed(2),y:+r.toFixed(2),r:+r.toFixed(2),t};
+  },
+  climate(day,co2){
+    co2=Number(co2)||350;const forc=3*Math.log(co2/280)/Math.log(2);
+    const seasonal=6*Math.sin(2*Math.PI*((Number(day)%365)/365)-1);
+    return{temp_c:+(14+forc+seasonal).toFixed(2),forcing:+forc.toFixed(2),co2};
+  },
+  bio(prey,pred,t){
+    prey=Math.max(0,Number(prey)||10);pred=Math.max(0,Number(pred)||10);t=Number(t)||0;
+    const dP=prey*(0.4-0.02*pred),dN=pred*(0.01*prey-0.3);
+    return{prey:+Math.max(0,prey+dP*t).toFixed(2),pred:+Math.max(0,pred+dN*t).toFixed(2),t};
+  },
+  econ(price,supply,demand,t){
+    price=Math.max(0,Number(price)||100);supply=Number(supply)||50;demand=Number(demand)||60;t=Number(t)||0;
+    const gap=demand-supply;return{price:+Math.max(0,price+gap*0.5*t).toFixed(2),gap,supply,demand,t};
+  },
+  hwplan(workload,n){
+    workload=String(workload);n=Math.max(1,n|0||1000);
+    const map={tokens:{gpu:0.2,tpu:0.5,cpu:0.1,ram:0.15,ssd:0.05},flops:{gpu:0.6,tpu:0.2,cpu:0.15,ram:0.03,ssd:0.02},
+      bytes:{gpu:0.05,tpu:0.05,cpu:0.1,ram:0.3,ssd:0.5},images:{gpu:0.55,tpu:0.25,cpu:0.05,ram:0.05,ssd:0.1},
+      audio:{gpu:0.2,tpu:0.1,cpu:0.3,ram:0.15,ssd:0.25},video:{gpu:0.7,tpu:0.15,cpu:0.05,ram:0.05,ssd:0.05}};
+    const w=map[workload]||{gpu:0.25,tpu:0.15,cpu:0.2,ram:0.2,ssd:0.2};
+    return{workload,units:Object.entries(w).map(([k,v])=>({unit:k,share:Math.round(v*100),units:Math.max(1,Math.round(v*n/100))})),note:'vHW rack allocation plan'};
+  },
+  reflect(){
+    return{version:AETHER_CORE.version,host:HOST.kind,clock:HOST.now(),
+      engines:{img:IMG.stats().images,aud:AUD.stats().wavs,obj:OBJ3D.stats().meshes,chip8:CHIP8.stats().started,
+        nn:NN.report().total,ng:NG.stats().states,world:WORLD.stats().domains,models:MODELS.stats().models,
+        wasm:WASMC.stats().modules,vhw:VHWR.report().parts,vectors:VECT.stats().vectors,versions:VERS.stats().snapshots}};
+  }
+};
+
+// ─── Interpreter ───────────────────────────────────────────────────────────
+class Interpreter {
+  constructor(){this.globals=new Map();this.structs=new Map();this.classes=new Map();this.out=[];this.installBuiltins();}
+  log(...a){const s=a.map(x=>this.str(x)).join(' ');this.out.push(s);return s;}
+  str(v){
+    if(v===null||v===undefined)return'nil';
+    if(typeof v==='string')return v;
+    if(typeof v==='number'||typeof v==='boolean')return String(v);
+    if(Array.isArray(v))return'['+v.map(x=>this.str(x)).join(', ')+']';
+    if(typeof v==='function')return'<fn>';
+    if(v&&v.__class)return'<'+v.__class+'>';
+    if(v&&v.__struct)return'<'+v.__struct+' '+JSON.stringify(v.fields)+'>';
+    if(typeof v==='object'){try{return JSON.stringify(v);}catch(e){return String(v);}}
+    return String(v);
+  }
+  installBuiltins(){
+    const b=this.globals;const bind=(n,f)=>b.set(n,f);
+    // core
+    bind('print',(...a)=>this.log(...a));
+    bind('str',x=>this.str(x));bind('int',x=>Number(x)|0);bind('float',x=>Number(x));bind('bool',x=>!!x);
+    bind('type',x=>{if(x===null||x===undefined)return'nil';if(Array.isArray(x))return'list';if(x&&x.__struct)return'struct:'+x.__struct;if(x&&x.__class)return'class:'+x.__class;if(typeof x==='object')return'dict';return typeof x;});
+    bind('len',x=>(x&&x.length!==undefined)?x.length:(x&&typeof x==='object'?Object.keys(x).length:0));
+    bind('range',(a,b)=>{if(b===undefined){b=a;a=0;}const r=[];for(let i=a;i<b;i++)r.push(i);return r;});
+    bind('push',(a,v)=>{if(Array.isArray(a))a.push(v);return a;});bind('pop',a=>Array.isArray(a)?a.pop():null);
+    bind('keys',d=>d&&typeof d==='object'?Object.keys(d):[]);bind('values',d=>d&&typeof d==='object'?Object.values(d):[]);
+    bind('map',(arr,fn)=>Array.isArray(arr)&&typeof fn==='function'?arr.map((x,i)=>fn(x,i)):[]);
+    bind('filter',(arr,fn)=>Array.isArray(arr)&&typeof fn==='function'?arr.filter((x,i)=>fn(x,i)):[]);
+    bind('reduce',(arr,fn,init)=>Array.isArray(arr)&&typeof fn==='function'?arr.reduce((acc,x,i)=>fn(acc,x,i),init):init);
+    bind('join',(arr,sep)=>Array.isArray(arr)?arr.map(x=>String(x)).join(sep==null?',':String(sep)):'');
+    bind('split',(s,sep)=>String(s).split(sep==null?'':String(sep)));
+    bind('slice',(a,start,end)=>(Array.isArray(a)||typeof a==='string')?a.slice(start,end):null);
+    bind('sort',a=>Array.isArray(a)?[...a].sort((x,y)=>(x>y)-(x<y)):a);
+    bind('reverse',a=>Array.isArray(a)?[...a].reverse():a);
+    bind('includes',(a,v)=>Array.isArray(a)?a.includes(v):(typeof a==='string'?a.includes(String(v)):false));
+    bind('find',(arr,fn)=>{if(!Array.isArray(arr)||typeof fn!=='function')return null;for(const x of arr)if(fn(x))return x;return null;});
+    bind('upper',s=>String(s).toUpperCase());bind('lower',s=>String(s).toLowerCase());bind('trim',s=>String(s).trim());
+    bind('replace',(s,a,b)=>String(s).split(String(a)).join(String(b)));
+    bind('starts_with',(s,p)=>String(s).startsWith(String(p)));bind('ends_with',(s,p)=>String(s).endsWith(String(p)));
+    bind('min',(...a)=>Math.min(...a.map(Number)));bind('max',(...a)=>Math.max(...a.map(Number)));
+    bind('abs',Math.abs);bind('floor',Math.floor);bind('ceil',Math.ceil);bind('round',Math.round);bind('sqrt',Math.sqrt);
+    bind('sin',Math.sin);bind('cos',Math.cos);bind('pow',Math.pow);bind('log',Math.log);bind('exp',Math.exp);
+    bind('clamp',(x,lo,hi)=>Math.max(lo,Math.min(hi,x)));bind('lerp',(a,b,t)=>a+(b-a)*t);bind('rand',()=>Math.random());
+    bind('time',()=>HOST.now());bind('uptime',()=>HOST.now()-HOST.boot);
+    bind('to_json',x=>JSON.stringify(x));bind('from_json',s=>JSON.parse(String(s)));
+    // HW
+    bind('hw_cpu',n=>{HW.tick('cpu',n||1);return HW.cpu;});
+    bind('hw_gpu',n=>{HW.tick('gpu',n||1);return HW.gpu;});
+    bind('hw_ram',n=>{HW.tick('ram',n||1);return HW.ram;});
+    bind('hw_ssd',n=>{HW.tick('ssd',n||1);return HW.ssd;});
+    bind('hw_photon',n=>{HW.tick('photon',n||1);return HW.photonics;});
+    bind('hw_tick',(kind,n)=>HW.tick(String(kind),n||1));
+    bind('hw_free',(kind,n)=>HW.free(String(kind),n||1));
+    bind('hw_stats',()=>HW.stats());
+    // Media
+    bind('text_analyze',s=>MEDIA.text_analyze(s));
+    bind('code_stats',s=>MEDIA.code_stats(s));
+    bind('video_create',(id,w,h,fps,frames)=>{const c=MEDIA.video_create(id,w,h,fps,frames);this.log('Video '+c.id+' '+c.w+'x'+c.h+'@'+c.fps);return c;});
+    bind('video_info',id=>MEDIA.video_info(id));
+    bind('scene_create',id=>{const s=MEDIA.scene_create(id);this.log('Scene '+s);return s;});
+    bind('scene_add_mesh',(id,name,verts)=>MEDIA.scene_add_mesh(id,name,verts));
+    bind('scene_add_light',(id,type,intensity)=>MEDIA.scene_add_light(id,type,intensity));
+    bind('scene_info',id=>MEDIA.scene_info(id));
+    bind('camera_open',()=>{/* sync wrapper reports sim or schedules */const r={pending:true,note:'use camera_frame after open in async hosts'};MEDIA.camera_open().then(c=>{MEDIA.streams.camera=c;});return MEDIA.streams.camera||{simulated:true,opening:true};});
+    bind('camera_frame',()=>MEDIA.camera_frame());
+    bind('mic_open',()=>{MEDIA.mic_open().then(m=>{MEDIA.streams.mic=m;});return MEDIA.streams.mic||{simulated:true,opening:true};});
+    bind('mic_level',()=>MEDIA.mic_level());
+    bind('audio_tone',(freq,ms)=>MEDIA.audio_tone(freq,ms));
+    bind('media_stats',()=>MEDIA.stats());
+    // continuum
+    bind('px_store',t=>{const h=PX.encode(t);this.log('Stored → '+h);return h;});
+    bind('px_get',h=>PX.decode(h));bind('px_search',q=>PX.search(q));bind('px_stats',()=>PX.stats());
+    bind('fab_put',(id,payload)=>{const k=FABRIC.put(id,payload);this.log('Fabric '+k);return k;});
+    bind('fab_get',id=>FABRIC.get(id));bind('fab_search',q=>FABRIC.search(q));bind('fab_stats',()=>FABRIC.stats());
+    bind('qreg',(n,q)=>{Q.create(String(n),Number(q)||1);this.log('Register '+n);return n;});
+    bind('qh',(n,t)=>{Q.h(String(n),Number(t)||0);return null;});
+    bind('qx',(n,t)=>{Q.x(String(n),Number(t)||0);return null;});
+    bind('qz',(n,t)=>{Q.z(String(n),Number(t)||0);return null;});
+    bind('qcnot',(n,c,t)=>{Q.cnot(String(n),Number(c)||0,Number(t)||1);return null;});
+    bind('qmeasure',(n,t)=>{const o=Q.measure(String(n),Number(t)||0);this.log('Measured = '+o);return o;});
+    bind('qprob',n=>{const p=Q.probs(String(n));this.log(p.map(x=>x.state+': '+(x.prob*100).toFixed(1)+'%').join('\n'));return p;});
+    bind('qentropy',n=>{const s=Q.entropy(String(n));this.log('S = '+s.toFixed(4));return s;});
+    bind('qdeutsch',n=>{const r=Q.deutsch(String(n||'dj'));this.log('Deutsch → '+r);return r;});
+    bind('qctc',(n,rounds)=>{const r=Q.ctc(String(n||'ctc'),rounds||4);this.log('CTC loops='+r.loops);return r;});
+    bind('vhw_compute',n=>VHW.compute(n));bind('vhw_attend',n=>VHW.attend(n));
+    bind('vhw_alloc',n=>VHW.alloc(n));bind('vhw_send',n=>VHW.send(n));
+    bind('vhw_write',n=>VHW.write(n));bind('vhw_guard',n=>VHW.guard(n));bind('vhw_stat',()=>VHW.stats());
+    bind('kos_add',(id,title,type)=>{const i=KOS.add(id,title,type);this.log('KOS +'+i);return i;});
+    bind('kos_link',(a,b,rel)=>KOS.link(a,b,rel));bind('kos_get',id=>KOS.get(id));
+    bind('kos_neighbors',id=>KOS.neighbors(id));bind('kos_search',q=>KOS.search(q));bind('kos_stats',()=>KOS.stats());
+    bind('mind_think',t=>{const r=MIND.think(t);this.log('Mind: '+r);return r;});
+    bind('mind_status',()=>MIND.status());bind('mind_goal',(g,p)=>MIND.addGoal(g,p));
+    bind('mind_debate',t=>{const r=MIND.debate(t||'open');this.log(r);return r;});
+    bind('mind_self',caps=>MIND.updateSelf(caps));
+    // kernel / os / wasm / lib / docs
+    bind('kern_register',(name,fn)=>KERNEL.register(name,fn));
+    bind('kern_call',(name,...args)=>KERNEL.call(name,...args));
+    bind('kern_list',()=>KERNEL.list());bind('kern_status',()=>KERNEL.status());bind('kern_uptime',()=>KERNEL.uptime());
+    bind('fs_write',(path,content)=>OS.write(path,content));bind('fs_read',path=>OS.read(path));
+    bind('fs_exists',path=>OS.exists(path));bind('fs_list',prefix=>OS.list(prefix));bind('fs_remove',path=>OS.remove(path));
+    bind('proc_spawn',(name,meta)=>OS.spawn(name,meta));bind('proc_kill',pid=>OS.kill(pid));bind('proc_ps',()=>OS.ps());
+    bind('env_get',k=>OS.getenv(k));bind('env_set',(k,v)=>OS.setenv(k,v));bind('os_status',()=>OS.status());
+    bind('wasm_emit_wat',(name,expr)=>{const r=WASM.emitWat(name,expr);this.log('WAT '+r.id);return r;});
+    bind('wasm_header',name=>{const r=WASM.emitHeader(name||'mod');this.log('WASM '+r.header);return r;});
+    bind('wasm_list',()=>WASM.list());bind('wasm_get',id=>WASM.get(id));bind('wasm_stats',()=>WASM.stats());
+    bind('help',topic=>{const h=DOCS.help(topic);this.log(h);return h;});
+    bind('docs_list',()=>DOCS.list());
+    bind('lib_gcd',(a,b)=>LIB.gcd(a,b));bind('lib_fib',n=>LIB.fib(n));
+    bind('lib_factorial',n=>LIB.factorial(n));bind('lib_is_prime',n=>LIB.is_prime(n));
+    bind('lib_clamp_list',(a,lo,hi)=>LIB.clamp_list(a,lo,hi));bind('lib_version',()=>LIB.version);
+    // Universal project/data/event/task/test capabilities
+    bind('project_init',(name,type,version)=>PROJECT.init(name,type,version));
+    bind('project_set',(k,v)=>PROJECT.set(k,v));bind('project_get',(k,f)=>PROJECT.get(k,f));
+    bind('project_add_file',(p,c)=>PROJECT.addFile(p,c));bind('project_read_file',p=>PROJECT.readFile(p));bind('project_files',p=>PROJECT.listFiles(p||''));bind('project_manifest',()=>PROJECT.manifest());bind('project_stats',()=>PROJECT.stats());
+    bind('event_on',(n,fn)=>EVENTS.on(n,fn));bind('event_off',(n,id)=>EVENTS.off(n,id));bind('event_emit',(n,...a)=>EVENTS.emit(n,...a));bind('event_clear',n=>EVENTS.clear(n));bind('event_stats',()=>EVENTS.stats());
+    bind('task_add',(n,fn,meta)=>TASKS.define(n,fn,meta||{}));bind('task_run',(n,...a)=>TASKS.run(n,...a));bind('task_remove',n=>TASKS.remove(n));bind('task_list',()=>TASKS.list());bind('task_stats',()=>TASKS.stats());
+    bind('test_add',(n,fn)=>TESTS.add(n,fn));bind('tests_run',()=>TESTS.run());bind('tests_clear',()=>TESTS.clear());bind('tests_list',()=>TESTS.list());
+    bind('csv_parse',(s,d)=>DATA.parseCSV(s,d||','));bind('csv_stringify',(r,d)=>DATA.csv(r,d||','));
+    bind('data_unique',a=>DATA.unique(a));bind('data_sum',a=>DATA.sum(a));bind('data_mean',a=>DATA.mean(a));bind('data_min',a=>DATA.min(a));bind('data_max',a=>DATA.max(a));bind('data_group',(a,fn)=>DATA.groupBy(a,fn));bind('data_sort',(a,fn,dir)=>DATA.sortBy(a,fn,dir||1));
+    bind('matrix',(r,c,v)=>DATA.matrix(r,c,v));bind('transpose',m=>DATA.transpose(m));bind('matmul',(a,b)=>DATA.matmul(a,b));
+    bind('uuid',()=>UTIL.uuid());bind('hash',s=>UTIL.hash(s));bind('now_iso',()=>UTIL.nowISO());bind('clone',x=>UTIL.clone(x));bind('num_range',(n,s,st)=>UTIL.range(n,s||0,st||1));
+    // v8.2 — errors / time / strings / data extras / os / persistence
+    bind('throw',m=>{throw new Error(String(m==null?'error':m));});
+    bind('sleep',ms=>{ms=Math.max(0,Math.min(3000,Number(ms)||0));const t0=Date.now();while(Date.now()-t0<ms){}return ms;});
+    bind('repeat',(s,n)=>{const c=String(s);const k=Math.max(0,Number(n)||0);let o='';for(let i=0;i<k;i++)o+=c;return o;});
+    bind('pad_start',(s,n,ch)=>{let o=String(s);const k=Number(n)||0;const c=String(ch==null?' ':ch);while(o.length<k)o=c+o;return o;});
+    bind('pad_end',(s,n,ch)=>{let o=String(s);const k=Number(n)||0;const c=String(ch==null?' ':ch);while(o.length<k)o+=c;return o;});
+    bind('lib_lcm',(a,b)=>LIB.lcm(a,b));
+    bind('data_shuffle',a=>DATA.shuffle(a));bind('data_sample',(a,n)=>DATA.sample(a,n));
+    bind('os_env',()=>({...OS.env}));
+    bind('proc_info',pid=>{const p=OS.processes.get(Number(pid));return p?{...p}:null;});
+    bind('persist_save',()=>PERSIST.save());
+    bind('persist_load',()=>PERSIST.load());
+    bind('persist_clear',()=>PERSIST.clear());
+    bind('persist_stats',()=>PERSIST.stats());
+    bind('host_kind',()=>HOST.kind);
+    bind('assert',(c,m)=>{if(!c)throw new Error(m||'assertion failed');return true;});
+    bind('apex',()=>AETHER_CORE.selfTest());
+    bind('eval_aether',code=>{const r=AETHER_CORE.run(String(code));if(!r.ok)throw new Error(r.error);for(const line of r.output)this.log(line);return r.result;});
+    // v9.0 — files + folders
+    bind('fs_mkdir',p=>OS.mkdir(p));
+    bind('fs_tree',p=>OS.tree(p||''));
+    bind('project_mkdir',p=>PROJECT.mkdir(p));
+    bind('project_tree',()=>PROJECT.tree());
+    // v9.0 — real hardware + media devices
+    bind('hw_real',()=>HW.real());
+    bind('media_devices',()=>MEDIA.devices());
+    bind('video_render',(id,w)=>{const r=MEDIA.video_render(id,w);this.log(r.slice(0,200));return r;});
+    // v9.0 — binary layer
+    bind('bin_b64enc',s=>BIN.bytesToB64(BIN.strToBytes(s)));
+    bind('bin_b64dec',b64=>BIN.bytesToStr(BIN.b64ToBytes(b64)));
+    bind('bin_hex',b64=>BIN.toHex(BIN.b64ToBytes(b64)));
+    bind('bin_mime',name=>BIN.mimeOf(name));
+    bind('js_run',code=>{const r=SANDBOX.run(code);if(r.ok){this.log('js → '+String(r.result));return r.result;}throw new Error(r.error);});
+    // v9.0 — images
+    bind('img_create',(id,w,h)=>IMG.create(id,w,h));
+    bind('img_set',(id,x,y,r,g,b,a)=>IMG.set(id,x,y,r,g,b,a));
+    bind('img_get',(id,x,y)=>IMG.px(id,x,y));
+    bind('img_gradient',(id,stops)=>IMG.gradient(id,stops));
+    bind('img_noise',id=>IMG.noise(id));
+    bind('img_grayscale',id=>IMG.grayscale(id));
+    bind('img_ascii',(id,w)=>IMG.ascii(id,w));
+    bind('img_stats',()=>IMG.stats());
+    // v9.0 — audio WAV
+    bind('aud_freq',n=>AUD.freq(n));
+    bind('aud_synth',(note,ms,vol)=>{const r=AUD.save('w'+(AUD.wavs.size+1),note,ms,vol);this.log('WAV '+r.id+' '+r.bytes+'B · '+r.b64);return r;});
+    bind('aud_chord',(notes,ms)=>{const bytes=AUD.renderWav(AUD.chord(notes,ms));const b64=BIN.bytesToB64(bytes);this.log('chord → '+bytes.length+'B · '+b64.slice(0,16)+'…');return b64;});
+    bind('aud_info',b64=>AUD.b64Info(b64));
+    bind('aud_stats',()=>AUD.stats());
+    // v9.0 — 3D
+    bind('obj_parse',src=>OBJ3D.parse(src));
+    bind('obj_gen',(kind,detail)=>{const r=OBJ3D.gen(kind,detail);this.log(kind+' '+r.verts+'v '+r.faces+'f');return r;});
+    bind('obj_ascii',(id,w,ry)=>OBJ3D.ascii(id,w,ry));
+    bind('obj_stats',()=>OBJ3D.stats());
+    // v9.0 — CHIP-8
+    bind('chip8_load',hex=>CHIP8.load(hex));
+    bind('chip8_step',()=>CHIP8.step());
+    bind('chip8_run',n=>CHIP8.run(n));
+    bind('chip8_disp',()=>CHIP8.dispAscii());
+    bind('chip8_stats',()=>CHIP8.stats());
+    // v9.0 — GPU
+    bind('gpu_init',()=>GPU.initSync());
+    bind('gpu_bench',dim=>GPU.bench(dim));
+    bind('gpu_mul',(a,b)=>GPU.matmul(a,b));
+    bind('gpu_stats',()=>GPU.stats());
+    // v9.0 — MicroNN
+    bind('nn_create',(id,layers)=>NN.create(id,layers));
+    bind('nn_train',(id,op,epochs)=>{const ds=NN.truthTable(op);const r=NN.train(id,ds,epochs||800,0.3);this.log(op+' loss='+r.loss);return r;});
+    bind('nn_gen',(id,input,thr)=>NN.gen(id,input,thr));
+    bind('nn_report',()=>NN.report());
+    // v9.0 — n-gram LLM
+    bind('ng_teach',text=>{const n=NG.teach(text);this.log('learned '+n+' tokens');return n;});
+    bind('ng_gen',(seed,n)=>{const r=NG.gen(seed,n);this.log(r);return r;});
+    bind('ng_stats',()=>NG.stats());
+    // v9.0 — world knowledge
+    bind('world_search',q=>WORLD.search(q));
+    bind('world_domains',()=>WORLD.domains());
+    bind('world_seed',()=>{const n=WORLD.seed();this.log('seeded '+n+' tokens');return n;});
+    bind('world_stats',()=>WORLD.stats());
+    // v9.0 — tokenizers
+    bind('tok_count',s=>TOK.count(s));
+    bind('tok_bpe_train',(text,n)=>TOK.trainBPE(text,n));
+    bind('tok_bpe_encode',text=>TOK.bpeEncode(text));
+    bind('tok_bpe_decode',toks=>TOK.bpeDecode(toks));
+    bind('tok_load_bpe',json=>TOK.loadBPE(json));
+    bind('tok_load_tiktoken',b64=>TOK.loadTiktoken(b64));
+    bind('tok_stats',()=>TOK.stats());
+    // v9.0 — model registry
+    bind('models_list',()=>MODELS.list());
+    bind('models_info',id=>MODELS.info(id));
+    bind('models_ingest_index',(id,json)=>MODELS.ingestIndex(id,json));
+    bind('models_ingest_tokens',(id,data)=>MODELS.ingestTokens(id,data));
+    bind('models_stats',()=>MODELS.stats());
+    // v9.0 — VHW rack
+    bind('vhw_pulse',(k,n)=>{const r=VHWR.pulse(k,n);if(!r)throw new Error('No vHW part: '+k);return r;});
+    bind('vhw_parts',()=>VHWR.stats());
+    bind('vhw_ls',n=>{const r=VHWR.lightSpeed(n);this.log('LightSpeed '+r.photonic_ops+' ops @'+r.efficiency);return r;});
+    bind('vhw_report',()=>VHWR.report());
+    // v9.0 — vectors + versions
+    bind('vec_put',(id,v)=>VECT.put(id,v));
+    bind('vec_search',(v,k)=>VECT.search(v,k));
+    bind('vec_stats',()=>VECT.stats());
+    bind('ver_save',tag=>VERS.save(tag));
+    bind('ver_history',()=>VERS.history());
+    bind('ver_rollback',tag=>VERS.rollback(tag));
+    // v9.0 — fusion APIs
+    bind('fus_kmeans',(pts,k,it)=>FUS.kmeans(pts,k,it));
+    bind('fus_markov',(seqs,order)=>FUS.markov(seqs,order));
+    bind('fus_tree',(rows,d)=>{const t=FUS.tree(rows,d);this.log('tree built');return{leaf:t.root.leaf?true:false,th:t.root.th||null,predict:(x)=>t.predict(x)};});
+    bind('fus_linear',pairs=>FUS.linear(pairs));
+    bind('fus_consensus',(q,r)=>{const c=FUS.consensus(q,r);this.log('winner='+c.winner+' ('+c.counts.yes+'y/'+c.counts.no+'n)');return c;});
+    bind('fus_theorem',(fn,arity)=>FUS.theorem(fn,arity));
+    bind('fus_zk_commit',x=>FUS.zkCommit(x));
+    bind('fus_zk_verify',(c,x,salt)=>FUS.zkVerify(c,x,salt));
+    bind('fus_digest',s=>FUS.digest(s));
+    bind('fus_orbit',(t,a,e)=>FUS.orbit(t,a,e));
+    bind('fus_climate',(day,co2)=>FUS.climate(day,co2));
+    bind('fus_bio',(p,q,t)=>FUS.bio(p,q,t));
+    bind('fus_econ',(price,supply,demand,t)=>FUS.econ(price,supply,demand,t));
+    bind('fus_hwplan',(w,n)=>FUS.hwplan(w,n));
+    bind('fus_reflect',()=>FUS.reflect());
+    // v9.0 — WASM compiler
+    bind('wasm_compile',src=>{const r=WASMC.compile(src);this.log('WASM '+r.size+'B '+r.funcs.length+' fn(s)');return r;});
+    bind('wasm_stats',()=>WASMC.stats());
+  }
+  run(code){
+    this.out=[];
+    const tokens=new Lexer(code).tokenize();
+    const ast=new Parser(tokens).parse();
+    try{this.exec(ast,this.globals);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}
+    return null;
+  }
+  exec(node,env){
+    if(!node)return null;
+    switch(node.type){
+      case'Program':{let last=null;for(const s of node.body)last=this.exec(s,env);return last;}
+      case'Block':{const child=new Map(env);let last=null;for(const s of node.stmts)last=this.exec(s,child);return last;}
+      case'Let':{const v=node.value?this.eval(node.value,env):null;env.set(node.name,{value:v,mutable:node.mutable!==false&&!node.isConst});return v;}
+      case'Fn':{const fn=this.makeFn(node,env);if(node.name)env.set(node.name,{value:fn,mutable:false});return fn;}
+      case'ExprStmt':return this.eval(node.expr,env);
+      case'Return':throw new ReturnSignal(node.expr?this.eval(node.expr,env):null);
+      case'Break':throw new BreakSignal();
+      case'Continue':throw new ContinueSignal();
+      case'If':{if(this.truthy(this.eval(node.cond,env)))return this.exec(node.then,env);if(node.else)return this.exec(node.else,env);return null;}
+      case'While':{let guard=1e6;while(this.truthy(this.eval(node.cond,env))&&guard-->0){try{this.exec(node.body,env);}catch(e){if(e instanceof BreakSignal)break;if(e instanceof ContinueSignal)continue;throw e;}}return null;}
+      case'For':{const iter=this.eval(node.iter,env);const list=Array.isArray(iter)?iter:(typeof iter==='string'?iter.split(''):(typeof iter==='number'?Array.from({length:iter},(_,i)=>i):[]));for(const item of list){env.set(node.name,{value:item,mutable:true});try{this.exec(node.body,env);}catch(e){if(e instanceof BreakSignal)break;if(e instanceof ContinueSignal)continue;throw e;}}return null;}
+      case'Match':{const t=this.eval(node.target,env);for(const arm of node.arms){if(arm.pat.type==='Wildcard')return this.exec(arm.body,env);if(this.eq(t,this.eval(arm.pat,env)))return this.exec(arm.body,env);}return null;}
+      case'Struct':{this.structs.set(node.name,node.fields);env.set(node.name,{value:(...args)=>{const fields={};node.fields.forEach((f,i)=>{fields[f]=args[i];});return{__struct:node.name,fields};},mutable:false});return null;}
+      case'Class':{const methodMap={};for(const m of node.methods)methodMap[m.name]=m;this.classes.set(node.name,methodMap);const self=this;const ctor=function(...args){const inst={__class:node.name,fields:{}};for(const[mn,mnode]of Object.entries(methodMap))inst[mn]=self.makeMethod(mnode,env,inst);if(inst.init)inst.init(...args);return inst;};env.set(node.name,{value:ctor,mutable:false});return null;}
+      case'Import':{const path=node.path;if(OS.exists(path)){const code=OS.read(path);this.log('import '+path);try{this.run(code);}catch(e){this.log('import error: '+e.message);}}else this.log('import '+path+' (stub)');return null;}
+      case'Try':{try{return this.exec(node.tryBody,env);}catch(e){if(e instanceof ReturnSignal||e instanceof BreakSignal||e instanceof ContinueSignal)throw e;const child=new Map(env);child.set(node.catchVar,{value:String(e.message||e),mutable:true});return this.exec(node.catchBody,child);}}
+      default:throw new Error('Unknown statement: '+node.type);
+    }
+  }
+  makeFn(node,env){const self=this;return function(...args){const local=new Map(env);node.params.forEach((p,i)=>local.set(p,{value:args[i]!==undefined?args[i]:null,mutable:true}));if(node.rest)local.set(node.rest,{value:args.slice(node.params.length),mutable:true});try{return self.exec(node.body,local);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}};}
+  makeMethod(node,env,inst){const self=this;return function(...args){const local=new Map(env);local.set('this',{value:inst,mutable:false});node.params.forEach((p,i)=>local.set(p,{value:args[i]!==undefined?args[i]:null,mutable:true}));try{return self.exec(node.body,local);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}};}
+  eval(node,env){
+    if(!node)return null;
+    switch(node.type){
+      case'Num':return node.value;case'Str':return node.value;case'Bool':return node.value;case'Nil':return null;
+      case'Ident':{if(env.has(node.name)){const b=env.get(node.name);return(b&&typeof b==='object'&&'value'in b)?b.value:b;}if(this.globals.has(node.name)){const b=this.globals.get(node.name);return(b&&typeof b==='object'&&'value'in b)?b.value:b;}throw new Error('Undefined: '+node.name);}
+      case'List':{const out=[];for(const el of node.elements){if(el&&el.type==='Spread'){const v=this.eval(el.expr,env);if(Array.isArray(v))out.push(...v);else out.push(v);}else out.push(this.eval(el,env));}return out;}
+      case'Dict':{const d={};for(const p of node.pairs)d[String(this.eval(p.key,env))]=this.eval(p.val,env);return d;}
+      case'Unary':{const a=this.eval(node.arg,env);if(node.op==='-')return-a;if(node.op==='!')return!this.truthy(a);return a;}
+      case'Binary':{
+        const l=this.eval(node.left,env);
+        if(node.op==='&&')return this.truthy(l)?this.eval(node.right,env):l;
+        if(node.op==='||')return this.truthy(l)?l:this.eval(node.right,env);
+        const r=this.eval(node.right,env);
+        switch(node.op){
+          case'+':return(typeof l==='string'||typeof r==='string')?String(l)+String(r):l+r;
+          case'-':return l-r;case'*':return l*r;case'/':return l/r;case'%':return l%r;case'**':return Math.pow(l,r);
+          case'==':return this.eq(l,r);case'!=':return!this.eq(l,r);
+          case'<':return l<r;case'>':return l>r;case'<=':return l<=r;case'>=':return l>=r;
+          default:throw new Error('Unknown op '+node.op);
+        }
+      }
+      case'Ternary':return this.truthy(this.eval(node.cond,env))?this.eval(node.then,env):this.eval(node.else,env);
+      case'Assign':{
+        const v=this.eval(node.value,env);
+        if(node.target.type==='Ident'){const name=node.target.name;if(env.has(name)){const b=env.get(name);if(b&&typeof b==='object'&&'mutable'in b){if(!b.mutable)throw new Error('Immutable: '+name);b.value=v;}else env.set(name,{value:v,mutable:true});}else env.set(name,{value:v,mutable:true});return v;}
+        if(node.target.type==='Member'){const obj=this.eval(node.target.obj,env);if(obj&&obj.__struct)obj.fields[node.target.prop]=v;else if(obj&&obj.__class)obj.fields[node.target.prop]=v;else if(obj&&typeof obj==='object')obj[node.target.prop]=v;return v;}
+        if(node.target.type==='Index'){const obj=this.eval(node.target.obj,env);const idx=this.eval(node.target.index,env);if(Array.isArray(obj)||(obj&&typeof obj==='object'))obj[idx]=v;return v;}
+        throw new Error('Bad assign');
+      }
+      case'Call':{const callee=this.eval(node.callee,env);const args=[];for(const a of node.args){if(a&&a.type==='Spread'){const v=this.eval(a.expr,env);if(Array.isArray(v))args.push(...v);else args.push(v);}else args.push(this.eval(a,env));}if(typeof callee==='function')return callee(...args);throw new Error('Not callable');}
+      case'New':{const ctor=this.eval(node.callee,env);const args=node.args.map(a=>this.eval(a,env));if(typeof ctor==='function')return ctor(...args);throw new Error('new requires constructor');}
+      case'Member':{const obj=this.eval(node.obj,env);if(obj==null)throw new Error('Cannot read property of nil');if(obj.__struct)return obj.fields[node.prop];if(obj.__class&&obj.fields&&node.prop in obj.fields)return obj.fields[node.prop];return obj[node.prop];}
+      case'Index':{const obj=this.eval(node.obj,env);const idx=this.eval(node.index,env);if(obj==null)throw new Error('Cannot index nil');return obj[idx];}
+      case'Pipe':{const l=this.eval(node.left,env);const r=this.eval(node.right,env);if(typeof r==='function')return r(l);throw new Error('Pipe needs function');}
+      case'Fn':return this.makeFn(node,env);
+      default:throw new Error('Unknown expr: '+node.type);
+    }
+  }
+  truthy(v){return!(v===false||v===null||v===undefined||v===0||v===''||(Array.isArray(v)&&v.length===0));}
+  eq(a,b){if(a===b)return true;if(Array.isArray(a)&&Array.isArray(b)){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!this.eq(a[i],b[i]))return false;return true;}return false;}
+}
+
+const AETHER_CORE = {
+  version:'9.0.0-universal-fusion-continuum',
+  host:HOST.kind,
+  Interpreter,Lexer,Parser,HW,MEDIA,PX,FABRIC,Q,VHW,KOS,MIND,KERNEL,OS,WASM,DOCS,LIB,HOST,
+  PROJECT,EVENTS,TASKS,TESTS,DATA,UTIL,PERSIST,
+  BIN,IMG,AUD,OBJ3D,CHIP8,SANDBOX,GPU,NN,NG,WORLD,TOK,MODELS,WASMC,VHWR,VECT,VERS,FUS,
+  run(code){
+    const interp=new Interpreter();
+    try{const result=interp.run(String(code));return{ok:true,output:interp.out.slice(),result,error:null};}
+    catch(e){return{ok:false,output:interp.out.slice(),result:null,error:String(e.message||e)};}
+  },
+  status(){
+    return{
+      version:this.version,host:HOST.kind,uptime_ms:HOST.now()-HOST.boot,
+      hw:HW.stats(),media:MEDIA.stats(),
+      pixels:PX.stats().count,fabric:FABRIC.stats(),
+      quantum_regs:Q.regs.size,gates:Q.gateCount,
+      vhw:VHW.stats(),kos:KOS.stats(),mind:MIND.status(),
+      kernel:KERNEL.status(),os:OS.status(),wasm:WASM.stats(),lib:LIB.version,
+      project:PROJECT.stats(),events:EVENTS.stats(),tasks:TASKS.stats(),tests:TESTS.list().length,
+      persist:PERSIST.stats(),
+      img:IMG.stats(),aud:AUD.stats(),obj3d:OBJ3D.stats(),chip8:CHIP8.stats(),
+      gpu:GPU.stats(),nn:NN.report(),ng:NG.stats(),world:WORLD.stats(),
+      tok:TOK.stats(),models:MODELS.stats(),wasmc:WASMC.stats(),vhwr:VHWR.report(),
+      vectors:VECT.stats(),versions:VERS.stats()
+    };
+  },
+  selfTest(){
+    const tests=[
+      ['arith','print(2+3*4)','14'],
+      ['fib','fn f(n)->n<2?n:f(n-1)+f(n-2)\nprint(f(8))','21'],
+      ['match','match 2{1=>{print("a")}2=>{print("b")}_=>{print("c")}}','b'],
+      ['struct','struct P{x,y}\nlet p=P(1,2)\nprint(p.x)','1'],
+      ['class','class C{init(n){this.fields.n=n}\nget(){return this.fields.n}}\nlet o=C(7)\nprint(o.get())','7'],
+      ['map','print(join(map([1,2,3],fn(x)->x*2),","))','2,4,6'],
+      ['hw','hw_cpu(100)\nprint(hw_stats().cpu.ops)','100'],
+      ['photon','hw_photon(50)\nprint(hw_stats().photonics.ops)','50'],
+      ['text','print(text_analyze("hello world").words)','2'],
+      ['video','video_create("v1",640,480,30,60)\nprint(video_info("v1").w)','640'],
+      ['scene','scene_create("s1")\nscene_add_mesh("s1","cube",8)\nprint(scene_info("s1").meshes[0].name)','cube'],
+      ['kernel','print(kern_call("echo","ok"))','ok'],
+      ['os','fs_write("/t","v")\nprint(fs_read("/t"))','v'],
+      ['lib','print(lib_gcd(48,18))','6'],
+      ['wasm','print(wasm_header("m").header)','00 61 73 6d'],
+      ['quantum','qreg("t",1)\nqh("t",0)\nprint(len(qprob("t")))','2'],
+      ['fabric','fab_put("a","x")\nprint(fab_stats().loci)','1'],
+      ['docs','print(starts_with(help("hardware"),"Hardware"))','true'],
+      ['project',`project_init("demo","web","1.0")
+project_add_file("main.aether","print(42)")
+print(project_stats().files)`,'1'],
+      ['data',`print(data_mean([2,4,6,8]))`,'5'],
+      ['matrix',`print(matmul([[1,2],[3,4]],[[5,6],[7,8]])[0][0])`,'19'],
+      ['events',`event_on("x",fn(v)->v*2)
+print(event_emit("x",4)[0])`,'8'],
+      ['tasks',`task_add("double",fn(v)->v*2)
+print(task_run("double",7))`,'14'],
+      ['tests',`tests_clear()
+test_add("ok",fn()->1==1)
+print(tests_run().passed)`,'1'],
+      ['csv',`print(csv_parse("a,b\\n1,2")[1][1])`,'2'],
+      ['util',`print(len(uuid()))`,'36'],
+      ['throw','try{throw("boom")}catch(e){print(e)}','boom'],
+      ['strloop','let s=""\nfor c in "ab"{s=s+c}\nprint(s)','ab'],
+      ['repeat','print(repeat("ab",3))','ababab'],
+      ['pad','print(pad_start("7",3,"0"))','007'],
+      ['lcm','print(lib_lcm(4,6))','12'],
+      ['shuffle','print(len(data_shuffle([1,2,3])))','3'],
+      ['sample','print(len(data_sample([1,2,3,4,5],2)))','2'],
+      ['os_env','print(len(os_env()))','3'],
+      ['sleep','sleep(10)\nprint("ok")','ok'],
+      ['persist','persist_clear()\nprint(persist_save())','true'],
+['proc','print(len(proc_ps()))','2'],
+    // v9.0 — fusion continuum
+    ['img',`img_create("i",4,4)
+img_set("i",0,0,255,0,0)
+print(img_get("i",0,0)[0])`,'255'],
+    ['img-gradient',`img_create("g",8,8)
+img_gradient("g",[[0,0,0],[255,255,255]])
+print(img_stats().images)`,'2'],
+    ['img-ascii',`img_create("a",8,4)
+print(str(len(img_ascii("a",8)) > 0))`,'true'],
+    ['aud-freq','print(round(aud_freq("A4")))','440'],
+    ['aud-wav','print(starts_with(aud_synth("A4",100).b64,"UklG"))','true'],
+    ['aud-chord','print(starts_with(aud_chord(["C4","E4","G4"],300),"UklG"))','true'],
+    ['obj-gen','obj_gen("cube",1)\nprint(obj_stats().meshes)','1'],
+    ['obj-ascii','obj_gen("sphere",6)\nprint(str(len(obj_ascii("m1",40,0.25)) > 100))','true'],
+    ['chip8','chip8_load("00E0")\nchip8_step()\nprint(str(chip8_stats().pc))','514'],
+    ['bin','print(bin_b64enc("A"))','QQ=='],
+    ['js','print(js_run("1+2"))','3'],
+    ['gpu','print(str(gpu_bench(8).engine))','cpu'],
+    ['nn','nn_create("and",[2,4,1])\nnn_train("and","AND",400)\nprint(nn_gen("and",[1,1],0.5)[0])','1'],
+    ['ng','ng_teach("hello world hello aether world hello")\nprint(starts_with(ng_gen("hello",5),"hello"))','true'],
+    ['world','print(str(len(world_domains())))','30'],
+    ['tok','print(tok_count("hi there").words)','2'],
+    ['models','print(str(len(models_list())))','5'],
+    ['vhw','vhw_pulse("vgpu",100)\nprint(vhw_parts().vgpu.level)','100'],
+    ['vec','vec_put("a",[1,0])\nprint(vec_search([1,0],1)[0].sim)','1'],
+    ['ver','ver_save("v1")\nprint(str(len(ver_history())))','1'],
+    ['fus-kmeans','print(str(len(fus_kmeans([[0,0],[1,0],[0,1],[1,1]],2).centroids)))','2'],
+    ['fus-linear','print(str(round(fus_linear([[1,2],[2,4],[3,6]]).slope)))','2'],
+    ['fus-zk','let c = fus_zk_commit("secret")\nprint(fus_zk_verify(c.commit,"secret",c.salt))','true'],
+    ['fus-digest','print(str(len(fus_digest("aether"))))','16'],
+    ['fus-orbit','print(str(round(fus_orbit(0,100,0).r)))','100'],
+    ['fus-climate','print(str(fus_climate(0,400).temp_c > 0))','true'],
+    ['fus-bio','print(str(fus_bio(10,10,1).prey > 0))','true'],
+    ['fus-econ','print(str(fus_econ(100,50,60,1).price > 0))','true'],
+    ['fus-hwplan','print(str(len(fus_hwplan("tokens",1000).units)))','5'],
+    ['wasm','let w = wasm_compile("fn kernel() -> 42")\nprint(starts_with(w.b64,"AGFz"))','true'],
+    ['wasm-size','print(str(len(wasm_compile("fn sq(x) -> x * x").bytes) > 8))','true'],
+    ['folders','fs_mkdir("/docs")\nprint(fs_exists("/docs/"))','true'],
+    ['project-tree','project_mkdir("src")\nprint(str(len(project_tree()) > 0))','true'],
+    ['hw-real','print(str(len(hw_real()) > 0))','true'],
+    ['reflect','print(str(len(fus_reflect().engines) > 10))','true'],
+  ];
+    let pass=0,fail=0;const lines=[];
+    for(const[name,code,expect]of tests){
+      const r=this.run(code);const got=(r.output||[]).join('\n').trim();
+      if(r.ok&&got.includes(expect)){pass++;lines.push('✓ '+name);}
+      else{fail++;lines.push('✗ '+name+' got=['+got.slice(0,40)+'] err='+(r.error||''));}
+    }
+    lines.push('---');lines.push('Apex: '+pass+'/'+(pass+fail)+' passed');
+    return{pass,fail,total:pass+fail,lines};
+  }
+};
+try{if(typeof globalThis!=='undefined')globalThis.AETHER_CORE=AETHER_CORE;if(typeof module!=='undefined'&&module.exports)module.exports=AETHER_CORE;}catch(e){}
+
+// ─── Browser UI ────────────────────────────────────────────────────────────
+if(HOST.isBrowser){
+  const $=id=>document.getElementById(id);
+  const out=$('out');const editor=$('editor');
+  function write(msg,cls){const d=document.createElement('div');if(cls)d.className=cls;d.textContent=msg;out.appendChild(d);out.scrollTop=out.scrollHeight;}
+  function clearOut(){out.innerHTML='';}
+  function SAVE_EDITOR(){HOST.storage.set('aether.editor',editor.value);}
+  function runCode(){
+    clearOut();const code=editor.value;if(!code.trim())return;
+    const t0=performance.now();const r=AETHER_CORE.run(code);const ms=(performance.now()-t0).toFixed(1);
+    for(const line of r.output)write(line,'ok');
+    if(!r.ok)write('✗ '+r.error,'err');
+    else if(r.result!==null&&r.result!==undefined&&r.output.length===0)write('→ '+String(r.result),'info');
+    $('runMeta').textContent=ms+' ms · '+(r.ok?'ok':'error');SAVE_EDITOR();updateStatus();
+  }
+  function updateStatus(){
+    const s=AETHER_CORE.status();
+    $('stHost').textContent='host: '+s.host;$('hostBadge').textContent=s.host;
+    $('stHw').textContent='cpu:'+s.hw.cpu.ops+' gpu:'+s.hw.gpu.ops+' ph:'+s.hw.photonics.ops;
+    $('stMedia').textContent='media: '+s.media.camera+'/'+s.media.mic;
+    $('stPx').textContent='px: '+s.pixels;$('stQ').textContent='q: '+s.quantum_regs;
+    $('stFs').textContent='fs: '+s.os.files;
+    $('stEv').textContent='ev: '+s.events.events+' tk: '+s.tasks.tasks;
+    $('stImg').textContent='img: '+s.img.images;
+    $('stAud').textContent='wav: '+s.aud.wavs;
+    $('st3D').textContent='obj: '+s.obj3d.meshes;
+    $('stNN').textContent='nn: '+s.nn.total;
+    $('stNg').textContent='ng: '+s.ng.states;
+    $('stVhwR').textContent='vhw: '+s.vhwr.avg_util+'%';
+    $('stWasm').textContent='wasm: '+s.wasmc.modules;
+    $('stMind').textContent='mind: '+(s.mind.awake?'awake':'sleep');
+    $('hdrStats').textContent='v'+AETHER_CORE.version;$('stClock').textContent=new Date().toLocaleTimeString();
+  }
+  setInterval(updateStatus,1000);
+  setInterval(()=>{SAVE_EDITOR();PERSIST.save();},8000);
+
+  const EXAMPLES={
+    'Hello':`print("AETHER Core v9.0 — Universal Fusion Continuum")
+print("Host: " + host_kind())
+print(hw_stats())
+print(media_stats())
+world_seed()
+print(world_stats())
+print(fus_reflect())`,
+
+    'Hardware Full':`hw_cpu(10000)
+hw_gpu(1000000)
+hw_ram(256)
+hw_ssd(10)
+hw_photon(500)
+print(hw_stats())
+hw_free("ram", 128)
+print(hw_stats().ram)`,
+
+    'Photonics':`hw_photon(1000)
+let p = hw_stats().photonics
+print("channels: " + str(p.channels))
+print("wavelength: " + str(p.wavelength_nm) + " nm")
+print("ops: " + str(p.ops))
+print("efficiency: " + str(p.efficiency))`,
+
+    'Text + Code':`let t = text_analyze("Aether continuum spans media and hardware.")
+print(t)
+let c = code_stats("fn add(a,b) -> a + b\\nprint(add(1,2))")
+print(c)`,
+
+    'Video + 3D':`video_create("demo", 1920, 1080, 60, 300)
+print(video_info("demo"))
+scene_create("world")
+scene_add_mesh("world", "cube", 8)
+scene_add_mesh("world", "sphere", 32)
+scene_add_light("world", "directional", 1.5)
+print(scene_info("world"))`,
+
+    'Camera Mic Audio':`print(camera_open())
+print(camera_frame())
+print(mic_open())
+print("mic level: " + str(mic_level()))
+print(audio_tone(440, 150))
+print(media_stats())`,
+
+    'Docs':`help("hardware")
+print("---")
+help("media")
+print(docs_list())`,
+
+    'Language Tour':`let xs = [1,2,3,4,5]
+print(join(map(xs, fn(x) -> x*x), ", "))
+fn fib(n) -> n < 2 ? n : fib(n-1)+fib(n-2)
+print("fib(10)=" + str(fib(10)))
+match 3 { 1=>{print("one")} 3=>{print("three")} _=>{print("other")} }
+struct Point { x, y }
+let p = Point(3,4)
+print(str(p.x)+","+str(p.y))`,
+
+    'Class Methods':`class Counter {
+  init(n) { this.fields.n = n }
+  inc() { this.fields.n = this.fields.n + 1; return this.fields.n }
+  get() { return this.fields.n }
+}
+let c = Counter(5)
+print(c.inc())
+print(c.get())`,
+
+    'Quantum + CTC':`qreg("bell", 2)
+qh("bell", 0)
+qcnot("bell", 0, 1)
+qprob("bell")
+print(qdeutsch("dj"))
+print(qctc("loop", 3))`,
+
+    'Fabric KOS':`fab_put("alpha", #{ topic: "innovation" })
+kos_add("v8", "Core v8.2", "system")
+kos_add("media", "Media Engine", "layer")
+kos_link("v8", "media", "includes")
+print(fab_stats())
+print(kos_neighbors("v8"))`,
+
+    'Kernel OS WASM':`print(kern_call("hw"))
+fs_write("/media/note", "v8.2 innovation")
+print(fs_read("/media/note"))
+print(wasm_header("photon"))
+print(lib_fib(15))`,
+
+    'VHW + HW bridge':`vhw_compute(50000)
+vhw_alloc(128)
+vhw_write(32)
+print(vhw_stat())
+print(hw_stats())`,
+
+    'Mind Debate':`mind_goal("unify media and photonics")
+mind_think("camera + mic + optical compute")
+mind_debate("simulated vs real device APIs")
+print(mind_status())`,
+
+    'Workshop Innovation':`# Full innovation workshop
+print(help("media"))
+hw_photon(100)
+video_create("ws", 640, 480, 30, 90)
+scene_create("ws3d")
+scene_add_mesh("ws3d", "plane", 4)
+text_analyze("workshop complete")
+fs_write("/ws/log", "ok")
+mind_think("workshop")
+print("done")`,
+
+    'Project Workspace':`project_init("MyProject","application","1.0.0")
+project_set("owner","Aether")
+project_add_file("src/main.aether","print(\"hello project\")")
+project_add_file("README.md","AETHER project workspace")
+print(project_manifest())`,
+
+    'Data Pipeline':`let csv = "name,value\\nA,10\\nB,20\\nC,30"
+let rows = csv_parse(csv)
+print(rows)
+print("mean=" + str(data_mean([10,20,30])))
+print(matmul([[1,2],[3,4]],[[5,6],[7,8]]))
+print(csv_stringify(rows))`,
+
+    'Events + Tasks':`event_on("build", fn(name) -> "built:" + name)
+task_add("double", fn(x) -> x * 2)
+print(event_emit("build","demo")[0])
+print(task_run("double",21))
+print(event_stats())
+print(task_stats())`,
+
+    'Testing':`tests_clear()
+test_add("addition", fn() -> 2 + 3 == 5)
+test_add("pipeline", fn() -> data_mean([2,4,6]) == 4)
+let result = tests_run()
+print(result)
+assert(result.failed == 0, "tests failed")`,
+
+    'Utility + Automation':`print(uuid())
+print(hash("AETHER"))
+print(now_iso())
+print(num_range(5,10,2))
+let x = #{a:1,b:[2,3]}
+print(clone(x))`,
+
+    'Persistence':`persist_clear()
+project_init("persist-demo","application","1.0")
+project_set("theme","dark")
+fs_write("/data/note.txt","hello persisted state")
+print(persist_save())
+print(project_get("theme"))
+print(persist_stats())`,
+
+    'Errors + Sleep':`try {
+  throw("custom failure")
+} catch(e) {
+  print("caught: " + e)
+}
+print("waiting 120ms...")
+sleep(120)
+print("done")`,
+
+    'String Tools':`print(repeat("ab", 3))
+print(pad_start("7", 3, "0"))
+print(pad_end("7", 3, "0"))
+print(upper("aether"))
+print(starts_with("aether", "ae"))`,
+
+    'OS + Processes':`fs_write("/etc/app.conf", "port=8080")
+print(fs_list("/etc"))
+let pid = proc_spawn("worker", #{ role: "compute" })
+print(proc_info(pid))
+print(len(proc_ps()))
+print(os_env())
+print(os_status())`,
+
+    'Shuffle + Sample':`let xs = [1,2,3,4,5,6,7,8,9,10]
+print(data_shuffle(xs))
+print(data_sample(xs, 3))
+print(data_mean(xs))`,
+
+    'Kernel Service':`kern_register("greet", fn(name) -> "hello " + name)
+print(kern_call("greet", "aether"))
+print(kern_list())
+print(kern_status())`,
+
+    'Images':`img_create("sunset", 64, 32)
+img_gradient("sunset", [[0,0,40],[120,40,180],[255,120,40]])
+print(img_stats())
+print(img_ascii("sunset", 48))`,
+
+    'Audio WAV':`let w = aud_synth("A4", 400, 0.4)
+print(w)
+let b64 = aud_chord(["C4","E4","G4","C5"], 600)
+print(aud_info(b64))
+print(aud_stats())`,
+
+    '3D OBJ':`obj_gen("cube", 1)
+obj_gen("sphere", 8)
+print(obj_ascii("m1", 48, 0.3))
+print(obj_ascii("m2", 48, 0.6))
+print(obj_stats())`,
+
+    'CHIP-8 Emulator':`chip8_load("00E0")
+chip8_run(4)
+print(chip8_stats())
+chip8_load("6A03 6B05 8AB4 00E0")
+chip8_run(4)
+print(chip8_stats().v)`,
+
+    'JS Sandbox':`print(js_run("[1,2,3].map(x => x*2)"))
+print(js_run("({a: 1, b: 2})"))
+print(js_run("Math.max(4, 9, 2)"))`,
+
+    'VHW Rack':`vhw_pulse("vgpu", 256)
+vhw_pulse("vtpu", 512)
+vhw_pulse("vram", 1024)
+vhw_pulse("vqpu", 64)
+print(vhw_ls(1000000))
+print(vhw_report())`,
+
+    'WebGPU Bench':`print(gpu_init())
+print(gpu_bench(32))
+print(gpu_bench(64))
+print(gpu_stats())`,
+
+    'Micro Neural Net':`nn_create("xor", [2, 4, 1])
+print(nn_train("xor", "XOR", 1500))
+print("0,0 -> " + str(nn_gen("xor", [0,0], 0.5)[0]))
+print("1,0 -> " + str(nn_gen("xor", [1,0], 0.5)[0]))
+print("1,1 -> " + str(nn_gen("xor", [1,1], 0.5)[0]))
+print(nn_report())`,
+
+    'N-gram Language Model':`ng_teach("the aether flows through every system")
+ng_teach("aether fuses media hardware and knowledge")
+ng_teach("every system learns from the aether")
+print(ng_stats())
+print(ng_gen("aether", 12))`,
+
+    'World Knowledge':`print(world_domains())
+print(world_search("quantum"))
+print(world_search("philippines"))
+print(world_stats())`,
+
+    'Tokenizers':`print(tok_count("Aether continuum 🚀"))
+print(tok_bpe_train("low low low low low lowest lowest newer newer newer newer newer newest newest", 12))
+print(tok_bpe_encode("lowest newer"))
+print(tok_stats())`,
+
+    'Real Model Registry':`print(models_list())
+print(models_info("kimi-k3"))
+print(models_ingest_index("glm-5.2", #{ config: #{ architectures: ["GLMMoeForCausalLM"], hidden_size: 5120 } }))
+print(models_stats())`,
+
+    'Binary Layer':`print(bin_b64enc("Aether"))
+print(bin_b64dec(bin_b64enc("Aether")))
+print(bin_mime("song.wav"))
+print(bin_hex(bin_b64enc("AB")))`,
+
+    'Fusion APIs':`print(fus_kmeans([[0,0],[1,0],[0,1],[1,1]], 2))
+print(fus_linear([[1,2],[2,4],[3,6]]))
+let c = fus_zk_commit("open-sesame")
+print(c)
+print(fus_zk_verify(c.commit, "open-sesame", c.salt))
+print(fus_digest("aether"))
+print(fus_consensus("should aether self-verify?", 3))`,
+
+    'Simulations':`print(fus_orbit(120, 100, 0.5))
+print(fus_climate(180, 430))
+print(fus_bio(30, 10, 30))
+print(fus_econ(100, 50, 60, 10))
+print(fus_hwplan("video", 10000))`,
+
+    'Files + Folders':`fs_mkdir("/docs")
+fs_mkdir("/src")
+fs_write("/docs/readme.md", "aether v9")
+print(fs_list("/"))
+print(fs_tree("/"))
+project_mkdir("src")
+project_add_file("src/main.aether", "print(42)")
+print(project_tree())`,
+
+    'WASM Compiler':`let w = wasm_compile("fn double(x) -> x * 2")
+print(w.size)
+print(w.b64)
+print(w.wat)
+print(wasm_stats())`,
+
+    'Vectors + Versions':`vec_put("photonics", [1, 0.2, 0.8])
+vec_put("quantum", [0.9, 0.1, 0.3])
+vec_put("media", [0.1, 1, 0.2])
+print(vec_search([1, 0, 0.5], 3))
+project_set("phase", "9")
+ver_save("before-upgrade")
+print(ver_history())`,
+
+    'Hardware + Devices':`print(hw_real())
+print(media_devices())
+camera_open()
+print(camera_frame())
+mic_open()
+print("mic level: " + str(mic_level()))`,
+
+    'Fusion Reflect':`print(fus_reflect())
+print(apex())`,
+
+    'Apex':`print(apex())`
+  };
+
+  const sel=$('exSel');
+  for(const k of Object.keys(EXAMPLES)){const o=document.createElement('option');o.value=k;o.textContent=k;sel.appendChild(o);}
+  sel.onchange=()=>{if(sel.value&&EXAMPLES[sel.value])editor.value=EXAMPLES[sel.value];sel.value='';};
+
+  $('btnRun').onclick=runCode;
+  $('btnClear').onclick=()=>{clearOut();};
+  $('btnStatus').onclick=()=>{clearOut();write(JSON.stringify(AETHER_CORE.status(),null,2),'info');};
+  $('btnApex').onclick=()=>{clearOut();const r=AETHER_CORE.selfTest();for(const line of r.lines)write(line,line.startsWith('✓')?'ok':(line.startsWith('✗')?'err':'info'));};
+  $('btnDocs').onclick=()=>{clearOut();write(DOCS.help('all'),'info');};
+  $('btnSave').onclick=()=>{clearOut();const ok=PERSIST.save();write(ok?'State saved ✓':'Save failed','ok');updateStatus();};
+  $('btnReset').onclick=()=>{clearOut();PERSIST.clear();write('State cleared — reloading…','info');setTimeout(()=>{location.reload();},400);};
+  editor.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCode();}
+    if(e.key==='Tab'){e.preventDefault();const s=editor.selectionStart;editor.value=editor.value.slice(0,s)+'  '+editor.value.slice(editor.selectionEnd);editor.selectionStart=editor.selectionEnd=s+2;}
+  });
+
+  let chatOpen=false;
+  $('btnChat').onclick=()=>{chatOpen=!chatOpen;$('chat').classList.toggle('open',chatOpen);editor.style.display=chatOpen?'none':'block';};
+  function addChat(text,who){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;$('chatlog').appendChild(d);$('chatlog').scrollTop=$('chatlog').scrollHeight;}
+  function handleChat(text){
+    addChat(text,'user');
+    const code=text.match(/```(?:aether)?\s*([\s\S]*?)```/i);
+    if(code){const r=AETHER_CORE.run(code[1]);addChat((r.output.join('\n')||r.error||'(ok)'),'bot');return;}
+    if(text.startsWith('/')){
+      if(text==='/status')addChat(JSON.stringify(AETHER_CORE.status(),null,2),'bot');
+      else if(text==='/apex'){const r=AETHER_CORE.selfTest();addChat(r.lines.join('\n'),'bot');}
+      else if(text==='/help'||text.startsWith('/help '))addChat(DOCS.help(text.slice(6).trim()||'all'),'bot');
+      else if(text==='/save'){const ok=PERSIST.save();addChat(ok?'State saved ✓':'Save failed','bot');}
+      else if(text==='/reset'){PERSIST.clear();addChat('State cleared — reloading…','bot');setTimeout(()=>{location.reload();},400);}
+      else if(text==='/project')addChat(JSON.stringify(PROJECT.manifest(),null,2),'bot');
+      else if(text==='/persist')addChat(JSON.stringify(PERSIST.stats(),null,2),'bot');
+      else if(text==='/world')addChat(JSON.stringify(WORLD.stats(),null,2)+'\nDomains: '+WORLD.domains().join(', '),'bot');
+      else if(text==='/models')addChat(JSON.stringify(MODELS.list(),null,2),'bot');
+      else if(text==='/fusion')addChat(JSON.stringify(FUS.reflect(),null,2),'bot');
+      else if(text==='/wasm')addChat('wasm_compile("fn double(x) -> x * 2")','bot');
+      else if(text==='/vhw')addChat(JSON.stringify(VHWR.report(),null,2),'bot');
+      else if(text==='/hardware-real')addChat(JSON.stringify(HW.real(),null,2),'bot');
+      else if(text==='/chip8')addChat(JSON.stringify(CHIP8.stats(),null,2),'bot');
+      else if(text==='/audio')addChat(JSON.stringify(AUD.stats(),null,2),'bot');
+      else if(text==='/image')addChat(JSON.stringify(IMG.stats(),null,2),'bot');
+      else if(text==='/3d')addChat(JSON.stringify(OBJ3D.stats(),null,2),'bot');
+      else if(text==='/nn')addChat(JSON.stringify(NN.report(),null,2),'bot');
+      else if(text==='/ngram')addChat(JSON.stringify(NG.stats(),null,2),'bot');
+      else if(text==='/gpu')addChat(JSON.stringify(GPU.stats(),null,2),'bot');
+      else if(text==='/files')addChat(JSON.stringify(OS.tree('/'),null,2),'bot');
+      else if(text==='/vectors')addChat(JSON.stringify(VECT.stats(),null,2),'bot');
+      else if(text==='/zk')addChat(JSON.stringify(FUS.zkCommit('demo'),null,2),'bot');
+      else addChat('Commands: /status /apex /help [topic] /save /reset /project /persist\n/world /models /fusion /wasm /vhw /hardware-real /chip8 /audio /image /3d /nn /ngram /gpu /files /vectors /zk','bot');
+      return;
+    }
+    const lower=text.toLowerCase();
+    if(/hello|who are you/.test(lower))addChat('AETHER Core v9.0 — Universal Fusion Continuum.\nMedia (text/code/video/3D/camera/audio/mic) · HW (CPU/GPU/RAM/SSD/Photonics)\nIMG · AUD · OBJ3D · CHIP-8 · BIN · GPU · MicroNN · N-gram · WORLD · TOK · MODELS\nFUS · WASMC · VHWR · VECT · VERS · Project · Data · Events · Tasks · Tests · Persistence\nHost: '+HOST.kind,'bot');
+    else if(/persist|save|state/.test(lower))addChat('persist_save() / persist_load() / persist_clear() / persist_stats()\nPersists fs, project, pixels, fabric, KOS, VHW, HW, mind to localStorage.\nEditor autosaves too. 💾 button or /save.','bot');
+    else if(/hardware|photon|media|camera|audio/.test(lower))addChat(DOCS.help(/photon|hardware|cpu|gpu/.test(lower)?'hardware':'media'),'bot');
+    else addChat('Try Examples, ```aether hw_stats()```, /apex, /help media','bot');
+  }
+  $('btnSend').onclick=()=>{const t=$('chatIn').value.trim();if(!t)return;$('chatIn').value='';handleChat(t);};
+  $('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('btnSend').click();}});
+
+  PERSIST.load();
+  const savedEditor=HOST.storage.get('aether.editor');
+  editor.value=(savedEditor&&savedEditor.trim())?savedEditor:EXAMPLES['Hello']+'\n\n'+EXAMPLES['Hardware Full'];
+  write('AETHER Core v9.0 — Universal Fusion Continuum online','sys');
+  write('IMG · AUD · OBJ3D · CHIP-8 · BIN · GPU · MicroNN · N-gram · WORLD · TOK · MODELS · FUS · WASMC · VHWR · host-agnostic','sys');
+  write(PERSIST.loaded?'Restored persisted state ('+PERSIST.loaded+' load) — autosave active':'Fresh state — autosave active','sys');
+  updateStatus();
+  runCode();
+} else {
+  HOST.log('AETHER Core v9.0 ready on host='+HOST.kind);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ÆtherOS Next — Adaptive Intelligence Desktop</title>
+<style>
+:root{
+  --bg0:#05070e;--bg1:#0a0e1c;--glass:rgba(14,19,36,.78);--line:rgba(130,158,255,.20);
+  --ink:#eaf0ff;--mut:#8e9bc6;--a:#7c6cf0;--b:#38e8c8;--c:#ff7ab6;--d:#ffd166;--e:#63b3ff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg0);color:var(--ink);font:12px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
+.mono,.console,.apkedit,.apkbar,.wtitle .name,.kv b,.chip,.tip,textarea,input,select{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#wall{position:fixed;inset:0;z-index:0}
+#desk{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column}
+button{cursor:pointer;font:inherit;font-size:11px;color:var(--ink);background:rgba(124,108,240,.14);border:1px solid var(--line);border-radius:8px;padding:6px 11px;transition:.15s}
+button:hover{background:rgba(124,108,240,.32);border-color:var(--a)}
+button.on{background:linear-gradient(90deg,var(--a),#548cff);border-color:transparent;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+input,select{font:inherit;font-size:11px;color:var(--ink);background:#080c18;border:1px solid var(--line);border-radius:7px;padding:5px 8px;outline:none}
+input:focus,select:focus{border-color:var(--b)}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(124,108,240,.4);border-radius:8px}
+
+/* top bar */
+#top{height:46px;flex:none;display:flex;align-items:center;gap:9px;padding:0 14px;background:rgba(8,11,22,.86);border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
+#top .logo{font-size:15px;font-weight:700;letter-spacing:.6px;background:linear-gradient(90deg,var(--a),var(--b),var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+#top .ver{font-size:9px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:2px 8px}
+.spacer{flex:1}
+.chip{font-size:10px;padding:3px 9px;border:1px solid var(--line);border-radius:20px;color:var(--mut)}
+.chip b{color:var(--b)}
+#clock{font-size:11px;color:var(--d);min-width:120px;text-align:right}
+
+/* app grid */
+#grid{position:fixed;inset:46px 0 44px 0;z-index:30;display:none;align-items:flex-start;justify-content:center;padding:36px;background:radial-gradient(circle at 50% 30%,rgba(124,108,240,.14),rgba(5,7,14,.92));backdrop-filter:blur(10px);overflow:auto}
+#grid.show{display:flex}
+.gridwrap{width:min(920px,100%)}
+.gridwrap h2{font-size:13px;letter-spacing:2px;color:var(--mut);margin:0 0 18px;text-transform:uppercase}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{padding:16px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(14,19,36,.8);cursor:pointer;transition:.18s;text-align:left}
+.tile:hover{transform:translateY(-3px);border-color:var(--b);box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.tile .ic{font-size:22px;margin-bottom:8px}
+.tile .nm{font-size:12px;font-weight:600;color:var(--ink)}
+.tile .ds{font-size:9px;color:var(--mut);margin-top:3px;line-height:1.4}
+
+/* windows */
+#winlayer{position:fixed;inset:46px 0 44px 0;z-index:10;pointer-events:none}
+.win{position:absolute;pointer-events:auto;display:flex;flex-direction:column;background:rgba(12,16,31,.94);border:1px solid var(--line);border-radius:13px;box-shadow:0 18px 52px rgba(0,0,0,.52);overflow:hidden;min-width:280px;min-height:180px}
+.win.focus{border-color:rgba(56,232,200,.55);box-shadow:0 26px 80px rgba(0,0,0,.65),0 0 0 1px rgba(56,232,200,.15)}
+.wtitle{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:rgba(10,14,28,.9);border-bottom:1px solid var(--line);cursor:move}
+.wtitle .dot{width:8px;height:8px;border-radius:50%;background:var(--b);box-shadow:0 0 10px var(--b)}
+.wtitle .name{font-size:11px;letter-spacing:.4px;color:#cdd8ff}
+.wtitle .spacer{flex:1}
+.wbtn{width:22px;height:22px;display:grid;place-items:center;border:0;background:transparent;color:var(--mut);border-radius:6px;padding:0;font-size:12px}
+.wbtn:hover{background:rgba(255,255,255,.1);color:#fff}
+.wbody{flex:1;min-height:0;overflow:auto;padding:11px}
+.wbody.nopad{padding:0}
+.win.min .wbody,.win.min .wres{display:none}
+.win.min{height:34px!important}
+.wres{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,var(--mut) 50%);opacity:.5}
+
+/* taskbar */
+#task{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;background:rgba(8,11,22,.9);border-top:1px solid var(--line);backdrop-filter:blur(16px);z-index:20}
+#task .tbtn{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#task .home{font-size:15px;padding:6px 12px}
+
+/* generic app content */
+.panel{border:1px solid var(--line);border-radius:10px;background:rgba(6,9,18,.55);padding:10px;margin-bottom:9px}
+.panel h3{margin:0 0 8px;font-size:10px;letter-spacing:1.4px;color:var(--b);text-transform:uppercase}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;padding:2px 0;color:#aeb9e4}
+.kv b{color:var(--c);font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+.console{background:#04060d;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:11px;white-space:pre-wrap;word-break:break-word;color:#b9c6f2;min-height:80px;max-height:320px;overflow:auto}
+.console .t{color:var(--d);opacity:.6;margin-right:7px}
+.console .err{color:#ff8fa8}
+canvas.viz{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:#03050b}
+.barline{height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden;margin:4px 0}
+.barline i{display:block;height:100%;background:linear-gradient(90deg,var(--b),var(--a))}
+/* themes + accessibility + responsive */
+body[data-theme="light"]{--bg0:#eef1f8;--bg1:#dfe4f2;--glass:rgba(255,255,255,.9);--line:rgba(40,60,120,.2);--ink:#14203a;--mut:#5c6b8f;--a:#5b4bd6;--b:#0a9f85;--c:#d8457f;--d:#a87400}
+body[data-theme="forest"]{--bg0:#07120e;--bg1:#0c1c16;--line:rgba(80,220,160,.22);--b:#7ef0b8;--a:#4ad6a0;--c:#ffb37a}
+body[data-theme="aurora"]{--bg0:#0a0518;--bg1:#150b2e;--line:rgba(190,140,255,.24);--a:#b06cff;--b:#5ce1ff;--c:#ff8ad8}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:760px){
+  #top{gap:5px;padding:0 8px}.logo{font-size:12px}.ver,.traybadge{display:none}
+  #top button{padding:5px 7px;font-size:10px}#clock{font-size:9px;min-width:78px}
+  #task{padding:0 6px}.tbtn{max-width:92px;font-size:9px}
+  .desk-icons{display:none}.panel{padding:8px}
+}
+/* desktop icons + notifications */
+#icons{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.dicon{width:74px;padding:8px 4px;border-radius:10px;text-align:center;cursor:pointer;border:1px solid transparent;background:rgba(8,12,24,.55)}
+.dicon:hover{border-color:var(--b);background:rgba(124,108,240,.2)}
+.dicon .i{font-size:20px}.dicon .n{font-size:9px;color:var(--ink);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notifcenter{position:fixed;right:12px;top:54px;width:310px;max-height:58vh;z-index:76;background:rgba(12,16,31,.97);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:none;overflow:auto}
+.notifcenter.show{display:block}
+.notif{padding:9px 11px;border-bottom:1px solid var(--line);font-size:10px;color:#cdd8ff}
+.notif b{color:var(--b)}.notif time{color:var(--mut);margin-right:6px}
+.notif .x{float:right;cursor:pointer;color:var(--mut)}
+/* chat / inspect / forge / agent / quantum */
+.bubble{max-width:82%;padding:8px 11px;border-radius:11px;margin:6px 0;font-size:11px;white-space:pre-wrap;word-break:break-word}
+.bubble.me{background:rgba(124,108,240,.28);margin-left:auto}
+.bubble.ai{background:rgba(56,232,200,.12)}
+.irnode{border-left:2px solid var(--a);padding:4px 9px;margin:3px 0 3px 8px;font-size:10px;color:#bfc9ee}
+.taskcard{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:6px;background:rgba(6,9,18,.55);font-size:10px}
+.qstate{display:flex;flex-wrap:wrap;gap:4px}
+.qamp{min-width:52px;padding:5px;border:1px solid var(--line);border-radius:7px;text-align:center;font-size:10px}
+.qamp.hot{border-color:var(--b);color:var(--b)}
+.dropzone{border:1px dashed var(--line);border-radius:9px;padding:11px;text-align:center;font-size:10px;color:var(--mut);cursor:pointer}
+.dropzone:hover{border-color:var(--b);color:var(--b)}
+/* start menu + tray */
+.startmenu{position:fixed;left:12px;bottom:52px;width:min(620px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 110px));z-index:65;background:rgba(12,16,31,.97);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.7);display:none;flex-direction:column;overflow:hidden}
+.startmenu.show{display:flex}
+.smhead{padding:16px 18px 10px;background:linear-gradient(120deg,rgba(124,108,240,.20),rgba(56,232,200,.10));border-bottom:1px solid var(--line)}
+.smhead .eyebrow{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
+.smhead .title{font-size:18px;font-weight:600;margin-top:2px}
+.smhead .sub{font-size:10px;color:var(--mut);margin-top:2px}
+.smsearch{margin:12px 14px 8px;width:calc(100% - 28px);padding:9px 12px;background:#070b16;border:1px solid var(--line);border-radius:9px;color:var(--ink);outline:none}
+.smquick{display:flex;gap:7px;padding:0 14px 9px;flex-wrap:wrap}
+.smquick button{font-size:10px}
+.smlabel{font-size:9px;letter-spacing:1.6px;color:var(--mut);text-transform:uppercase;padding:4px 16px 6px}
+.smgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:6px;padding:0 14px 14px;overflow:auto}
+.smapp{display:flex;align-items:center;gap:8px;padding:9px;border-radius:9px;border:1px solid transparent;cursor:pointer;font-size:11px;background:rgba(255,255,255,.025)}
+.smapp:hover{background:rgba(124,108,240,.20);border-color:var(--line)}
+.smapp .i{font-size:16px}
+.smapp.hide{display:none}
+.traybadge{font-size:9px;padding:3px 7px;border:1px solid var(--line);border-radius:20px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.traybadge b{color:var(--b);font-weight:600}
+.traybadge:hover{border-color:var(--b)}
+/* telemetry, network, automation, editor */
+.devgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:7px}
+.dev{border:1px solid var(--line);border-radius:9px;padding:8px 9px;background:rgba(6,9,18,.6)}
+.dev .dn{font-size:10px;color:var(--mut);display:flex;justify-content:space-between}
+.dev .dv{font-size:14px;color:var(--ink);font-weight:600;margin:3px 0}
+.dev .du{font-size:9px;color:var(--mut)}
+.dev.live{border-color:rgba(56,232,200,.45)}
+.meter{height:5px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--b),var(--a))}
+.netrow{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;background:rgba(6,9,18,.55);cursor:pointer}
+.netrow:hover{border-color:var(--b)}
+.netrow.on{border-color:rgba(56,232,200,.55);background:rgba(56,232,200,.08)}
+.netrow .si{font-size:14px}.netrow .meta{flex:1}.netrow .nm{font-size:11px}.netrow .sub{font-size:9px;color:var(--mut)}
+.lock{font-size:9px;color:var(--d)}
+.rule{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;background:rgba(6,9,18,.55);font-size:10px}
+.rule .on{color:var(--b)}.rule .off{color:var(--mut)}
+.rule input[type=checkbox]{accent-color:var(--b)}
+.edwrap{display:flex;flex-direction:column;height:100%;min-height:0}
+.edbar{display:flex;gap:6px;padding:7px 9px;border-bottom:1px solid var(--line);flex:none;align-items:center;flex-wrap:wrap}
+.edarea{flex:1;min-height:0;background:#04060d;color:#d6e4ff;border:0;outline:none;resize:none;padding:10px;font:11px/1.55 ui-monospace,monospace;user-select:text}
+.vfsrow{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;cursor:pointer;font-size:11px}
+.vfsrow:hover{background:rgba(124,108,240,.2)}
+/* window management extras */
+.chip{cursor:pointer}
+.chip:hover{border-color:var(--b);color:var(--b)}
+.tbtn.active{border-color:var(--b);background:rgba(56,232,200,.16);color:var(--b)}
+.wtitle .wbtn.snap{font-size:10px;letter-spacing:-1px}
+.rz{position:absolute;z-index:4}
+.rz.n{left:9px;right:9px;top:0;height:5px;cursor:n-resize}
+.rz.s{left:9px;right:9px;bottom:0;height:5px;cursor:s-resize}
+.rz.w{top:9px;bottom:9px;left:0;width:5px;cursor:w-resize}
+.rz.e{top:9px;bottom:9px;right:0;width:5px;cursor:e-resize}
+.rz.nw{left:0;top:0;width:12px;height:12px;cursor:nw-resize}
+.rz.ne{right:0;top:0;width:12px;height:12px;cursor:ne-resize}
+.rz.sw{left:0;bottom:0;width:12px;height:12px;cursor:sw-resize}
+.rz.se{right:0;bottom:0;width:12px;height:12px;cursor:se-resize}
+.snapghost{position:absolute;border:2px dashed var(--b);background:rgba(56,232,200,.09);border-radius:11px;pointer-events:none;z-index:1;display:none}
+.ctxmenu{position:fixed;z-index:70;min-width:180px;background:rgba(10,14,28,.97);border:1px solid var(--line);border-radius:11px;padding:5px;box-shadow:0 20px 55px rgba(0,0,0,.65);display:none}
+.ctxmenu div{padding:7px 10px;border-radius:6px;cursor:pointer;font-size:11px;color:#cdd8ff}
+.ctxmenu div:hover{background:rgba(124,108,240,.32);color:#fff}
+.toast{position:fixed;right:14px;bottom:54px;z-index:80;background:rgba(10,14,28,.96);border:1px solid var(--b);color:var(--b);padding:9px 13px;border-radius:9px;font-size:11px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.gridsearch{display:block;width:min(420px,100%);margin:0 auto 16px;padding:9px 12px}
+.tile.hide{display:none}
+/* APK / WASM builder console */
+.apkwrap{display:flex;flex-direction:column;height:100%;min-height:0}
+.wbody.nopad{display:flex;flex-direction:column}
+.apkbar{display:flex;gap:5px;padding:8px 10px;border-bottom:1px solid var(--line);flex:none;align-items:center}
+.apkpage{display:none;padding:10px 12px;overflow:auto;flex:1;min-height:0}
+.apkpage.on{display:block}
+.apkedit{width:100%;height:230px;resize:vertical;background:#04060d;color:#d6e4ff;border:1px solid var(--line);border-radius:8px;padding:9px;font:11px/1.55 ui-monospace,monospace;outline:none;user-select:text}
+.stage{display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:rgba(6,9,18,.55)}
+.stage .st{width:16px;text-align:center;color:var(--mut)}
+.stage.ok .st{color:var(--b)}.stage.err .st{color:#ff8fa8}.stage.run .st{color:var(--d)}
+.stage .nm{flex:1;font-size:11px}.stage .ms{font-size:9px;color:var(--mut)}
+.prog{height:7px;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden;margin:9px 0}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--b),var(--a));transition:width .25s}
+.art{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:7px;background:rgba(6,9,18,.55)}
+.art .ic{font-size:17px}.art .meta{flex:1;min-width:0}.art .nm{font-size:11px}.art .sz{font-size:9px;color:var(--mut)}
+.logline{font-size:10px;color:#9fb0e0;white-space:pre-wrap}
+.logline .ts{color:var(--d);opacity:.6;margin-right:7px}
+#boot{position:fixed;inset:0;z-index:99;background:#05070e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#boot .ring{width:52px;height:52px;border-radius:50%;border:2px solid rgba(124,108,240,.2);border-top-color:var(--b);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tip{font-size:9px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="wall"></canvas>
+<div id="boot"><div class="ring"></div><div style="color:var(--b);font-size:15px;letter-spacing:2px">ÆTHEROS NEXT</div><small id="bootmsg" style="color:var(--mut)">booting adaptive intelligence desktop…</small></div>
+
+<div id="desk">
+  <div id="top">
+    <div class="logo" id="btnBrand" title="Start menu">Æ AETHER OS</div><div class="ver">NEXT · v1.1</div>
+    <div class="spacer"></div>
+    <div class="traybadge" id="badgeVhw" title="Virtual hardware">VHW <b id="stVhw">0</b></div>
+    <div class="traybadge" id="badgeNet" title="Network">NET <b id="stNet">offline</b></div>
+    <div class="traybadge" id="badgeBt" title="Bluetooth">BT <b id="stBt">0</b></div>
+    <div class="traybadge" id="badgeLang" title="Language engine">LANG <b id="stLang">…</b></div>
+    <button id="btnApps" title="All applications">⊞</button>
+    <button id="btnNexus" title="Nexus 3D">◈</button>
+    <button id="btnConv" title="Adaptive Conv Studio">◉</button>
+    <button id="btnLLM" title="Convolutional LLM">✦</button>
+    <button id="btnSys" title="System / VHW">◔</button>
+    <button id="btnDMyth" title="D-Myth Studio">🎬</button>
+    <button id="btnBell" title="Notifications">🔔 <b id="notifCount">0</b></button>
+    <div id="clock"></div>
+  </div>
+  <div id="icons"></div>
+
+  <div class="startmenu" id="start">
+    <div class="smhead"><div class="eyebrow">ÆtherOS Next</div><div class="title">System ready</div><div class="sub" id="smSub">offline · zero dependencies</div></div>
+    <input class="smsearch" id="smSearch" placeholder="Search applications…" autocomplete="off">
+    <div class="smquick" id="smQuick"></div>
+    <div class="smlabel">All applications</div>
+    <div class="smgrid" id="smGrid"></div>
+  </div>
+  <div id="grid"><div class="gridwrap"><h2>Applications</h2><input class="gridsearch" id="gSearch" placeholder="Search applications…" autocomplete="off"><div class="tiles" id="tiles"></div><div class="tip">Click a tile to launch · drag title to move · edges to resize · Ctrl+W close · Ctrl+M minimize · Ctrl+↑ maximize · right-click desktop for menu</div></div></div>
+  <div class="notifcenter" id="notifCenter"><div style="padding:8px 11px;border-bottom:1px solid var(--line);display:flex"><b style="flex:1">Notifications</b><button id="notifClear">CLEAR</button></div><div id="notifList"></div></div>
+  <div class="ctxmenu" id="ctx"></div>
+  <div id="winlayer"></div>
+  <div id="task"><button class="home" id="btnHome">⊞</button><div id="taskitems" style="display:flex;gap:6px;overflow:auto"></div><div class="spacer"></div><div class="chip" id="stSys">OFFLINE · ZERO-DEP</div></div>
+</div>
+
+<!-- DOM shim for the full runtime + enforced offline -->
+<script>
+(function(){
+  var orig=document.getElementById.bind(document), stubs=new Map();
+  var cp={canvas:null,fillStyle:'',strokeStyle:'',lineWidth:1,font:'',globalAlpha:1,shadowBlur:0,shadowColor:''};
+  function ctx(){return new Proxy(Object.assign({},cp),{get:function(t,p){return p in t?t[p]:function(){};},set:function(t,p,v){t[p]=v;return true;}});}
+  function stub(id){return{id:id,style:{},dataset:{},className:'',textContent:'',innerHTML:'',value:'',disabled:false,
+    classList:{add:function(){},remove:function(){},toggle:function(){},contains:function(){return false;}},
+    appendChild:function(c){return c;},removeChild:function(){},insertBefore:function(c){return c;},remove:function(){},
+    addEventListener:function(){},removeEventListener:function(){},setAttribute:function(){},getAttribute:function(){return null;},
+    querySelector:function(){return stub(id+'-q');},querySelectorAll:function(){return [];},focus:function(){},click:function(){},blur:function(){},
+    getBoundingClientRect:function(){return{left:0,top:0,right:800,bottom:500,width:800,height:500,x:0,y:0};},
+    getContext:function(){return ctx();},play:function(){},pause:function(){},setPointerCapture:function(){},
+    get firstChild(){return null;},get children(){return[];}};}
+  document.getElementById=function(id){var r=orig(id);if(r)return r;if(!stubs.has(id))stubs.set(id,stub(id));return stubs.get(id);};
+  window.fetch=function(){return Promise.reject(new Error('OFFLINE'));};
+})();
+</script>
+<!-- FULL LANGUAGE ENGINE -->
+<script>/*__RUNTIME_SCRIPT__*/</script>
+<script>/*__LIBRARY_AE__*/</script>
+<!-- ADAPTIVE CONVOLUTION ENGINE (written entirely in Aether) -->
+<script>/*__ENGINE_SRC__*/</script>
+<!-- DESKTOP OS -->
+<script>
+(function(){
+'use strict';
+var E=function(id){return document.getElementById(id);};
+var VERSION='1.1.0';
+var ENGINE_LOADED=false,ENGINE_TEST=null,ENGINE_MS=0;
+var WS={};
+
+/* ---------- v1.1 modern stdlib (same surface as the Node CLI) ---------- */
+function installModern(){
+  var G=AetherLang._ensure().global;
+  function d(n,f){try{G.define(n,f,false);}catch(e){}}
+  d('clamp',function(v,lo,hi){return Math.min(Math.max(v,lo),hi);});
+  d('lerp',function(a,b,t){return a+(b-a)*t;});
+  d('padStart',function(s,n,c){return String(s).padStart(n,c===undefined?' ':String(c));});
+  d('padEnd',function(s,n,c){return String(s).padEnd(n,c===undefined?' ':String(c));});
+  d('repeat',function(s,n){return String(s).repeat(Math.max(0,Math.trunc(n)));});
+  d('titleCase',function(s){return String(s).replace(/\b\w/g,function(m){return m.toUpperCase();});});
+  d('truncate',function(s,n,suf){var t=String(s),x=suf===undefined?'…':String(suf);return t.length<=n?t:t.slice(0,Math.max(0,n-x.length))+x;});
+  d('unique',function(l){return Array.from(new Set(l));});
+  d('count',function(l,v){return l.filter(function(x){return x===v;}).length;});
+  d('isNum',function(v){return typeof v==='number';});d('isInt',function(v){return Number.isInteger(v);});
+  d('isStr',function(v){return typeof v==='string';});d('isList',function(v){return Array.isArray(v);});
+  d('isDict',function(v){return v!==null&&typeof v==='object'&&!Array.isArray(v);});d('isFn',function(v){return typeof v==='function';});
+  d('b64encode',function(s){return btoa(unescape(encodeURIComponent(String(s))));});
+  d('b64decode',function(s){return decodeURIComponent(escape(atob(String(s))));});
+  d('hex',function(v){return Number(v).toString(16);});d('bin',function(v){return Number(v).toString(2);});
+  d('fnv1a',function(s){var h=0x811c9dc5;for(var i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,0x01000193);}return h>>>0;});
+  d('uuid',function(){return crypto.randomUUID();});
+  d('regexTest',function(s,p,f){return new RegExp(String(p),f===undefined?undefined:String(f)).test(String(s));});
+  d('regexMatch',function(s,p,f){var m=String(s).match(new RegExp(String(p),f===undefined?undefined:String(f)));return m?Array.from(m):null;});
+  d('regexReplace',function(s,p,r,f){return String(s).replace(new RegExp(String(p),f===undefined?undefined:String(f)),String(r));});
+  d('convolve',function(sig,k){var s=Array.from(sig),kk=Array.from(k),o=new Array(Math.max(0,s.length-kk.length+1)).fill(0);for(var i=0;i<o.length;i++)for(var j=0;j<kk.length;j++)o[i]+=s[i+j]*kk[j];return o;});
+  d('conv2d',function(m,k){var a=m.map(function(r){return Array.from(r);}),b=k.map(function(r){return Array.from(r);});var H=a.length,W=a[0]?a[0].length:0,kh=b.length,kw=b[0]?b[0].length:0,out=[];for(var i=0;i<=H-kh;i++){var row=[];for(var j=0;j<=W-kw;j++){var s=0;for(var x=0;x<kh;x++)for(var y=0;y<kw;y++)s+=a[i+x][j+y]*b[x][y];row.push(s);}out.push(row);}return out;});
+  d('eq',function(a,b){return JSON.stringify(a)===JSON.stringify(b);});
+  d('timestamp',function(){return Date.now();});
+}
+
+/* ---------- helpers ---------- */
+function q(s){return AetherLang.run(s);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];});}
+function now(){var d=new Date();return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+':'+String(d.getSeconds()).padStart(2,'0');}
+setInterval(function(){E('clock').textContent=now();},1000);
+
+/* ---------- event bus + telemetry + VFS ---------- */
+var Bus={
+  handlers:{},
+  on:function(t,fn){(this.handlers[t]=this.handlers[t]||[]).push(fn);return fn;},
+  off:function(t,fn){this.handlers[t]=(this.handlers[t]||[]).filter(function(f){return f!==fn;});},
+  emit:function(t,p){
+    (this.handlers[t]||[]).forEach(function(f){try{f(p);}catch(e){}});
+    (this.handlers['*']||[]).forEach(function(f){try{f({type:t,data:p});}catch(e){}});
+  }
+};
+var SYS={
+  cpu:{load:18,temp:38},ram:{used:1.2,total:4},
+  vhw:{},
+  net:{connected:false,ssid:'offline',signal:0,rtt:0,transfer:0,packets:0,scan:[]},
+  bt:{devices:[]},
+  procs:[],logs:[],rules:[],notifs:[],theme:'dark',events:{}
+};
+Bus.on('*',function(e){SYS.events[e.type]=(SYS.events[e.type]||0)+1;});
+function sLog(msg,level){
+  SYS.logs.push({t:Date.now(),l:level||'INFO',m:msg});
+  if(SYS.logs.length>200)SYS.logs.shift();
+  Bus.emit('system:log',{msg:msg,level:level});
+}
+function updateBadges(){
+  var v=SYS.vhw||{};
+  var n=Object.keys(v).length;
+  if(E('stVhw'))E('stVhw').textContent=String(n);
+  if(E('stNet'))E('stNet').textContent=SYS.net.connected?SYS.net.ssid:'offline';
+  if(E('stBt'))E('stBt').textContent=String(SYS.bt.devices.length);
+}
+function tick(){
+  try{var s=q('vhw_all_stat()');if(s&&s.ok&&s.result)SYS.vhw=s.result;}catch(e){}
+  SYS.cpu.load=Math.max(2,Math.min(98,SYS.cpu.load+(Math.random()-.5)*7));
+  SYS.cpu.temp=32+SYS.cpu.load*.32+Math.random()*2;
+  try{if(performance.memory){SYS.ram.total=performance.memory.jsHeapSizeLimit/1073741824;
+    SYS.ram.used=performance.memory.usedJSHeapSize/1073741824;}}catch(e){}
+  try{if(navigator.getBattery){navigator.getBattery().then(function(b){
+    SYS.battery={level:b.level*100,charging:!!b.charging};Bus.emit('system:tick',SYS);});}}catch(e){}
+  try{if(navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(est){
+    SYS.storage={used:est.usage/1073741824,total:est.quota/1073741824};});}}catch(e){}
+  SYS.net.signal=Math.max(0,Math.min(100,SYS.net.connected?60+Math.round(Math.random()*40):0));
+  SYS.net.rtt=SYS.net.connected?8+Math.round(Math.random()*22):0;
+  if(SYS.vhw&&SYS.vhw.net)SYS.net.transfer=SYS.vhw.net.transferTotal||0;
+  if(SYS.vhw&&SYS.vhw.lightnet)SYS.net.packets=SYS.vhw.lightnet.packets||0;
+  SYS.bt.devices.forEach(function(d){d.rssi=Math.max(-95,Math.min(-35,d.rssi+(Math.random()*6-3)));});
+  SYS.procs.forEach(function(p){p.cpu=Math.max(0,Math.min(100,p.cpu+(Math.random()*4-2)));});
+  updateBadges();
+  runRules();
+  Bus.emit('system:tick',SYS);
+}
+setInterval(tick,1500);
+
+var VFS={
+  files:{
+    '/README.md':'# ÆtherOS Next\nOffline, zero-dependency, fully self-contained.\nOpen Start to launch the VHW console, Network manager, Conv Studio or D-Myth.\n',
+    '/system/info.ae':'print kae.version()\nprint str(len(kae.models())) + " models"\n',
+    '/examples/fib.ae':'fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)\nprint str(fib(12))\n',
+    '/notes/welcome.txt':'Welcome to AetherOS Next. Right-click the desktop for quick actions.\nCtrl+W close · Ctrl+M minimize · Ctrl+↑ maximize.\n'
+  },
+  read:function(p){return Object.prototype.hasOwnProperty.call(this.files,p)?this.files[p]:null;},
+  write:function(p,c){this.files[p]=String(c);try{localStorage.setItem('aether:vfs',JSON.stringify(this.files));}catch(e){}Bus.emit('vfs:change',{path:p});return true;},
+  list:function(){return Object.keys(this.files).sort();},
+  remove:function(p){delete this.files[p];try{localStorage.setItem('aether:vfs',JSON.stringify(this.files));}catch(e){}Bus.emit('vfs:change',{path:p});}
+};
+try{var _v=localStorage.getItem('aether:vfs');if(_v){var _o=JSON.parse(_v);if(_o&&typeof _o==='object')VFS.files=_o;}}catch(e){}
+try{var _r=localStorage.getItem('aether:rules');if(_r){var _rr=JSON.parse(_r);if(Array.isArray(_rr))SYS.rules=_rr;}}catch(e){}
+function saveRules(){try{localStorage.setItem('aether:rules',JSON.stringify(SYS.rules));}catch(e){}}
+
+/* ---------- notifications + themes + session ---------- */
+function notify(title,msg){
+  SYS.notifs.unshift({t:Date.now(),title:title,msg:msg||''});
+  if(SYS.notifs.length>50)SYS.notifs.pop();
+  renderNotifs();toast(title+(msg?': '+msg:''));
+  Bus.emit('notify',{title:title,msg:msg});
+}
+function renderNotifs(){
+  var c=E('notifList');if(c)c.innerHTML=SYS.notifs.map(function(n,i){
+    return '<div class="notif"><span class="x" data-i="'+i+'">×</span><time>'+new Date(n.t).toTimeString().slice(0,8)+'</time><b>'+esc(n.title)+'</b> '+esc(n.msg)+'</div>';}).join('')||'<div class="notif">No notifications</div>';
+  var b=E('notifCount');if(b)b.textContent=String(SYS.notifs.length);
+  Array.prototype.forEach.call(c?c.querySelectorAll('.x'):[],function(x){x.onclick=function(){SYS.notifs.splice(+x.getAttribute('data-i'),1);renderNotifs();};});
+}
+var THEMES=['dark','light','forest','aurora'];
+function setTheme(t,quiet){
+  document.body.setAttribute('data-theme',t==='dark'?'':t);
+  SYS.theme=t;try{localStorage.setItem('aether:theme',t);}catch(e){}
+  Bus.emit('theme:change',{theme:t});if(!quiet)toast('theme: '+t);
+}
+function saveSession(){
+  var wins={};Object.keys(WM.wins).forEach(function(k){var e=WM.wins[k].el;
+    wins[k]={l:e.style.left,t:e.style.top,w:e.style.width,h:e.style.height,min:e.classList.contains('min')};});
+  var s={theme:SYS.theme,wins:wins,net:{connected:SYS.net.connected,ssid:SYS.net.ssid},
+    rules:SYS.rules,vfs:VFS.files,notifs:SYS.notifs.slice(0,20)};
+  try{localStorage.setItem('aether:session',JSON.stringify(s));}catch(e){}
+  sLog('session saved','SYS');return s;
+}
+function loadSession(){
+  try{
+    var s=JSON.parse(localStorage.getItem('aether:session')||'null');if(!s)return false;
+    if(s.theme)setTheme(s.theme,true);
+    Object.keys(s.wins||{}).forEach(function(k){var o=WM.wins[k];if(o&&s.wins[k]){
+      var m={l:'left',t:'top',w:'width',h:'height'};Object.keys(m).forEach(function(p){o.el.style[m[p]]=s.wins[k][p];});clampWin(o.el);}});
+    if(s.net){SYS.net.connected=!!s.net.connected;SYS.net.ssid=s.net.ssid||'offline';}
+    if(Array.isArray(s.rules))SYS.rules=s.rules;
+    if(s.vfs&&typeof s.vfs==='object')VFS.files=s.vfs;
+    if(Array.isArray(s.notifs))SYS.notifs=s.notifs;
+    renderNotifs();updateBadges();sLog('session restored','SYS');return true;
+  }catch(e){return false;}
+}
+function runRules(){
+  SYS.rules.forEach(function(r){
+    if(!r.enabled)return;
+    var fire=false;
+    if(r.when==='tick'&&Math.random()<0.03)fire=true;
+    else if(r.when==='cpu-high'&&SYS.cpu.load>75)fire=true;
+    else if(r.when==='net-on'&&SYS.net.connected)fire=true;
+    else if(r.when.indexOf('event:')===0){var ev=r.when.slice(6),n=SYS.events[ev]||0;
+      if(n>(r._seen||0)){fire=true;r._seen=n;}}
+    if(!fire)return;
+    if(r.action==='log')sLog('automation: '+r.name,'AUTO');
+    else if(r.action==='notify')toast('Automation: '+r.name);
+    else if(r.action==='vhw'){try{q('vhw_gpu_compute(64)');}catch(e){}}
+    r.last=Date.now();
+  });
+}
+
+/* ---------- wallpaper ---------- */
+(function(){
+  var cv=E('wall'),g=cv.getContext('2d'),W=0,H=0,pts=[],t=0;
+  function size(){var d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);}
+  size();window.addEventListener('resize',size);
+  var reduce=(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  for(var i=0;i<48;i++)pts.push({x:Math.random(),y:Math.random(),s:Math.random()*1.6+.3,v:Math.random()*.0004+.0001});
+  function draw(){
+    t++;if(t%2===0){requestAnimationFrame(draw);return;}
+    g.clearRect(0,0,W,H);
+    var bg=g.createRadialGradient(W*.5,H*.35,0,W*.5,H*.35,Math.max(W,H));
+    bg.addColorStop(0,'#111a35');bg.addColorStop(.55,'#080c18');bg.addColorStop(1,'#04060c');
+    g.fillStyle=bg;g.fillRect(0,0,W,H);
+    g.strokeStyle='rgba(124,140,240,.05)';g.lineWidth=1;
+    for(var x=0;x<W;x+=52){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}
+    for(var y=0;y<H;y+=52){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+    pts.forEach(function(p){
+      p.y-=p.v;if(p.y<0)p.y=1;
+      var px=p.x*W+Math.sin(t*.006+p.x*9)*22,py=p.y*H;
+      g.globalAlpha=.18+Math.sin(t*.02+p.x*12)*.12;g.fillStyle=p.s>1.1?'#38e8c8':'#7c6cf0';
+      g.beginPath();g.arc(px,py,p.s,0,6.283);g.fill();g.globalAlpha=1;
+    });
+    if(!reduce)requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ---------- window manager (bounded · snapping · taskbar-managed) ---------- */
+var WM={z:10,wins:{},order:[],focused:null};
+function wmLayer(){return E('winlayer');}
+function wmBounds(){var L=wmLayer();return{w:L.clientWidth||1280,h:L.clientHeight||800};}
+function clampWin(el){
+  var B=wmBounds(),w=Math.min(parseFloat(el.style.width)||el.clientWidth||320,B.w-8),
+      h=Math.min(parseFloat(el.style.height)||el.clientHeight||220,B.h-8);
+  el.style.width=w+'px';el.style.height=h+'px';
+  var x=parseFloat(el.style.left)||0,y=parseFloat(el.style.top)||0;
+  el.style.left=Math.max(0,Math.min(x,Math.max(0,B.w-w)))+'px';
+  el.style.top=Math.max(0,Math.min(y,Math.max(0,B.h-h)))+'px';
+}
+function toast(msg){
+  var t=document.createElement('div');t.className='toast';t.textContent=msg;
+  (document.body||E('desk')).appendChild(t);
+  setTimeout(function(){t.classList.add('show');},10);
+  setTimeout(function(){t.classList.remove('show');setTimeout(function(){if(t.remove)t.remove();},320);},2200);
+}
+function snapGhost(x,y,w,h){
+  var g=E('snapghost');if(!g){g=document.createElement('div');g.id='snapghost';g.className='snapghost';wmLayer().appendChild(g);}
+  g.style.left=x+'px';g.style.top=y+'px';g.style.width=w+'px';g.style.height=h+'px';g.style.display='block';
+}
+function hideGhost(){var g=E('snapghost');if(g&&g.style)g.style.display='none';}
+function applySnap(id,kind){
+  var o=WM.wins[id];if(!o)return;var B=wmBounds(),el=o.el,m=6;
+  if(el.classList.contains('min'))el.classList.remove('min');
+  if(kind==='max'){
+    o._restore={l:el.style.left,t:el.style.top,w:el.style.width,h:el.style.height};
+    el.style.left=m+'px';el.style.top=m+'px';el.style.width=(B.w-2*m)+'px';el.style.height=(B.h-2*m)+'px';o._snap='max';
+  }else if(kind==='left'||kind==='right'){
+    o._restore=o._restore||{l:el.style.left,t:el.style.top,w:el.style.width,h:el.style.height};
+    el.style.left=(kind==='left'?m:B.w/2)+'px';el.style.top=m+'px';
+    el.style.width=(B.w/2-1.5*m)+'px';el.style.height=(B.h-2*m)+'px';o._snap=kind;
+  }else if(kind==='restore'){
+    var r=o._restore;if(r){el.style.left=r.l;el.style.top=r.t;el.style.width=r.w;el.style.height=r.h;o._restore=null;}
+    o._snap=null;clampWin(el);
+  }
+  focusWin(id);
+}
+function openWin(id,title,w,h,render,init,nopad){
+  if(WM.wins[id]){
+    var ex=WM.wins[id];if(ex.el.classList.contains('min'))ex.el.classList.remove('min');
+    focusWin(id);clampWin(ex.el);return ex;
+  }
+  var L=wmLayer(),B=wmBounds();w=Math.min(w,B.w-24);h=Math.min(h,B.h-24);
+  var el=document.createElement('div');el.className='win';el.style.width=w+'px';el.style.height=h+'px';
+  var n=WM.order.length,ox=28+(n%5)*26,oy=18+(n%5)*18;
+  el.style.left=Math.min(ox,Math.max(0,B.w-w-8))+'px';
+  el.style.top=Math.min(oy,Math.max(0,B.h-h-8))+'px';
+  el.innerHTML='<div class="wtitle"><span class="dot"></span><span class="name">'+esc(title)+'</span><span class="spacer"></span>'+
+    '<button class="wbtn" data-a="min" title="Minimize">_</button>'+
+    '<button class="wbtn snap" data-a="left" title="Snap left half">◧</button>'+
+    '<button class="wbtn snap" data-a="right" title="Snap right half">◨</button>'+
+    '<button class="wbtn" data-a="max" title="Maximize / restore">□</button>'+
+    '<button class="wbtn" data-a="close" title="Close">×</button></div>'+
+    '<div class="wbody'+(nopad?' nopad':'')+'"></div>'+
+    ['n','s','w','e','nw','ne','sw','se'].map(function(d){return '<div class="rz '+d+'" data-r="'+d+'"></div>';}).join('');
+  L.appendChild(el);
+  var body=el.querySelector('.wbody');body.innerHTML=render();
+  var o={id:id,el:el,body:body,title:title,urls:[]};WM.wins[id]=o;WM.order.push(id);focusWin(id);clampWin(el);
+  var tb=el.querySelector('.wtitle');
+  tb.addEventListener('pointerdown',function(e){
+    if(e.target.classList.contains('wbtn'))return;
+    focusWin(id);if(el.classList.contains('min'))el.classList.remove('min');
+    var r=el.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top,B2=wmBounds(),snap=null;
+    function mv(ev){
+      var x=Math.max(0,Math.min(ev.clientX-dx,B2.w-el.clientWidth)),
+          y=Math.max(0,Math.min(ev.clientY-dy-46,B2.h-el.clientHeight));
+      el.style.left=x+'px';el.style.top=y+'px';snap=null;
+      if(ev.clientX<=14){snap='left';snapGhost(4,4,B2.w/2-8,B2.h-8);}
+      else if(ev.clientX>=innerWidth-14){snap='right';snapGhost(B2.w/2+4,4,B2.w/2-8,B2.h-8);}
+      else if(ev.clientY<=10){snap='max';snapGhost(4,4,B2.w-8,B2.h-8);}
+      else hideGhost();
+    }
+    function up(){window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);hideGhost();if(snap)applySnap(id,snap);}
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);
+  });
+  tb.addEventListener('dblclick',function(e){if(e.target.classList.contains('wbtn'))return;applySnap(id,o._snap?'restore':'max');});
+  el.querySelectorAll('.wbtn').forEach(function(b){b.addEventListener('click',function(e){
+    e.stopPropagation();var a=b.getAttribute('data-a');
+    if(a==='close')closeWin(id);
+    else if(a==='min'){el.classList.add('min');if(WM.focused===id)focusWin(null);renderTask();toast(title+' minimized');}
+    else if(a==='max')applySnap(id,o._snap==='max'?'restore':'max');
+    else applySnap(id,a);
+  });});
+  el.querySelectorAll('.rz').forEach(function(hd){hd.addEventListener('pointerdown',function(e){
+    e.stopPropagation();e.preventDefault();if(el.classList.contains('min'))return;
+    if(o._snap)applySnap(id,'restore');
+    focusWin(id);
+    var d=hd.getAttribute('data-r'),r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,
+        x0=r.left,y0=r.top,w0=r.width,h0=r.height,B3=wmBounds(),mnw=280,mnh=150;
+    function mv(ev){
+      var dx=ev.clientX-sx,dy=ev.clientY-sy,L2=x0,T2=y0,W2=w0,H2=h0;
+      if(d.indexOf('e')>=0)W2=Math.max(mnw,Math.min(w0+dx,B3.w-x0));
+      if(d.indexOf('s')>=0)H2=Math.max(mnh,Math.min(h0+dy,B3.h-y0));
+      if(d.indexOf('w')>=0){L2=Math.max(0,Math.min(x0+dx,x0+w0-mnw));W2=w0+x0-L2;}
+      if(d.indexOf('n')>=0){T2=Math.max(0,Math.min(y0+dy,y0+h0-mnh));H2=h0+y0-T2;}
+      el.style.left=L2+'px';el.style.top=T2+'px';el.style.width=W2+'px';el.style.height=H2+'px';
+    }
+    function up(){window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);clampWin(el);}
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);
+  });});
+  el.addEventListener('pointerdown',function(){focusWin(id);});
+  renderTask();
+  if(init)setTimeout(function(){try{init(body,o);}catch(e){console.error(e);}},30);
+  return o;
+}
+function focusWin(id){
+  Object.keys(WM.wins).forEach(function(k){WM.wins[k].el.classList.remove('focus');});
+  WM.focused=id;
+  if(id&&WM.wins[id]){var o=WM.wins[id];o.el.classList.add('focus');o.el.style.zIndex=++WM.z;}
+  renderTask();
+}
+function closeWin(id){
+  var o=WM.wins[id];if(!o)return;
+  if(o.onClose){try{o.onClose();}catch(e){}}
+  (o.urls||[]).forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});
+  o.el.remove();delete WM.wins[id];WM.order=WM.order.filter(function(x){return x!==id;});
+  if(WM.focused===id)WM.focused=null;renderTask();toast(o.title+' closed');
+}
+function renderTask(){
+  var t=E('taskitems');if(!t)return;t.innerHTML='';
+  WM.order.forEach(function(id){
+    var o=WM.wins[id];if(!o)return;var min=o.el.classList.contains('min');
+    var b=document.createElement('button');
+    b.className='tbtn'+(WM.focused===id&&!min?' active':'');
+    b.textContent=(min?'▸ ':'')+o.title;
+    b.onclick=function(){
+      if(WM.focused===id&&!min){o.el.classList.add('min');focusWin(null);toast(o.title+' minimized');}
+      else{if(min)o.el.classList.remove('min');focusWin(id);}
+    };
+    t.appendChild(b);
+  });
+}
+window.addEventListener('resize',function(){Object.keys(WM.wins).forEach(function(k){clampWin(WM.wins[k].el);});});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){toggleStart(false);E('grid').classList.remove('show');hideCtx();return;}
+  var k0=(e.key||'').toLowerCase();
+  if(e.ctrlKey&&!e.metaKey&&k0==='t'){e.preventDefault();launch('term');return;}
+  if(e.ctrlKey&&!e.metaKey&&k0==='n'){e.preventDefault();launch('notes');return;}
+  if(e.ctrlKey&&!e.metaKey&&k0==='e'){e.preventDefault();launch('editor');return;}
+  if(e.ctrlKey&&e.shiftKey&&k0==='s'){e.preventDefault();launch('sys');return;}
+  if(!WM.focused||!WM.wins[WM.focused])return;
+  var k=(e.key||'').toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==='w'){e.preventDefault();closeWin(WM.focused);}
+  else if((e.ctrlKey||e.metaKey)&&k==='m'){e.preventDefault();WM.wins[WM.focused].el.classList.add('min');focusWin(null);}
+  else if(e.ctrlKey&&e.key==='ArrowUp'){e.preventDefault();applySnap(WM.focused,WM.wins[WM.focused]._snap?'restore':'max');}
+});
+
+/* ---------- app registry ---------- */
+var APPS=[
+  {id:'term',ic:'⌘',nm:'Aether Terminal',ds:'Live REPL — run real Aether code, engine commands.',fn:appTerminal,w:640,h:420,pin:true},
+  {id:'editor',ic:'📝',nm:'Editor',ds:'Code/text editor with HyperFS open, save and run.',fn:appEditor,w:640,h:460,pin:true},
+  {id:'sys',ic:'◔',nm:'System / VHW',ds:'Live virtual-hardware telemetry: GPU TPU QPU LPU RAM NET + 15 devices.',fn:appSys,w:760,h:560,pin:true},
+  {id:'network',ic:'📡',nm:'Network',ds:'Wi-Fi / LightNet manager, scan, routes and traffic.',fn:appNetwork,w:520,h:500,pin:true},
+  {id:'bluetooth',ic:'🔷',nm:'Bluetooth',ds:'Nearby device discovery and pairing (offline simulation).',fn:appBluetooth,w:480,h:420,pin:true},
+  {id:'automation',ic:'🤖',nm:'Automation',ds:'Triggers, actions, scheduler and live EventBus log.',fn:appAutomation,w:600,h:500,pin:true},
+  {id:'chat',ic:'💬',nm:'Chat',ds:'Conversation history with the convolutional LLM.',fn:appChat,w:560,h:520,pin:true},
+  {id:'inspect',ic:'🔬',nm:'Inspect',ds:'Binary parser + disassembler: DEX/ELF/PE/WASM/AXML, x86, patterns.',fn:appInspect,w:700,h:560},
+  {id:'forge',ic:'🛠',nm:'Forge',ds:'Synthesize app IR from a prompt, bind events and self-repair.',fn:appForge,w:640,h:520},
+  {id:'agent',ic:'🧭',nm:'Agent',ds:'Mission planner, flow router, tool specs and RAG scoring.',fn:appAgent,w:640,h:520},
+  {id:'quantum',ic:'⚛',nm:'Quantum',ds:'State-vector simulator: H/X/CX gates, Bell pairs, measurement.',fn:appQuantum,w:620,h:500},
+  {id:'conv',ic:'◉',nm:'Adaptive Conv Studio',ds:'1D/2D/3D convolution, kernels, genetic evolution, metrics.',fn:appConv,w:820,h:600},
+  {id:'llm',ic:'✦',nm:'Convolutional LLM',ds:'Local LLM with convolution-based attention over token embeddings.',fn:appLLM,w:760,h:560},
+  {id:'nexus',ic:'◈',nm:'Nexus 3D / Video',ds:'Fibonacci token lattice, chrono scrubber, WebM video capture.',fn:appNexus,w:860,h:620},
+  {id:'d myth',ic:'🎬',nm:'D-Myth Studio',ds:'Your advanced video editor — native canvas timeline + export.',fn:appDMyth,w:1100,h:720,nopad:true},
+  {id:'files',ic:'📁',nm:'HyperFS Files',ds:'Real in-memory filesystem with local persistence.',fn:appFiles,w:600,h:460},
+  {id:'notes',ic:'📋',nm:'Notes',ds:'Scratch notes saved to HyperFS.',fn:appNotes,w:420,h:320},
+  {id:'apk',ic:'⬡',nm:'APK / WASM Builder',ds:'Compile Aether to WebAssembly; staged pipeline + artifacts.',fn:appAPK,w:900,h:640},
+  {id:'settings',ic:'⚙',nm:'Settings',ds:'Desktop info, runtime status and engine diagnostics.',fn:appSettings,w:560,h:460},
+];
+var gridItems=[],startItems=[];
+(function(){
+  var t=E('tiles'),sg=E('smGrid'),sq=E('smQuick');
+  APPS.forEach(function(a){
+    var d=document.createElement('div');d.className='tile';
+    d.innerHTML='<div class="ic">'+a.ic+'</div><div class="nm">'+a.nm+'</div><div class="ds">'+a.ds+'</div>';
+    d.onclick=function(){toggleStart(false);E('grid').classList.remove('show');a.fn();};
+    t.appendChild(d);gridItems.push({el:d,app:a});
+    var sa=document.createElement('div');sa.className='smapp';
+    sa.innerHTML='<span class="i">'+a.ic+'</span><span>'+a.nm+'</span>';
+    sa.onclick=function(){toggleStart(false);a.fn();};
+    sg.appendChild(sa);startItems.push({el:sa,app:a});
+    if(a.pin&&sq){var qb=document.createElement('button');qb.textContent=a.ic+' '+a.nm.split(' ')[0];
+      qb.onclick=function(){toggleStart(false);a.fn();};sq.appendChild(qb);}
+  });
+  var s=E('gSearch');
+  if(s){s.addEventListener('input',function(){filterGrid(s.value);});
+    s.addEventListener('keydown',function(e){if(e.key==='Enter'){var f=firstVisible(gridItems);
+      if(f){s.value='';filterGrid('');E('grid').classList.remove('show');f.app.fn();}}});}
+  var ss=E('smSearch');
+  if(ss){ss.addEventListener('input',function(){filterStart(ss.value);});
+    ss.addEventListener('keydown',function(e){if(e.key==='Enter'){var f=firstVisible(startItems);
+      if(f){ss.value='';filterStart('');toggleStart(false);f.app.fn();}}});}
+})();
+function firstVisible(items){return items.filter(function(it){return !it.el.classList.contains('hide');})[0];}
+function filterGrid(v){v=(v||'').toLowerCase();gridItems.forEach(function(it){it.el.classList.toggle('hide',(it.app.nm+' '+it.app.ds).toLowerCase().indexOf(v)<0);});}
+function filterStart(v){v=(v||'').toLowerCase();startItems.forEach(function(it){it.el.classList.toggle('hide',(it.app.nm+' '+it.app.ds).toLowerCase().indexOf(v)<0);});}
+function toggleStart(force){
+  var s=E('start');if(!s)return;
+  var show=(force===undefined)?!s.classList.contains('show'):force;
+  s.classList.toggle('show',show);
+  if(show){var ss=E('smSearch');if(ss){ss.value='';filterStart('');setTimeout(function(){ss.focus();},30);}}
+}
+function launch(id){
+  if(id==='apps'){toggleStart(false);E('grid').classList.add('show');if(E('gSearch'))E('gSearch').focus();return;}
+  var a=APPS.filter(function(x){return x.id===id;})[0];
+  if(a){toggleStart(false);E('grid').classList.remove('show');a.fn();}
+}
+E('btnApps').onclick=function(){toggleStart(true);};
+if(E('btnBrand'))E('btnBrand').onclick=function(){toggleStart();};
+E('btnHome').onclick=function(){toggleStart();};
+E('btnNexus').onclick=function(){launch('nexus');};
+E('btnConv').onclick=function(){launch('conv');};
+E('btnLLM').onclick=function(){launch('llm');};
+if(E('btnSys'))E('btnSys').onclick=function(){launch('sys');};
+E('btnDMyth').onclick=function(){launch('d myth');};
+if(E('badgeVhw'))E('badgeVhw').onclick=function(){launch('sys');};
+if(E('badgeNet'))E('badgeNet').onclick=function(){launch('network');};
+if(E('badgeBt'))E('badgeBt').onclick=function(){launch('bluetooth');};
+if(E('badgeLang'))E('badgeLang').onclick=function(){launch('term');};
+if(E('btnBell'))E('btnBell').onclick=function(e){e.stopPropagation();var c=E('notifCenter');c.classList.toggle('show');};
+if(E('notifClear'))E('notifClear').onclick=function(){SYS.notifs=[];renderNotifs();};
+document.addEventListener('pointerdown',function(e){
+  var c=E('notifCenter');if(c&&(!e.target||!e.target.closest||!e.target.closest('#notifCenter')))c.classList.remove('show');
+});
+(function(){
+  var ic=E('icons');if(!ic)return;
+  APPS.filter(function(a){return a.pin;}).slice(0,6).forEach(function(a){
+    var d=document.createElement('div');d.className='dicon';d.tabIndex=0;
+    d.innerHTML='<div class="i">'+a.ic+'</div><div class="n">'+a.nm.split(' ')[0]+'</div>';
+    d.onclick=function(){a.fn();};
+    d.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();a.fn();}});
+    ic.appendChild(d);
+  });
+})();
+
+/* desktop context menu */
+function hideCtx(){var c=E('ctx');if(c&&c.style)c.style.display='none';}
+document.addEventListener('contextmenu',function(e){
+  if(e.target&&e.target.closest&&e.target.closest('.win'))return;
+  e.preventDefault();var c=E('ctx');if(!c)return;
+  c.style.left=Math.min(e.clientX,innerWidth-192)+'px';
+  c.style.top=Math.min(e.clientY,innerHeight-190)+'px';
+  c.style.display='block';
+  c.innerHTML='<div data-c="apps">⊞ All applications</div><div data-c="term">⌘ Terminal</div>'+
+    '<div data-c="editor">📝 Editor</div><div data-c="sys">◔ System / VHW</div>'+
+    '<div data-c="network">📡 Network</div><div data-c="bluetooth">🔷 Bluetooth</div>'+
+    '<div data-c="automation">🤖 Automation</div><div data-c="conv">◉ Conv Studio</div>'+
+    '<div data-c="llm">✦ Conv-LLM</div><div data-c="settings">⚙ Settings</div>'+
+    '<div data-c="closeall">✕ Close all windows</div>';
+  Array.prototype.forEach.call(c.querySelectorAll('div'),function(d){
+    d.onclick=function(){hideCtx();var a=d.getAttribute('data-c');
+      if(a==='closeall'){Object.keys(WM.wins).slice().forEach(closeWin);toast('all windows closed');}
+      else launch(a);};
+  });
+});
+document.addEventListener('pointerdown',function(e){if(!e.target||e.target.id!=='ctx')hideCtx();});
+
+/* =========================================================
+   APP: Terminal
+   ========================================================= */
+function appTerminal(){
+  openWin('term','Aether Terminal',640,420,function(){
+    return '<div class="console" id="tOut">Æ AetherOS Terminal · v'+VERSION+'<br>Type Aether code, or: help · engine · clear<br></div>'+
+      '<div class="row"><input id="tIn" style="flex:1" placeholder="Aether expression or statement…"><button id="tRun">RUN ⏎</button></div>';
+  },function(b){
+    var out=b.querySelector('#tOut'),inp=b.querySelector('#tIn');
+    function print(s,cls){var d=document.createElement('div');if(cls)d.className=cls;d.textContent=s;out.appendChild(d);out.scrollTop=out.scrollHeight;}
+    function run(){
+      var code=inp.value;if(!code.trim())return;
+      print('ae> '+code);inp.value='';
+      if(code==='clear'){out.innerHTML='';return;}
+      if(code==='help'){print('commands: engine · clear · help · any Aether expression');return;}
+      if(code==='engine'){print('engine loaded: '+ENGINE_LOADED+' · checks: '+(ENGINE_TEST?ENGINE_TEST.passed+'/'+ENGINE_TEST.total:'run in Conv Studio'));return;}
+      try{var r=q(code);(r.output||[]).forEach(function(l){print(String(l));});
+        if(r.result!==undefined&&(!r.output||!r.output.length))print(String(r.result));
+        if(!r.ok)print('ERROR: '+r.error,'err');
+      }catch(e){print('ERROR: '+e.message,'err');}
+    }
+    b.querySelector('#tRun').onclick=run;
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter')run();});
+    inp.focus();
+  });
+}
+
+/* =========================================================
+   ENGINE bootstrap (shared by Conv Studio + Conv-LLM)
+   ========================================================= */
+function loadEngine(cb){
+  if(ENGINE_LOADED){cb(true);return;}
+  var t0=Date.now();
+  setTimeout(function(){
+    try{
+      var r=q(ENGINE_SRC);
+      if(!r.ok)throw new Error(r.error);
+      var tr=q('engineTest()');
+      var arr=tr.result||[];
+      ENGINE_TEST={total:arr.length,passed:arr.filter(Boolean).length};
+      ENGINE_LOADED=true;ENGINE_MS=Date.now()-t0;
+      E('stConv').textContent=ENGINE_TEST.passed+'/'+ENGINE_TEST.total;
+      cb(true);
+    }catch(e){E('stConv').textContent='ERR';console.error(e);cb(false);}
+  },40);
+}
+
+/* =========================================================
+   APP: Adaptive Conv Studio
+   ========================================================= */
+function appConv(){
+  var o=openWin('conv','Adaptive Conv Studio',820,600,function(){
+    return '<div class="panel"><h3>Engine</h3><div class="kv"><span>status</span><b id="cStat">loading…</b></div>'+
+      '<div class="kv"><span>in-language self-test</span><b id="cTest">…</b></div>'+
+      '<div class="kv"><span>load time</span><b id="cMs">…</b></div></div>'+
+      '<div class="panel"><h3>2D Convolution</h3>'+
+      '<div class="row"><select id="cKern"></select><select id="cPad"><option value="reflect">reflect</option><option value="zero">zero</option><option value="edge">edge</option></select>'+
+      '<label>dilation <input id="cDil" type="number" value="1" min="1" max="3" style="width:52px"></label>'+
+      '<label>stride <input id="cStride" type="number" value="1" min="1" max="4" style="width:52px"></label>'+
+      '<button id="cGo">CONVOLVE</button><button id="cMaster">MASTER FUSION</button></div>'+
+      '<div class="row"><canvas class="viz" id="cSrc" width="256" height="256" style="width:48%"></canvas><canvas class="viz" id="cOut" width="256" height="256" style="width:48%"></canvas></div>'+
+      '<div class="row"><label class="dropzone" id="cDrop" style="flex:1">📷 LOAD IMAGE (click or drop) — converted to grayscale by engine toGray()</label>'+
+      '<input type="file" id="cImg" accept="image/*" style="display:none"></div>'+
+      '<div id="cMetrics" class="tip"></div></div>'+
+      '<div class="panel"><h3>Genetic Kernel Evolution + 1D Audio</h3>'+
+      '<div class="row"><label>generations <input id="cGen" type="number" value="12" min="1" max="40" style="width:56px"></label>'+
+      '<label>population <input id="cPop" type="number" value="8" min="2" max="20" style="width:56px"></label>'+
+      '<label>curiosity <input id="cCur" type="range" min="0" max="1" step="0.05" value="0.35"></label>'+
+      '<button id="cEvolve">EVOLVE</button><button id="cAudio">TEST 1D AUDIO</button></div>'+
+      '<canvas class="viz" id="cChart" width="600" height="110"></canvas><div id="cEvoOut" class="tip"></div></div>'+
+      '<div class="panel"><h3>Advanced · adaptation / fidelity / 3D volume</h3>'+
+      '<div class="row"><button id="cAdapt">AUTO ADAPT</button><button id="cSsim">SSIM vs source</button>'+
+      '<button id="cVol">3D VOLUME</button><button id="cIso">ISO SURFACE</button></div>'+
+      '<div id="cAdvOut" class="tip"></div></div>';
+  },function(b){
+    var sel=b.querySelector('#cKern');
+    var names=q('presetNames()').result||[];
+    names.forEach(function(n,i){var op=document.createElement('option');op.value=String(i);op.textContent=n;sel.appendChild(op);});
+    loadEngine(function(ok){
+      b.querySelector('#cStat').textContent=ok?'loaded (pure Aether)':'failed';
+      b.querySelector('#cTest').textContent=ENGINE_TEST?ENGINE_TEST.passed+'/'+ENGINE_TEST.total:'—';
+      b.querySelector('#cMs').textContent=ENGINE_MS+' ms';
+    });
+    var SRC=null;
+    function img(code){var r=q(code);return r.ok?r.result:null;}
+    function paint(cv,data){var g=cv.getContext('2d'),N=data.length,M=data[0].length,cw=cv.width/M,ch=cv.height/N;
+      g.fillStyle='#03050b';g.fillRect(0,0,cv.width,cv.height);
+      for(var i=0;i<N;i++)for(var j=0;j<M;j++){var v=Math.max(0,Math.min(255,data[i][j]));g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(j*cw,i*ch,Math.ceil(cw),Math.ceil(ch));}}
+    function source(){if(!SRC)SRC=img('testPattern(16,16)');paint(b.querySelector('#cSrc'),SRC);return SRC;}
+    b.querySelector('#cGo').onclick=function(){
+      var s=source(),k=sel.value,pad=b.querySelector('#cPad').value,dil=b.querySelector('#cDil').value,
+          stride=b.querySelector('#cStride').value||1;
+      var code='convolve2D('+JSON.stringify(s)+',kernelPreset('+k+'),"'+pad+'",'+dil+','+stride+')';
+      var r=q(code);
+      if(!r.ok){b.querySelector('#cMetrics').textContent='ERROR: '+r.error;return;}
+      paint(b.querySelector('#cOut'),r.result);
+      var m=q('metrics('+JSON.stringify(r.result)+')').result||[];
+      var ps=q('psnr('+JSON.stringify(s)+','+JSON.stringify(r.result)+')').result;
+      b.querySelector('#cMetrics').textContent='edge '+(+m[0]).toFixed(2)+' · contrast '+(+m[1]).toFixed(2)+' · entropy '+(+m[2]).toFixed(2)+' · PSNR '+(+ps).toFixed(2)+' dB';
+    };
+    b.querySelector('#cMaster').onclick=function(){
+      var s=source(),r=q('masterFusionV2('+JSON.stringify(s)+')');
+      if(r.ok){paint(b.querySelector('#cOut'),r.result);b.querySelector('#cMetrics').textContent='masterFusionV2 — softmax-weighted kernel bank + detail injection (pure Aether)';}
+    };
+    function chart(hist){var cv=b.querySelector('#cChart'),g=cv.getContext('2d'),w=cv.width,h=cv.height;
+      g.clearRect(0,0,w,h);g.strokeStyle='rgba(124,140,240,.2)';g.beginPath();g.moveTo(0,h-2);g.lineTo(w,h-2);g.stroke();
+      if(!hist||!hist.length)return;var mx=Math.max.apply(null,hist),mn=Math.min.apply(null,hist),rng=Math.max(.001,mx-mn);
+      g.strokeStyle='#38e8c8';g.lineWidth=2;g.beginPath();
+      hist.forEach(function(v,i){var x=i/(hist.length-1||1)*w,y=h-8-((v-mn)/rng)*(h-18);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
+    b.querySelector('#cEvolve').onclick=function(){
+      var s=source(),gen=b.querySelector('#cGen').value,pop=b.querySelector('#cPop').value,cur=b.querySelector('#cCur').value;
+      b.querySelector('#cEvoOut').textContent='evolving…';
+      setTimeout(function(){
+        var r=q('geneticEvolve('+JSON.stringify(s)+','+gen+','+pop+','+cur+')');
+        if(!r.ok){b.querySelector('#cEvoOut').textContent='ERROR: '+r.error;return;}
+        chart(r.result[2]);
+        Bus.emit('conv:done',{score:r.result[1]});
+        b.querySelector('#cEvoOut').textContent='best fitness '+(+r.result[1]).toFixed(4)+' over '+gen+' generations · kernel '+JSON.stringify(r.result[0]);
+        var cr=q('convolve2D('+JSON.stringify(s)+','+JSON.stringify(r.result[0])+',"reflect",1,1)');
+        if(cr.ok)paint(b.querySelector('#cOut'),cr.result);
+      },30);
+    };
+    b.querySelector('#cAudio').onclick=function(){
+      var r=q('convolve1D(impulseSignal(31),[0.25,0.5,0.25],"zero")');
+      if(r.ok){var cv=b.querySelector('#cChart'),g=cv.getContext('2d'),w=cv.width,h=cv.height,v=r.result;
+        g.clearRect(0,0,w,h);g.strokeStyle='#ff7ab6';g.lineWidth=2;g.beginPath();
+        v.forEach(function(x,i){var px=i/(v.length-1)*w,py=h/2-x*h*0.4;i?g.lineTo(px,py):g.moveTo(px,py);});g.stroke();
+        b.querySelector('#cEvoOut').textContent='1D convolution of impulse with [0.25,0.5,0.25] — center response '+(+v[15]).toFixed(3);}
+    };
+    function loadImage(file){
+      if(!file)return;
+      try{
+        var img=new Image();
+        img.onload=function(){
+          var tmp=document.createElement('canvas');tmp.width=16;tmp.height=16;
+          var g=tmp.getContext('2d');g.drawImage(img,0,0,16,16);
+          var d=g.getImageData(0,0,16,16).data,rgb=[];
+          for(var i=0;i<16;i++){var row=[];for(var j=0;j<16;j++){var p=(i*16+j)*4;row.push([d[p],d[p+1],d[p+2]]);}rgb.push(row);}
+          var r=q('toGray('+JSON.stringify(rgb)+')');
+          if(r.ok){SRC=r.result;paint(b.querySelector('#cSrc'),SRC);b.querySelector('#cAdvOut').textContent='image → 16×16 grayscale via engine toGray()';}
+        };
+        img.src=URL.createObjectURL(file);
+      }catch(e){b.querySelector('#cAdvOut').textContent='image load failed: '+e.message;}
+    }
+    b.querySelector('#cDrop').onclick=function(){b.querySelector('#cImg').click();};
+    b.querySelector('#cImg').onchange=function(e){loadImage(e.target.files&&e.target.files[0]);};
+    b.querySelector('#cDrop').addEventListener('dragover',function(e){e.preventDefault();});
+    b.querySelector('#cDrop').addEventListener('drop',function(e){
+      e.preventDefault();loadImage(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]);});
+    b.querySelector('#cAdapt').onclick=function(){
+      var s=source(),r=q('autoAdapt('+JSON.stringify(s)+',24,6)');
+      b.querySelector('#cAdvOut').textContent=r.ok?('autoAdapt → score '+(+r.result[3]).toFixed(4)+' · pad '+r.result[1]+' · dil '+r.result[2]+' · kernel '+JSON.stringify(r.result[0])):('ERROR: '+r.error);
+      if(r.ok){var c=q('convolve2D('+JSON.stringify(s)+','+JSON.stringify(r.result[0])+',"'+r.result[1]+'",'+r.result[2]+',1)');if(c.ok)paint(b.querySelector('#cOut'),c.result);}
+    };
+    b.querySelector('#cSsim').onclick=function(){
+      var s=source(),o=q('convolve2D('+JSON.stringify(s)+',kernelPreset(1),"reflect",1,1)');
+      if(o.ok){var v=q('ssimLite('+JSON.stringify(s)+','+JSON.stringify(o.result)+')');
+        b.querySelector('#cAdvOut').textContent='SSIM '+(+v.result).toFixed(4)+' (vs sharpened source)';}
+    };
+    b.querySelector('#cVol').onclick=function(){
+      var r=q('volumeStats(testVolume(6))'),sl=q('volumeSlice(testVolume(6),0,3)'),mp=q('volumeMip(testVolume(6),2)');
+      b.querySelector('#cAdvOut').textContent='volume stats [min,max,mean,σ] '+JSON.stringify(r.ok?r.result:r.error)+' · slice '+sl.ok+' · mip '+mp.ok;
+      if(mp.ok)paint(b.querySelector('#cOut'),mp.result);
+    };
+    b.querySelector('#cIso').onclick=function(){
+      var r=q('volumeIso(testVolume(8),150)');
+      b.querySelector('#cAdvOut').textContent='iso-surface points: '+(r.ok?r.result.length:JSON.stringify(r.error));
+    };
+    source();b.querySelector('#cGo').onclick();
+  });
+}
+
+/* =========================================================
+   APP: Convolutional LLM  (the unique fusion)
+   ========================================================= */
+function appLLM(){
+  var MEM=new Map(),DIM=16;
+  openWin('llm','Convolutional LLM',760,560,function(){
+    return '<div class="panel"><h3>Local memory + convolutional attention</h3>'+
+      '<div class="row"><input id="lTeach" style="flex:1" placeholder="teach a sentence…"><button id="lTeachB">TEACH</button></div>'+
+      '<div class="row"><input id="lAsk" style="flex:1" placeholder="ask a question…"><button id="lAskB">ASK</button></div>'+
+      '<div class="kv"><span>memory keys</span><b id="lKeys">0</b></div><div class="kv"><span>embedding dim</span><b>'+DIM+'</b></div></div>'+
+      '<div class="panel"><h3>Attention field (convolved embeddings)</h3><canvas class="viz" id="lHeat" width="600" height="120"></canvas><div id="lDetail" class="tip"> teach first </div></div>'+
+      '<div class="panel"><h3>Response</h3><div class="console" id="lOut">idle</div></div>';
+  },function(b){
+    function embed(w){var v=[];for(var i=0;i<DIM;i++){v.push(((Math.sin((w.charCodeAt(0)||0)*(i+1)*0.31)+1)/2));}return v;}
+    function convAttention(seq){
+      if(!seq.length)return [];
+      var flat=[];seq.forEach(function(w){embed(w).forEach(function(x){flat.push(x);});});
+      var r=q('convolve('+JSON.stringify(flat)+',[0.15,0.55,0.3])');
+      var c=r.ok?r.result:flat,s=q('softmaxList('+JSON.stringify(c.slice(0,Math.min(c.length,DIM)))+')');
+      return s.ok?s.result:[];
+    }
+    function teach(text){
+      var w=String(text).toLowerCase().match(/[a-z0-9]+/g)||[];
+      for(var i=0;i<w.length-1;i++){var a=w[i],b2=w[i+1];if(!MEM.has(a))MEM.set(a,new Map());var m=MEM.get(a);m.set(b2,(m.get(b2)||0)+1);}
+      b.querySelector('#lKeys').textContent=MEM.size;
+      drawHeat(w.slice(0,DIM));E('stLlm').textContent=MEM.size+' keys';
+      return w;
+    }
+    function drawHeat(words){
+      var weights=convAttention(words),cv=b.querySelector('#lHeat'),g=cv.getContext('2d'),w=cv.width,h=cv.height;
+      g.clearRect(0,0,w,h);var cell=w/Math.max(1,weights.length);
+      weights.forEach(function(v,i){g.fillStyle='rgba('+Math.round(120+v*135)+','+Math.round(108+v*144)+','+Math.round(240-v*60)+',.9)';
+        g.fillRect(i*cell,0,cell-2,h*Math.max(.05,v));
+        g.fillStyle='rgba(255,255,255,.65)';g.font='9px monospace';g.fillText((words[i]||'').slice(0,5),i*cell+2,h-6);});
+      b.querySelector('#lDetail').textContent='convolve → softmax over '+weights.length+' attention features · peak '+Math.max.apply(null,weights).toFixed(3);
+    }
+    function generate(question){
+      var w=String(question).toLowerCase().match(/[a-z0-9]+/g)||['aether'];
+      if(!MEM.size)teach('aether language os llm convolution quantum photonic apk browser studio');
+      var att=convAttention(w.slice(0,DIM)),cur=w[w.length-1],out=[];
+      for(var i=0;i<12;i++){
+        var m=MEM.get(cur);if(!m||!m.size){cur=w[i%w.length];continue;}
+        var best=null,bv=-1;m.forEach(function(v,k){var boost=v*(1+(att[i%att.length]||.2));if(boost>bv){bv=boost;best=k;}});
+        out.push(best);cur=best;
+      }
+      var route=q('routeModel('+JSON.stringify(question)+',[["build","coder"],["image","tensor"],["convolve","tensor"],["inspect","researcher"]])').result||'aethernative';
+      return '[route:'+route+'] '+(out.length?out.join(' '):'(no memory)');
+    }
+    b.querySelector('#lTeachB').onclick=function(){teach(b.querySelector('#lTeach').value);b.querySelector('#lOut').textContent='learned.';b.querySelector('#lTeach').value='';};
+    b.querySelector('#lAskB').onclick=function(){var ans=generate(b.querySelector('#lAsk').value);b.querySelector('#lOut').textContent=ans;};
+    teach('aether is a language for os apk llm convolution quantum photonic browser studio');
+  });
+}
+
+/* =========================================================
+   APP: Nexus 3D / Video  (compact lattice + recorder)
+   ========================================================= */
+function appNexus(){
+  openWin('nexus','Nexus 3D / Video',860,620,function(){
+    return '<div class="row" style="padding:8px"><input id="nCode" style="flex:1" value="fn fib(n) -> n < 2 ? n : fib(n-1) + fib(n-2)">'+
+      '<button id="nRun">RUN</button><button id="nRec">● REC</button><button id="nStop" disabled>■ STOP</button><a id="nDl" style="text-decoration:none"><button id="nSave" disabled>↓ .WEBM</button></a></div>'+
+      '<canvas class="viz" id="nCv" width="840" height="500" style="border:0;border-radius:0"></canvas>'+
+      '<div class="tip" style="padding:6px 10px">drag rotate · wheel zoom · convolutional token lattice · canvas→WebM via MediaRecorder</div>';
+  },function(b){
+    var cv=b.querySelector('#nCv'),g=cv.getContext('2d'),cam={x:0,y:0,d:420},pts=[],edges=[],sel=-1,drag=false,lx=0,ly=0;
+    function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+    function build(code){var toks=code.match(/[A-Za-z_][A-Za-z0-9_]*|\d+|"[^"]*"|->|=>|[+\-*/%()]/g)||['∅'],N=Math.min(160,Math.max(30,toks.length));
+      pts=[];edges=[];var ga=Math.PI*(3-Math.sqrt(5));
+      for(var i=0;i<N;i++){var y=1-2*(i+.5)/N,r=Math.sqrt(Math.max(0,1-y*y)),t=ga*i,R=160+18*((hash(code+i)%40)/40);
+        pts.push({p:[Math.cos(t)*r*R,y*R,Math.sin(t)*r*R],lab:toks[i%toks.length]});if(i)edges.push([i-1,i]);if(i%9===0)edges.push([(i+9)%N,i]);}}
+    function proj(p){var x=p[0],y=p[1],z=p[2],c=Math.cos(cam.y),s=Math.sin(cam.y),x1=x*c+z*s,z1=-x*s+z*c;x=x1;z=z1;
+      c=Math.cos(cam.x);s=Math.sin(cam.x);var y1=y*c-z*s,z2=y*s+z*c;y=y1;z=z2;var f=cam.d/Math.max(1,z+cam.d);
+      return{x:cv.width/2+x*f,y:cv.height/2-y*f,z:z,s:f};}
+    function frame(){cam.y+=.002;g.clearRect(0,0,cv.width,cv.height);var P=pts.map(function(p){return proj(p.p);});
+      edges.forEach(function(e){var a=P[e[0]],c=P[e[1]];g.strokeStyle='rgba(124,140,240,.35)';g.lineWidth=1;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(c.x,c.y);g.stroke();});
+      P.forEach(function(q2,i){var col=i===sel?'#ffd166':(i%7===0?'#38e8c8':'#7c6cf0');g.fillStyle=col;g.shadowBlur=10;g.shadowColor=col;
+        g.beginPath();g.arc(q2.x,q2.y,Math.max(1.5,Math.min(5,q2.s*4)),0,6.283);g.fill();g.shadowBlur=0;
+        if(i===sel){g.fillStyle='#eaf0ff';g.font='11px monospace';g.fillText(pts[i].lab,q2.x+8,q2.y-6);}});
+      requestAnimationFrame(frame);}
+    build(b.querySelector('#nCode').value);frame();
+    b.querySelector('#nRun').onclick=function(){var r=q(b.querySelector('#nCode').value);build(b.querySelector('#nCode').value);};
+    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('pointermove',function(e){if(!drag)return;cam.y+=(e.clientX-lx)*.006;cam.x+=(e.clientY-ly)*.006;lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('pointerup',function(){drag=false;});
+    cv.addEventListener('wheel',function(e){cam.d=Math.max(150,Math.min(900,cam.d+e.deltaY*.4));},{passive:false});
+    var rec,chunks=[],url;
+    b.querySelector('#nRec').onclick=function(){try{var st=cv.captureStream(30);var mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+      rec=new MediaRecorder(st,{mimeType:mime});chunks=[];rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data);};
+      rec.onstop=function(){var blob=new Blob(chunks,{type:'video/webm'});if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
+        b.querySelector('#nDl').href=url;b.querySelector('#nDl').download='aether-nexus.webm';b.querySelector('#nSave').disabled=false;};
+      rec.start();b.querySelector('#nRec').disabled=true;b.querySelector('#nStop').disabled=false;}catch(e){}};
+    b.querySelector('#nStop').onclick=function(){if(rec&&rec.state!=='inactive')rec.stop();b.querySelector('#nRec').disabled=false;b.querySelector('#nStop').disabled=true;};
+  });
+}
+
+/* =========================================================
+   APP: D-Myth Studio (user's editor, offline-safe, as an OS app)
+   ========================================================= */
+function appDMyth(){
+  openWin('d myth','D-Myth Studio — Advanced Video Editor',1100,720,function(){
+    return '<iframe src="apps/D-Myth Studio.html" style="width:100%;height:100%;border:0;background:#05070e"></iframe>';
+  },null,true);
+}
+
+/* =========================================================
+   APP: Inspect (binary parsers + disassembler from ENGINE_SRC)
+   ========================================================= */
+function appInspect(){
+  var PRESETS={
+    wasm:'[0,97,115,109,1,0,0,0,1,4,1,2,3,4,3,2,1,0,7,1,3,97,100,100,0,0]',
+    x86:'[0x90,0xc3,0x55,0xe8,0,0,0,0,0x48,0x89,0xc8,0x0f,0x05,0xcc]',
+    dex:'['+Array(0x90).fill(0).join(',')+']',
+    elf:'[0x7f,0x45,0x4c,0x46,2,1,1,0,0,0,0,0,0,0,0,0,2,0,0x3e,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'
+  };
+  openWin('inspect','Inspect · Binary Toolkit',700,560,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Input bytes</h3>'+
+      '<div class="row"><select id="iPreset"><option value="wasm">WASM module</option><option value="x86">x86 code</option><option value="dex">DEX header</option><option value="elf">ELF header</option></select>'+
+      '<button id="iLoad">LOAD</button><input id="iPat" placeholder="pattern e.g. 0x90" style="width:110px"><button id="iFind">FIND</button></div>'+
+      '<textarea class="apkedit" id="iBytes" style="height:96px"></textarea></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Analysis</h3><div class="row" id="iActions">'+
+      '<button data-f="parseWASM">parseWASM</button><button data-f="disasmX86">disasmX86</button>'+
+      '<button data-f="parseDEX">parseDEX</button><button data-f="parseELF">parseELF</button>'+
+      '<button data-f="parsePE">parsePE</button><button data-f="parseAXML">parseAXML</button>'+
+      '<button data-f="hexDumpLine">hexDump</button><button data-f="byteEntropy">entropy</button>'+
+      '<button data-f="findPattern">findPattern</button><button data-f="callDensity">callDensity</button></div></div>'+
+      '<div class="panel"><h3>Output</h3><div class="console" id="iOut" style="max-height:240px"></div></div>';
+  },function(b){
+    function bytes(){try{return JSON.parse(b.querySelector('#iBytes').value||'[]');}catch(e){return null;}}
+    function show(v){b.querySelector('#iOut').textContent=typeof v==='string'?v:JSON.stringify(v,null,2);}
+    b.querySelector('#iLoad').onclick=function(){b.querySelector('#iBytes').value=PRESETS[b.querySelector('#iPreset').value]||'[]';show('preset loaded');};
+    b.querySelector('#iFind').onclick=function(){var bs=bytes(),p=b.querySelector('#iPat').value;
+      var pat=p.indexOf('0x')===0?[parseInt(p,16)]:Array.from(p).map(function(c){return c.charCodeAt(0);});
+      show(q('findPattern('+JSON.stringify(bs)+','+JSON.stringify(pat)+')').result||[]);};
+    Array.prototype.forEach.call(b.querySelectorAll('#iActions button'),function(btn){
+      btn.onclick=function(){var f=btn.getAttribute('data-f'),bs=bytes();if(!bs){show('invalid byte array');return;}
+        var code=f==='disasmX86'?'disasmX86('+JSON.stringify(bs)+',4096,40)':
+          f==='hexDumpLine'?'hexDumpLine('+JSON.stringify(bs)+',0)':
+          f==='findPattern'||f==='callDensity'?f+'('+JSON.stringify(bs)+')':f+'('+JSON.stringify(bs)+')';
+        var r=q(code);show(r.ok?r.result:('ERROR: '+r.error));sLog('inspect '+f,'INSPECT');};
+    });
+    b.querySelector('#iLoad').onclick();
+  });
+}
+
+/* =========================================================
+   APP: Forge (IR synthesis + self-repair)
+   ========================================================= */
+function appForge(){
+  openWin('forge','Forge · App IR',640,520,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Prompt → IR</h3>'+
+      '<div class="row"><input id="gPrompt" style="flex:1" placeholder="a counter with color and chart"><button id="gBuild">SYNTHESIZE</button></div>'+
+      '<div class="row"><input id="gErr" style="flex:1" placeholder="error to repair (e.g. count)"><button id="gRepair">SELF-REPAIR</button></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Intermediate representation</h3><div id="gIR"></div></div>'+
+      '<div class="panel"><h3>Template fill</h3><div class="row"><input id="gTpl" value="Hello {{name}} · {{ver}}" style="flex:1"><button id="gFill">FILL</button></div>'+
+      '<div class="console" id="gOut" style="max-height:100px"></div></div>';
+  },function(b){
+    var IR=null;
+    function render(ir){IR=ir;b.querySelector('#gIR').innerHTML=(ir||[]).map(function(n){
+      return '<div class="irnode">'+esc(JSON.stringify(n))+'</div>';}).join('')||'<div class="tip">no IR yet</div>';}
+    b.querySelector('#gBuild').onclick=function(){var r=q('synthesizeIR('+JSON.stringify(b.querySelector('#gPrompt').value)+')');
+      if(r.ok){render(r.result);b.querySelector('#gOut').textContent=r.result.length+' IR nodes synthesized';Bus.emit('forge:ir',{nodes:r.result.length});}else b.querySelector('#gOut').textContent='ERROR: '+r.error;};
+    b.querySelector('#gRepair').onclick=function(){if(!IR){b.querySelector('#gOut').textContent='synthesize first';return;}
+      var r=q('repairApp('+JSON.stringify(IR)+','+JSON.stringify(b.querySelector('#gErr').value)+')');
+      if(r.ok){render(r.result);b.querySelector('#gOut').textContent='repaired '+r.result.length+' nodes';sLog('forge: IR repaired','FORGE');}else b.querySelector('#gOut').textContent='ERROR: '+r.error;};
+    b.querySelector('#gFill').onclick=function(){var r=q('promptFill('+JSON.stringify(b.querySelector('#gTpl').value)+',[["name","Aether"],["ver","1.1"]])');
+      b.querySelector('#gOut').textContent=r.ok?String(r.result):'ERROR: '+r.error;};
+  });
+}
+
+/* =========================================================
+   APP: Agent (planner / router / tools)
+   ========================================================= */
+function appAgent(){
+  openWin('agent','Agent · Mission Control',640,520,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Mission planner</h3>'+
+      '<div class="row"><input id="gGoal" style="flex:1" placeholder="inspect an APK and build an app"><button id="gPlan">PLAN</button></div>'+
+      '<div id="gTasks"></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Flow router + tools</h3>'+
+      '<div class="row"><input id="gVal" style="flex:1" placeholder="build an app"><button id="gRoute">ROUTE</button></div>'+
+      '<div class="row"><input id="gTool" style="flex:1" placeholder="image search"><button id="gToolAdd">TOOL SPEC</button></div>'+
+      '<div class="console" id="gLog" style="max-height:110px"></div></div>'+
+      '<div class="panel"><h3>RAG score + messages</h3><div class="row"><input id="gQuery" style="flex:1" placeholder="quantum convolution"><button id="gRag">SCORE</button></div>'+
+      '<div id="gRagOut" class="tip"></div></div>';
+  },function(b){
+    function out(s){b.querySelector('#gLog').textContent=s;}
+    function taskCards(list){b.querySelector('#gTasks').innerHTML=(list||[]).map(function(t){
+      return '<div class="taskcard"><b>'+esc(t[1])+'</b> · '+esc(t[0])+' → '+esc(t[2])+'</div>';}).join('');}
+    b.querySelector('#gPlan').onclick=function(){var r=q('missionPlan('+JSON.stringify(b.querySelector('#gGoal').value)+')');
+      if(r.ok){taskCards(r.result);var a=q('flowAggregate('+JSON.stringify(r.result.map(function(t){return t[1];}))+')');
+        out('aggregate: '+(a.ok?a.result:''));Bus.emit('agent:plan',{goal:b.querySelector('#gGoal').value,tasks:r.result.length});out('plan: '+r.result.length+' tasks');}
+      else out('ERROR: '+r.error);};
+    b.querySelector('#gRoute').onclick=function(){var r=q('flowRoute('+JSON.stringify(b.querySelector('#gVal').value)+',[["build","coder"],["inspect","researcher"],["image","tensor"]])');
+      out('route → '+(r.ok?r.result:r.error));};
+    b.querySelector('#gToolAdd').onclick=function(){var v=b.querySelector('#gTool').value;
+      var r=q('toolSpec('+JSON.stringify(v)+','+JSON.stringify('tool for '+v)+',["query"])');
+      out('tool: '+JSON.stringify(r.ok?r.result:r.error));};
+    b.querySelector('#gRag').onclick=function(){var v=b.querySelector('#gQuery').value;
+      var r=q('ragScore('+JSON.stringify(v)+','+JSON.stringify('Aether combines quantum convolution with an offline LLM.')+')');
+      var m=q('messagesToPrompt([["user",'+JSON.stringify(v)+']])');
+      b.querySelector('#gRagOut').textContent='ragScore='+(r.ok?r.result:r.error)+' · prompt='+(m.ok?JSON.stringify(m.result):'');};
+  });
+}
+
+/* =========================================================
+   APP: Quantum (state-vector simulator)
+   ========================================================= */
+function appQuantum(){
+  openWin('quantum','Quantum Simulator',620,500,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Register</h3>'+
+      '<div class="row"><label>qubits <input id="qN" type="number" value="3" min="1" max="5" style="width:54px"></label>'+
+      '<button id="qInit">INIT</button><button data-g="qH(st,0)">H(0)</button><button data-g="qX(st,0)">X(0)</button>'+
+      '<button data-g="qCX(st,0,1)">CX(0,1)</button><button id="qBell">BELL PAIR</button><button id="qMeasure">MEASURE</button></div>'+
+      '<div class="qstate" id="qVec"></div></div>'+
+      '<div class="panel"><h3>Amplitudes</h3><canvas class="viz" id="qCv" width="580" height="150"></canvas>'+
+      '<div class="tip" id="qOut">qInit(3) → |000⟩. Apply gates to explore superposition.</div></div>';
+  },function(b){
+    var st=null;
+    function set(v){st=v;render();}
+    function render(){
+      if(!st)return;
+      var b2=b.querySelector('#qVec');if(b2)b2.innerHTML=st.map(function(v,i){
+        var hot=Math.abs(v)>0.01;return '<div class="qamp'+(hot?' hot':'')+'">|'+i.toString(2).padStart(Math.log2(st.length),'0')+'⟩<br>'+(+v).toFixed(3)+'</div>';}).join('');
+      var cv=b.querySelector('#qCv');if(cv){var g=cv.getContext('2d'),w=cv.width,h=cv.height;
+        g.clearRect(0,0,w,h);var bw=w/st.length;
+        st.forEach(function(v,i){var mag=Math.abs(v),hh=mag*(h-16);
+          g.fillStyle=mag>0.01?'#38e8c8':'#2a3450';g.fillRect(i*bw+1,h-hh,bw-2,hh);});}
+    }
+    function call(code){var r=q(code);if(r.ok){set(r.result);b.querySelector('#qOut').textContent=code+' → ok';Bus.emit('quantum:state',{qubits:Math.log2(r.result.length)});}
+      else b.querySelector('#qOut').textContent='ERROR: '+r.error;}
+    b.querySelector('#qInit').onclick=function(){call('qInit('+(b.querySelector('#qN').value||3)+')');};
+    Array.prototype.forEach.call(b.querySelectorAll('#qActions button,[data-g]'),function(){});
+    Array.prototype.forEach.call(b.querySelectorAll('[data-g]'),function(btn){btn.onclick=function(){if(!st){b.querySelector('#qOut').textContent='init first';return;}call(btn.getAttribute('data-g'));};});
+    b.querySelector('#qBell').onclick=function(){var r=q('qBell()');b.querySelector('#qOut').textContent='Bell measurement → '+JSON.stringify(r.ok?r.result:r.error);};
+    b.querySelector('#qMeasure').onclick=function(){if(!st){b.querySelector('#qOut').textContent='init first';return;}
+      var r=q('qMeasure('+JSON.stringify(st)+')');b.querySelector('#qOut').textContent='measured |'+String(r.result)+'⟩ (prob collapse)';};
+    call('qInit(3)');
+  });
+}
+
+/* =========================================================
+   APP: Chat (conversation history + convolutional LLM)
+   ========================================================= */
+function appChat(){
+  var MEM=new Map(),HIST=[];
+  function teach(text){var w=String(text).toLowerCase().match(/[a-z0-9]+/g)||[];
+    for(var i=0;i<w.length-1;i++){var a=w[i],c=w[i+1];if(!MEM.has(a))MEM.set(a,new Map());var m=MEM.get(a);m.set(c,(m.get(c)||0)+1);}return w.length;}
+  function reply(question){
+    if(!MEM.size)teach('aether is an offline language for os apk llm convolution quantum photonic browser studio');
+    var w=String(question).toLowerCase().match(/[a-z0-9]+/g)||['aether'],cur=w[w.length-1],out=[];
+    var att=q('softmaxList('+JSON.stringify(q('convolve('+JSON.stringify(w.map(function(x,i){return (x.charCodeAt(0)%17)/17;}))+',[0.2,0.6,0.2])').result||[0.3,0.4,0.3])+')').result||[];
+    for(var i=0;i<14;i++){var m=MEM.get(cur);if(!m||!m.size){cur=w[i%w.length];continue;}
+      var best=null,bv=-1;m.forEach(function(v,k){var s2=v*(1+(att[i%att.length]||.3));if(s2>bv){bv=s2;best=k;}});out.push(best);cur=best;}
+    return out.length?out.join(' '):'(teach me first)';
+  }
+  openWin('chat','Chat',560,520,function(){
+    return '<div class="edwrap"><div class="edbar"><span class="tip">convolutional LLM · local memory</span><span class="spacer"></span>'+
+      '<input id="chTeach" placeholder="teach a sentence" style="width:190px"><button id="chTeachB">TEACH</button><button id="chClear">CLEAR</button></div>'+
+      '<div class="console" id="chLog" style="flex:1;max-height:none;border-radius:0;border:0"></div>'+
+      '<div class="edbar"><input id="chIn" style="flex:1" placeholder="message…"><button id="chSend">SEND ⏎</button></div></div>';
+  },function(b){
+    function render(){var l=b.querySelector('#chLog');
+      l.innerHTML=HIST.map(function(m){return '<div class="bubble '+(m.who==='me'?'me':'ai')+'"><b>'+m.who+'</b><br>'+esc(m.text)+'</div>';}).join('')||'<div class="tip">no messages yet — teach it, then ask.</div>';
+      l.scrollTop=l.scrollHeight;}
+    function send(){var v=b.querySelector('#chIn').value;if(!v.trim())return;
+      HIST.push({who:'me',text:v});HIST.push({who:'ai',text:reply(v)});b.querySelector('#chIn').value='';render();
+      Bus.emit('chat:message',{text:v});sLog('chat message','CHAT');}
+    b.querySelector('#chSend').onclick=send;
+    b.querySelector('#chIn').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
+    b.querySelector('#chTeachB').onclick=function(){var n=teach(b.querySelector('#chTeach').value);b.querySelector('#chTeach').value='';
+      HIST.push({who:'ai',text:'learned '+n+' tokens.'});render();};
+    b.querySelector('#chClear').onclick=function(){HIST=[];render();};
+    teach('aether language os apk llm convolution quantum photonic browser studio');render();
+  },true);
+}
+
+/* =========================================================
+   APP: System / VHW (live virtual hardware telemetry)
+   ========================================================= */
+function fmt(v){
+  if(v===null||v===undefined)return '—';
+  if(typeof v==='number')return v>=1000?Math.round(v).toLocaleString():(+v.toFixed(2)).toString();
+  if(typeof v==='object')return JSON.stringify(v).slice(0,40);
+  return String(v);
+}
+function deviceCard(name,val,unit,meter,key){
+  return '<div class="dev'+(key?' live':'')+'"><div class="dn"><span>'+esc(name)+'</span>'+(key?'<span>●</span>':'')+'</div>'+
+    '<div class="dv">'+esc(fmt(val))+'</div><div class="du">'+esc(unit||'')+'</div>'+
+    (meter!==undefined?'<div class="meter"><i style="width:'+Math.max(0,Math.min(100,meter))+'%"></i></div>':'')+'</div>';
+}
+function appSys(){
+  openWin('sys','System / Virtual Hardware',760,560,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Host telemetry</h3><div class="devgrid" id="sHost"></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Virtual hardware · vhw_all_stat()</h3><div class="devgrid" id="sDev"></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Device actions (real builtins)</h3>'+
+      '<div class="row" id="sActions">'+
+      '<button data-a="vhw_gpu_compute(256)">GPU compute</button>'+
+      '<button data-a="vhw_tpu_attend(2048)">TPU attend</button>'+
+      '<button data-a="vhw_qpu_apply(\'H\',3)">QPU gate</button>'+
+      '<button data-a="vhw_lpu_transmit(1550,2)">LPU transmit</button>'+
+      '<button data-a="vhw_lightnet_route(\'A\',\'B\',2048)">LightNet route</button>'+
+      '<button data-a="vhw_neural_forward([0.2,0.8])">Neural forward</button>'+
+      '<button data-a="vhw_security_encrypt(\'aether\')">Security encrypt</button>'+
+      '<button data-a="vhw_pixel_encode(\'hello\')">Pixel encode</button>'+
+      '<button data-a="vhw_boot_step()">Boot step</button>'+
+      '<button data-a="vhw_profiler_sample()">Profiler sample</button>'+
+      '<button data-a="vhw_guardian_stat()">Guardian check</button>'+
+      '<button data-a="vhw_ctx_append(\'os-event\')">Context append</button></div>'+
+      '<div class="tip" id="sActOut">Click a device action to exercise the real VHW builtin.</div></div>'+
+      '<div class="panel"><h3>Processes</h3><div id="sProcs"></div></div>';
+  },function(b,o){
+    function render(){
+      var v=SYS.vhw||{};
+      var h=b.querySelector('#sHost');
+      if(h)h.innerHTML=deviceCard('CPU load',SYS.cpu.load.toFixed(0)+'%',SYS.cpu.temp.toFixed(0)+'°C',SYS.cpu.load,'cpu')+
+        deviceCard('Memory',SYS.ram.used.toFixed(2),'GB / '+SYS.ram.total.toFixed(2)+' GB',SYS.ram.used/Math.max(.01,SYS.ram.total)*100)+
+        deviceCard('Network',SYS.net.connected?SYS.net.ssid:'offline',SYS.net.connected?SYS.net.signal+'% · '+SYS.net.rtt+'ms RTT':'no link',SYS.net.signal)+
+        deviceCard('Processes',SYS.procs.length,'running tasks')+
+        deviceCard('LightNet',v.lightnet?fmt(v.lightnet.packets):'—','packets · '+(v.lightnet?fmt(v.lightnet.latency):'—')+' ms')+
+        deviceCard('Battery',SYS.battery?SYS.battery.level.toFixed(0)+'%':'—',SYS.battery?(SYS.battery.charging?'charging':'discharging'):'unavailable',SYS.battery?SYS.battery.level:undefined)+
+        deviceCard('Storage',SYS.storage?SYS.storage.used.toFixed(2):'—',SYS.storage?'GB / '+SYS.storage.total.toFixed(2)+' GB':'unavailable',SYS.storage?SYS.storage.used/Math.max(.01,SYS.storage.total)*100:undefined);
+      var d=b.querySelector('#sDev');
+      if(d)d.innerHTML=Object.keys(v).map(function(k){
+        var x=v[k],val=(x&&typeof x==='object')?(x.fabricOps!==undefined?x.fabricOps:(x.contextTokens!==undefined?x.contextTokens:(x.packets!==undefined?x.packets:(x.used!==undefined?x.used:(x.throughput!==undefined?x.throughput:(x.queue!==undefined?x.queue:JSON.stringify(x).length)))))):x;
+        return deviceCard(k.toUpperCase(),val,typeof x==='object'?Object.keys(x).slice(0,3).join(' · '):'unit',Math.min(100,Math.abs(Number(val)||0)%100),true);
+      }).join('');
+      var pc=b.querySelector('#sProcs');
+      if(pc)pc.innerHTML=SYS.procs.length?SYS.procs.map(function(p){return '<div class="kv"><span>'+esc(p.name)+'</span><b>'+p.cpu.toFixed(0)+'% · '+p.mem.toFixed(0)+' MB</b></div>';}).join(''):'<div class="tip">no processes registered</div>';
+    }
+    Array.prototype.forEach.call(b.querySelectorAll('#sActions button'),function(btn){
+      btn.onclick=function(){var code=btn.getAttribute('data-a');
+        try{var r=q(code);b.querySelector('#sActOut').textContent=code+' → '+JSON.stringify(r.ok?r.result:r.error);sLog('VHW '+code,'VHW');render();}
+        catch(e){b.querySelector('#sActOut').textContent='ERROR: '+e.message;}};
+    });
+    var h=function(){render();};Bus.on('system:tick',h);o.onClose=function(){Bus.off('system:tick',h);};
+    SYS.procs=[{name:'AetherOS Shell',cpu:12,mem:32},{name:'VHW Fabric',cpu:8,mem:18},{name:'KÆ Runtime',cpu:5,mem:24}];
+    render();
+  });
+}
+
+/* =========================================================
+   APP: Network manager
+   ========================================================= */
+var WIFI=[{ssid:'Æther-Link',sec:'WPA3',sig:92},{ssid:'Campus-5G',sec:'WPA2',sig:74},
+  {ssid:'Mesh-Core',sec:'WPA3',sig:66},{ssid:'Lab-Net',sec:'WPA2',sig:48},{ssid:'Guest-Open',sec:'open',sig:35}];
+function appNetwork(){
+  openWin('network','Network Manager',520,500,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Interface</h3><div id="nIface"></div>'+
+      '<div class="row"><button id="nScan">⟳ SCAN</button><button id="nDisc">DISCONNECT</button><button id="nRoute">LIGHTNET ROUTE</button><button id="nScrape">VHW SCRAPE</button></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Available networks</h3><div id="nList"></div></div>'+
+      '<div class="panel"><h3>Traffic</h3><canvas class="viz" id="nChart" width="480" height="90"></canvas><div id="nStat" class="tip"></div></div>';
+  },function(b,o){
+    var hist=[];
+    function render(){
+      var f=b.querySelector('#nIface');
+      if(f)f.innerHTML='<div class="kv"><span>status</span><b>'+(SYS.net.connected?'connected':'offline')+'</b></div>'+
+        '<div class="kv"><span>network</span><b>'+esc(SYS.net.ssid)+'</b></div>'+
+        '<div class="kv"><span>signal / RTT</span><b>'+SYS.net.signal+'% · '+SYS.net.rtt+'ms</b></div>'+
+        '<div class="kv"><span>transferred</span><b>'+SYS.net.transfer+' units</b></div>'+
+        '<div class="kv"><span>lightnet packets</span><b>'+SYS.net.packets+'</b></div>';
+      var l=b.querySelector('#nList');
+      if(l)l.innerHTML=WIFI.map(function(w){return '<div class="netrow'+(SYS.net.connected&&SYS.net.ssid===w.ssid?' on':'')+'" data-s="'+w.ssid+'">'+
+        '<span class="si">📶</span><div class="meta"><div class="nm">'+w.ssid+'</div><div class="sub">signal '+w.sig+'% · <span class="lock">'+w.sec+'</span></div></div>'+
+        '<button data-c="'+w.ssid+'">'+(SYS.net.ssid===w.ssid?'connected':'connect')+'</button></div>';}).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('#nList [data-c]'),function(btn){btn.onclick=function(e){
+        e.stopPropagation();SYS.net.connected=true;SYS.net.ssid=btn.getAttribute('data-c');
+        sLog('network connected: '+SYS.net.ssid,'NET');toast('connected to '+SYS.net.ssid);
+        Bus.emit('network:connected',{ssid:SYS.net.ssid});notify('Network','connected to '+SYS.net.ssid);render();};});
+      hist.push(SYS.net.signal);if(hist.length>60)hist.shift();
+      var cv=b.querySelector('#nChart');if(cv){var g=cv.getContext('2d'),w=cv.width,h=cv.height;
+        g.clearRect(0,0,w,h);g.strokeStyle='rgba(56,232,200,.85)';g.lineWidth=2;g.beginPath();
+        hist.forEach(function(v,i){var x=i/(hist.length-1||1)*w,y=h-4-(v/100)*(h-10);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
+      var st=b.querySelector('#nStat');if(st)st.textContent='offline-first · no external requests · simulated radio + real LightNet/VHW counters';
+    }
+    b.querySelector('#nScan').onclick=function(){WIFI.forEach(function(w){w.sig=Math.max(20,Math.min(99,w.sig+Math.round(Math.random()*16-8)));});
+      try{q('vhw_net_scrape(["aether://mesh","aether://kernel"],2)');}catch(e){}
+      sLog('network scan complete','NET');render();};
+    b.querySelector('#nDisc').onclick=function(){SYS.net.connected=false;SYS.net.ssid='offline';sLog('network disconnected','NET');render();};
+    b.querySelector('#nRoute').onclick=function(){var r=q('vhw_lightnet_route("os:network","os:studio",4096)');
+      b.querySelector('#nStat').textContent='route → '+JSON.stringify(r.ok?r.result:r.error);render();};
+    b.querySelector('#nScrape').onclick=function(){var r=q('vhw_net_scrape(["aether://docs"],3)');
+      b.querySelector('#nStat').textContent='scrape → '+JSON.stringify(r.ok?r.result:r.error);render();};
+    var h=function(){render();};Bus.on('system:tick',h);o.onClose=function(){Bus.off('system:tick',h);};
+    render();
+  });
+}
+
+/* =========================================================
+   APP: Bluetooth
+   ========================================================= */
+function appBluetooth(){
+  function seedBT(){return [{id:'Æ-Buds',type:'audio',rssi:-42,paired:true},{id:'Key-Logic',type:'hid',rssi:-58,paired:false},
+    {id:'Sensor-01',type:'sensor',rssi:-67,paired:false},{id:'Display-Link',type:'display',rssi:-74,paired:false}];}
+  if(!SYS.bt.devices.length)SYS.bt.devices=seedBT();
+  openWin('bluetooth','Bluetooth',480,420,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Nearby devices</h3><div id="bList"></div>'+
+      '<div class="row"><button id="bScan">⟳ SCAN</button><button id="bReal">REAL DEVICE</button><button id="bOff">TURN OFF</button></div></div>'+
+      '<div class="tip">Offline simulation — no Web Bluetooth permission required.</div>';
+  },function(b,o){
+    function render(){var l=b.querySelector('#bList');if(!l)return;
+      l.innerHTML=SYS.bt.devices.map(function(d,i){return '<div class="netrow" data-i="'+i+'"><span class="si">🔷</span>'+
+        '<div class="meta"><div class="nm">'+esc(d.id)+'</div><div class="sub">'+d.type+' · '+d.rssi+' dBm</div></div>'+
+        '<button data-p="'+i+'">'+(d.paired?'paired':'pair')+'</button></div>';}).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('#bList [data-p]'),function(btn){btn.onclick=function(){
+        var d=SYS.bt.devices[+btn.getAttribute('data-p')];d.paired=!d.paired;sLog('bluetooth '+(d.paired?'paired ':'unpaired ')+d.id,'BT');render();};});
+    }
+    b.querySelector('#bScan').onclick=function(){SYS.bt.devices=seedBT().map(function(d){d.rssi+=Math.round(Math.random()*10-5);return d;});
+      sLog('bluetooth scan: '+SYS.bt.devices.length+' devices','BT');render();};
+    b.querySelector('#bReal').onclick=async function(){
+      if(!(navigator.bluetooth&&navigator.bluetooth.requestDevice)){toast('Web Bluetooth unavailable — simulation only');return;}
+      try{
+        var dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true});
+        SYS.bt.devices.unshift({id:dev.name||'BT device',type:'real',rssi:-50,paired:false,real:true});
+        sLog('real bluetooth device: '+(dev.id||dev.name),'BT');render();toast('found '+(dev.name||'device'));
+      }catch(e){toast('bluetooth request cancelled');}
+    };
+    b.querySelector('#bOff').onclick=function(){SYS.bt.devices=[];render();};
+    var h=function(){render();};Bus.on('system:tick',h);o.onClose=function(){Bus.off('system:tick',h);};
+    render();
+  });
+}
+
+/* =========================================================
+   APP: Automation (triggers + actions + EventBus)
+   ========================================================= */
+function appAutomation(){
+  openWin('automation','Automation Engine',600,500,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>Rules</h3>'+
+      '<div class="row"><input id="auName" placeholder="rule name" style="width:150px">'+
+      '<select id="auWhen"><option value="tick">on tick</option><option value="cpu-high">CPU high</option><option value="net-on">network up</option>'+
+      '<option value="event:network:connected">event: network connected</option><option value="event:conv:done">event: conv complete</option>'+
+      '<option value="event:apk:built">event: APK built</option><option value="event:chat:message">event: chat message</option></select>'+
+      '<select id="auAction"><option value="log">write log</option><option value="notify">notify</option><option value="vhw">VHW compute</option></select>'+
+      '<button id="auAdd">ADD RULE</button></div><div id="auRules" style="margin-top:8px"></div></div>'+
+      '<div class="panel"><h3>EventBus log</h3><div class="console" id="auLog" style="max-height:210px"></div>'+
+      '<div class="row"><button id="auClear">CLEAR</button></div></div>';
+  },function(b,o){
+    function renderRules(){var c=b.querySelector('#auRules');if(!c)return;
+      c.innerHTML=SYS.rules.length?SYS.rules.map(function(r,i){return '<div class="rule">'+
+        '<input type="checkbox" data-i="'+i+'"'+(r.enabled?' checked':'')+'>'+
+        '<span class="'+(r.enabled?'on':'off')+'">'+esc(r.name)+'</span><span class="sub">when '+r.when+' → '+r.action+'</span>'+
+        '<span class="spacer"></span><button data-run="'+i+'">RUN</button><button data-del="'+i+'">×</button></div>';}).join(''):'<div class="tip">no rules — add one above</div>';
+      Array.prototype.forEach.call(b.querySelectorAll('#auRules [type=checkbox]'),function(cb){cb.onchange=function(){SYS.rules[+cb.getAttribute('data-i')].enabled=cb.checked;saveRules();renderRules();};});
+      Array.prototype.forEach.call(b.querySelectorAll('#auRules [data-run]'),function(btn){btn.onclick=function(){var r=SYS.rules[+btn.getAttribute('data-run')];
+        sLog('manual rule: '+r.name,'AUTO');if(r.action==='notify')toast('Automation: '+r.name);renderLog();};});
+      Array.prototype.forEach.call(b.querySelectorAll('#auRules [data-del]'),function(btn){btn.onclick=function(){SYS.rules.splice(+btn.getAttribute('data-del'),1);saveRules();renderRules();};});
+    }
+    function renderLog(){var l=b.querySelector('#auLog');if(l)l.innerHTML=SYS.logs.slice(-80).map(function(x){
+      return '<div class="logline"><span class="ts">'+new Date(x.t).toTimeString().slice(0,8)+'</span>['+x.l+'] '+esc(x.m)+'</div>';}).join('');}
+    b.querySelector('#auAdd').onclick=function(){var n=b.querySelector('#auName').value||'rule '+(SYS.rules.length+1);
+      SYS.rules.push({name:n,when:b.querySelector('#auWhen').value,action:b.querySelector('#auAction').value,enabled:true});
+      b.querySelector('#auName').value='';saveRules();renderRules();sLog('rule added: '+n,'AUTO');};
+    b.querySelector('#auClear').onclick=function(){SYS.logs=[];renderLog();};
+    var h=function(p){if(p&&p.msg)renderLog();};Bus.on('system:log',h);o.onClose=function(){Bus.off('system:log',h);};
+    renderRules();renderLog();
+  });
+}
+
+/* =========================================================
+   APP: Editor (HyperFS code/text editor)
+   ========================================================= */
+function openEditorFile(path){var o=launch('editor');setTimeout(function(){var w=WM.wins['editor'];if(w){var s=w.body.querySelector('#edFile');if(s){s.value=path;var ev=document.createEvent?document.createEvent('HTMLEvents'):null;if(ev){ev.initEvent('change',false,true);s.dispatchEvent(ev);}}}},120);return o;}
+function appEditor(){
+  openWin('editor','Editor',640,460,function(){
+    return '<div class="edwrap"><div class="edbar"><select id="edFile"><option value="">— new file —</option>'+
+      VFS.list().map(function(p){return '<option value="'+esc(p)+'">'+esc(p)+'</option>';}).join('')+'</select>'+
+      '<button id="edOpen">OPEN</button><button id="edSave">SAVE</button><button id="edRun">RUN</button>'+
+      '<button id="edNew">NEW</button><span class="spacer"></span><span class="tip" id="edStat">0 lines</span></div>'+
+      '<textarea class="edarea" id="edArea" spellcheck="false"></textarea>'+
+      '<div class="console" id="edOut" style="max-height:90px;margin:0;border-radius:0;border-left:0;border-right:0;border-bottom:0"></div></div>';
+  },function(b){
+    var area=b.querySelector('#edArea'),out=b.querySelector('#edOut');
+    function stat(){b.querySelector('#edStat').textContent=area.value.split('\n').length+' lines · '+area.value.length+' chars';}
+    function open(){var p=b.querySelector('#edFile').value;area.value=(p?VFS.read(p):'')||'';stat();out.textContent=p?'opened '+p:'new buffer';}
+    b.querySelector('#edOpen').onclick=open;
+    b.querySelector('#edFile').onchange=open;
+    b.querySelector('#edSave').onclick=function(){var p=b.querySelector('#edFile').value;
+      if(!p){p='/untitled-'+(Object.keys(VFS.files).length+1)+'.ae';var op=document.createElement('option');op.value=p;op.textContent=p;b.querySelector('#edFile').appendChild(op);b.querySelector('#edFile').value=p;}
+      VFS.write(p,area.value);out.textContent='saved '+p;sLog('file saved: '+p,'VFS');toast('saved');};
+    b.querySelector('#edNew').onclick=function(){b.querySelector('#edFile').value='';area.value='';stat();out.textContent='new buffer';};
+    b.querySelector('#edRun').onclick=function(){try{var r=q(area.value);
+      out.textContent=((r.output||[]).join('\n')||'')+(r.result!==undefined?'\n'+String(r.result):'')+(r.ok?'':'\nERROR: '+r.error);}
+      catch(e){out.textContent='ERROR: '+e.message;}};
+    area.addEventListener('input',stat);
+    open();
+  },true);
+}
+
+/* =========================================================
+   APP: Notes
+   ========================================================= */
+function appNotes(){
+  openWin('notes','Notes',420,320,function(){
+    return '<div class="edwrap"><div class="edbar"><span class="tip">saved to HyperFS · /notes/welcome.txt</span><span class="spacer"></span><button id="noClear">CLEAR</button></div>'+
+      '<textarea class="edarea" id="noArea">'+(VFS.read('/notes/welcome.txt')||'')+'</textarea></div>';
+  },function(b){var a=b.querySelector('#noArea');
+    a.addEventListener('input',function(){VFS.write('/notes/welcome.txt',a.value);});
+    b.querySelector('#noClear').onclick=function(){a.value='';VFS.write('/notes/welcome.txt','');};},true);
+}
+
+/* =========================================================
+   APP: Files / APK / Settings
+   ========================================================= */
+function appFiles(){
+  openWin('files','HyperFS Files',600,460,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>HyperFS · local, persistent</h3>'+
+      '<div class="row"><input id="fName" placeholder="/notes/new.txt" style="flex:1"><button id="fNew">NEW FILE</button><button id="fRefresh">REFRESH</button><button id="fMount">MOUNT FOLDER</button></div>'+
+      '<div class="tip">Click a file to open it in Editor. Changes persist in localStorage.</div></div>'+
+      '<div class="console" id="fList" style="max-height:none"></div>';
+  },function(b,o){
+    function render(){var c=b.querySelector('#fList');if(!c)return;
+      c.innerHTML=VFS.list().map(function(p){var v=VFS.read(p)||'';
+        return '<div class="vfsrow" data-p="'+esc(p)+'"><span>📄</span><span style="flex:1">'+esc(p)+'</span>'+
+          '<span class="tip">'+v.length+' B</span><button data-d="'+esc(p)+'" title="Delete">×</button></div>';}).join('');
+      Array.prototype.forEach.call(b.querySelectorAll('#fList [data-p]'),function(row){
+        row.onclick=function(e){if(e.target&&e.target.getAttribute('data-d'))return;openEditorFile(row.getAttribute('data-p'));};});
+      Array.prototype.forEach.call(b.querySelectorAll('#fList [data-d]'),function(btn){
+        btn.onclick=function(e){e.stopPropagation();var p=btn.getAttribute('data-d');VFS.remove(p);sLog('file deleted: '+p,'VFS');render();};});
+    }
+    b.querySelector('#fNew').onclick=function(){var p=b.querySelector('#fName').value||'/notes/new.txt';
+      VFS.write(p,'# '+p+'\n');b.querySelector('#fName').value='';sLog('file created: '+p,'VFS');render();};
+    b.querySelector('#fRefresh').onclick=render;
+    b.querySelector('#fMount').onclick=async function(){
+      if(!window.showDirectoryPicker){toast('folder mount unavailable in this build');return;}
+      try{
+        var dir=await window.showDirectoryPicker({mode:'readwrite'}),n=0;
+        for await(var entry of dir.values()){
+          if(entry.kind!=='file'||!entry.name.endsWith('.ae'))continue;
+          var txt=await(await entry.getFile()).text();VFS.write('/mounted/'+entry.name,txt);n++;
+        }
+        sLog('mounted '+n+' .ae files','VFS');toast(n+' files mounted');render();
+      }catch(e){toast('mount cancelled');}
+    };
+    var h=function(){render();};Bus.on('vfs:change',h);o.onClose=function(){Bus.off('vfs:change',h);};
+    render();
+  });
+}
+function appAPK(){
+  var TPL={
+    starter:'fn add(a, b) -> a + b\nfn fact(n) -> n <= 1 ? 1 : n * fact(n - 1)\nfn sq(x) -> x * x',
+    fibonacci:'fn fib(n) -> n < 2 ? n : fib(n - 1) + fib(n - 2)\nfn fibList(n)\n  mut out = []\n  mut i = 0\n  while i < n\n    push(out, fib(i))\n    i += 1\n  return out',
+    signal:'fn convolve1(sig, k)\n  let half = floor(len(k) / 2)\n  mut out = []\n  mut i = 0\n  while i < len(sig)\n    mut acc = 0\n    mut j = 0\n    while j < len(k)\n      let idx = i + j - half\n      mut v = 0\n      if idx >= 0 && idx < len(sig)\n        v = get(sig, idx)\n      acc = acc + v * get(k, j)\n      j += 1\n    push(out, acc)\n    i += 1\n  return out',
+    modern:'fn clamp(v, lo, hi) -> v < lo ? lo : (v > hi ? hi : v)\nfn lerp(a, b, t) -> a + (b - a) * t\nfn title(s) -> titleCase(s)\nfn hash(s) -> fnv1a(s)'
+  };
+  openWin('apk','APK / WASM Builder',900,640,function(){
+    return '<div class="apkwrap">'+
+      '<div class="apkbar"><button class="apkTab on" data-t="src">1 SOURCE</button>'+
+      '<button class="apkTab" data-t="build">2 BUILD</button>'+
+      '<button class="apkTab" data-t="art">3 ARTIFACTS</button>'+
+      '<button class="apkTab" data-t="log">4 LOG</button><span class="spacer"></span>'+
+      '<span class="chip" id="aState">idle</span></div>'+
+      '<div class="apkpage on" id="pgSrc">'+
+        '<div class="panel" style="margin:0 0 9px"><h3>Source</h3>'+
+        '<div class="row"><select id="aTpl"><option value="starter">starter · add/fact/sq</option>'+
+        '<option value="fibonacci">fibonacci + list</option><option value="signal">1D convolution</option>'+
+        '<option value="modern">v1.1 stdlib</option></select>'+
+        '<button id="aLoad">LOAD TEMPLATE</button><button id="aCopy">COPY</button><button id="aClear">CLEAR</button></div>'+
+        '<textarea class="apkedit" id="aSrc" spellcheck="false"></textarea>'+
+        '<div class="row"><span class="tip" id="aStats">0 lines · 0 chars</span><span class="spacer"></span>'+
+        '<button class="on" id="aBuild">⚙ COMPILE → BUILD</button></div></div>'+
+        '<div class="tip">Window controls: _ minimize · ◧/◨ snap · □ maximize · × close · Ctrl+W / Ctrl+M / Ctrl+↑ · right-click desktop for menu.</div>'+
+      '</div>'+
+      '<div class="apkpage" id="pgBuild">'+
+        '<div class="panel" style="margin:0 0 9px"><h3>Package metadata</h3>'+
+        '<div class="row"><label>app <input id="aApp" value="AetherApp" style="width:130px"></label>'+
+        '<label>package <input id="aPkg" value="ae.aether.app" style="width:160px"></label>'+
+        '<label>version <input id="aVer" value="1.0.0" style="width:80px"></label></div></div>'+
+        '<div class="panel" style="margin:0 0 9px"><h3>Pipeline</h3><div id="aStages"></div>'+
+        '<div class="prog"><i id="aProgBar"></i></div><div class="row"><button id="aBuild2">▶ RUN PIPELINE</button>'+
+        '<button id="aToLog">VIEW LOG</button></div></div>'+
+      '</div>'+
+      '<div class="apkpage" id="pgArt">'+
+        '<div class="tip" style="margin-bottom:8px">Real artifacts generated locally. Download and wrap with an Android SDK to ship an APK (external toolchain intentionally excluded from this zero-dependency build).</div>'+
+        '<div id="aArts"><div class="tip">No build yet — run the pipeline first.</div></div>'+
+      '</div>'+
+      '<div class="apkpage" id="pgLog">'+
+        '<div class="row" style="margin-bottom:7px"><button id="aLogClear">CLEAR LOG</button></div>'+
+        '<div class="console" id="aLog" style="max-height:none;height:100%">ready</div>'+
+      '</div></div></div>';
+  },function(b,o){
+    var libOK=false,logLines=[],building=false;
+    function log(m){logLines.push(m);var el=b.querySelector('#aLog');if(el){el.textContent=logLines.map(function(x){return x;}).join('\n');el.scrollTop=el.scrollHeight;}}
+    function ts(){var d=new Date();return d.toTimeString().slice(0,8);}
+    function say(m){log('['+ts()+'] '+m);}
+    function state(s){var e=b.querySelector('#aState');if(e)e.textContent=s;}
+    function stats(){var v=b.querySelector('#aSrc').value||'',s=b.querySelector('#aStats');
+      if(s)s.textContent=v.split('\n').length+' lines · '+v.length+' chars · '+(v.match(/fn\s/g)||[]).length+' functions';}
+    var STAGES=['SOURCE validated','COMPILER loaded','WASM compiled','WASM instantiated','MANIFEST generated','SHELL generated','BUILD NOTES written'];
+    function renderStages(states){var c=b.querySelector('#aStages');if(!c)return;
+      c.innerHTML=STAGES.map(function(n,i){var s=(states&&states[i])||{c:'',t:''};
+        return '<div class="stage '+(s.c||'')+'"><span class="st">'+(s.c==='ok'?'✓':s.c==='err'?'×':s.c==='run'?'◌':'·')+
+          '</span><span class="nm">'+(i+1)+'. '+n+'</span><span class="ms">'+esc(s.t||'')+'</span></div>';}).join('');}
+    function tab(n){
+      Array.prototype.forEach.call(b.querySelectorAll('.apkTab'),function(t){t.classList.toggle('on',t.getAttribute('data-t')===n);});
+      ['src','build','art','log'].forEach(function(k){var p=b.querySelector('#pg'+k.charAt(0).toUpperCase()+k.slice(1));if(p)p.classList.toggle('on',k===n);});
+    }
+    Array.prototype.forEach.call(b.querySelectorAll('.apkTab'),function(t){t.onclick=function(){tab(t.getAttribute('data-t'));};});
+    b.querySelector('#aTpl').onchange=function(){};
+    b.querySelector('#aLoad').onclick=function(){b.querySelector('#aSrc').value=TPL[b.querySelector('#aTpl').value]||TPL.starter;stats();say('template loaded');};
+    b.querySelector('#aClear').onclick=function(){b.querySelector('#aSrc').value='';stats();say('source cleared');};
+    b.querySelector('#aCopy').onclick=function(){var v=b.querySelector('#aSrc').value;
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){toast('source copied');},function(){toast('clipboard unavailable');});
+      else toast('clipboard unavailable');};
+    b.querySelector('#aSrc').addEventListener('input',stats);
+    b.querySelector('#aBuild').onclick=function(){tab('build');};
+    b.querySelector('#aBuild2').onclick=function(){build();};
+    b.querySelector('#aToLog').onclick=function(){tab('log');};
+    b.querySelector('#aLogClear').onclick=function(){logLines=[];b.querySelector('#aLog').textContent='';};
+    b.querySelector('#aSrc').value=TPL.starter;stats();renderStages();say('APK Builder ready');
+
+    function download(name,content,mime){
+      var blob=content instanceof Blob?content:new Blob([content],{type:mime||'text/plain'});
+      var url=URL.createObjectURL(blob);o.urls.push(url);
+      var btn=document.createElement('button');btn.textContent='↓ '+name;
+      btn.onclick=function(){var a=document.createElement('a');a.href=url;a.download=name;a.click();};
+      return btn;
+    }
+    function artifact(ic,name,size,btn){
+      var d=document.createElement('div');d.className='art';
+      d.innerHTML='<div class="ic">'+ic+'</div><div class="meta"><div class="nm">'+esc(name)+'</div><div class="sz">'+esc(size)+'</div></div>';
+      d.appendChild(btn);return d;
+    }
+    function manifest(app,pkg,ver){return '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="'+pkg+'" android:versionCode="1" android:versionName="'+ver+'">\n    <uses-permission android:name="android.permission.INTERNET" />\n    <application android:label="'+app+'" android:theme="@android:style/Theme.Material.NoActionBar">\n        <activity android:name=".MainActivity" android:exported="true">\n            <intent-filter><action android:name="android.intent.action.MAIN" />'+
+        '<category android:name="android.intent.category.LAUNCHER" /></intent-filter>\n        </activity>\n    </application>\n</manifest>\n';}
+    function shell(app){return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(app)+' — Aether APK</title></head><body style="font-family:system-ui;background:#0f1117;color:#e8e8ee;padding:16px"><h1>Æ '+esc(app)+'</h1><pre id="o">loading…</pre><script>WebAssembly.instantiateStreaming(fetch("app.wasm")).then(r=>document.getElementById("o").textContent="exports: "+Object.keys(r.instance.exports).join(", ")).catch(e=>document.getElementById("o").textContent="serve over http: "+e);<\/script></body></html>';}
+    function notes(app,src){return 'Aether APK build — '+app+'\n1. Logic: '+src.split('\n').length+' lines of Aether → app.wasm (self-hosting compiler)\n2. Preview: serve this folder over http and open index.html\n3. Ship: wrap index.html + app.wasm with Capacitor/Cordova or an Android WebView using AndroidManifest.xml.\n';}
+
+    async function build(){
+      if(building){toast('build already running');return;}
+      building=true;state('building');say('pipeline started');
+      var st=[],set=function(i,c,t){st[i]={c:c,t:t};renderStages(st);};
+      var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms);});};
+      try{
+        var src=b.querySelector('#aSrc').value||'';
+        if(!src.trim())throw new Error('source is empty');
+        set(0,'ok',src.split('\n').length+' lines');say('source validated');
+        await sleep(60);
+        if(!libOK){set(1,'run','loading…');var l=q(LIBRARY_AE);if(!l.ok)throw new Error(l.error);libOK=true;}
+        set(1,'ok','cached');say('self-hosting compiler ready');await sleep(60);
+        set(2,'run','compiling…');
+        var r=q('wasmCompile('+JSON.stringify(src)+')');
+        if(!r.ok||!r.result||r.result.length<3)throw new Error((r&&r.error)||'unexpected compiler result');
+        var b64=r.result[2],bin=atob(b64),bytes=new Uint8Array(bin.length);
+        for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+        set(2,'ok',bytes.length+' B');say('WASM compiled: '+bytes.length+' bytes');await sleep(60);
+        set(3,'run','instantiating…');
+        var mod=await WebAssembly.compile(bytes),inst=await WebAssembly.instantiate(mod);
+        var ex=Object.keys(inst.exports);
+        set(3,'ok',ex.length+' exports');say('exports: '+ex.join(', '));await sleep(60);
+        var app=b.querySelector('#aApp').value||'AetherApp',pkg=b.querySelector('#aPkg').value||'ae.aether.app',ver=b.querySelector('#aVer').value||'1.0.0';
+        set(4,'ok','manifest.xml');set(5,'ok','index.html');set(6,'ok','BUILD-NOTES.txt');
+        say('package '+pkg+' · '+app+' v'+ver);
+        var wasmBlob=new Blob([bytes],{type:'application/wasm'});
+        var arts=b.querySelector('#aArts');arts.innerHTML='';
+        arts.appendChild(artifact('⬡','app.wasm',bytes.length+' bytes · real WebAssembly',download('app.wasm',wasmBlob,'application/wasm')));
+        arts.appendChild(artifact('📄','AndroidManifest.xml',pkg+' · v'+ver,download('AndroidManifest.xml',manifest(app,pkg,ver),'application/xml')));
+        arts.appendChild(artifact('🌐','index.html','WebView shell',download('index.html',shell(app),'text/html')));
+        arts.appendChild(artifact('📝','BUILD-NOTES.txt','wrap instructions',download('BUILD-NOTES.txt',notes(app,src),'text/plain')));
+        var p=b.querySelector('#aProgBar');if(p)p.style.width='100%';
+        state('✓ built');say('pipeline complete');toast('APK artifacts ready');
+        Bus.emit('apk:built',{bytes:bytes.length,exports:ex});notify('APK','built '+bytes.length+' B');
+        tab('art');
+      }catch(e){
+        say('ERROR: '+(e&&e.message||e));state('failed');
+        for(var j=0;j<STAGES.length;j++)if(!st[j]||!st[j].c)st[j]={c:'err',t:'skipped'};
+        renderStages(st);toast('build failed');tab('log');
+      }finally{building=false;}
+    }
+  },true);
+}
+function appSettings(){
+  openWin('settings','Settings',600,520,function(){
+    return '<div class="panel" style="margin:0 0 9px"><h3>System</h3>'+
+      '<div class="kv"><span>OS</span><b>ÆtherOS Next v'+VERSION+'</b></div>'+
+      '<div class="kv"><span>language engine</span><b>'+(typeof AetherLang)+' · v'+VERSION+'</b></div>'+
+      '<div class="kv"><span>VHW devices</span><b>'+Object.keys(SYS.vhw||{}).length+'</b></div>'+
+      '<div class="kv"><span>network</span><b>'+esc(SYS.net.ssid)+'</b></div>'+
+      '<div class="kv"><span>Bluetooth devices</span><b>'+SYS.bt.devices.length+'</b></div>'+
+      '<div class="kv"><span>convolution engine</span><b>'+(ENGINE_LOADED?'loaded':'on-demand')+'</b></div>'+
+      '<div class="kv"><span>self-test</span><b>'+(ENGINE_TEST?ENGINE_TEST.passed+'/'+ENGINE_TEST.total:'—')+'</b></div>'+
+      '<div class="kv"><span>applications</span><b>'+APPS.length+'</b></div>'+
+      '<div class="kv"><span>HyperFS files</span><b>'+VFS.list().length+'</b></div>'+
+      '<div class="kv"><span>dependencies / network calls</span><b>NONE / DISABLED</b></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Quick open</h3><div class="row">'+
+      '<button id="setSys">◔ VHW System</button><button id="setNet">📡 Network</button>'+
+      '<button id="setBt">🔷 Bluetooth</button><button id="setAuto">🤖 Automation</button>'+
+      '<button id="setEditor">📝 Editor</button></div></div>'+
+      '<div class="panel" style="margin:0 0 9px"><h3>Appearance & session</h3><div class="row">'+
+      THEMES.map(function(t){return '<button data-theme="'+t+'">'+t+'</button>';}).join('')+
+      '<button id="setSave">SAVE SESSION</button><button id="setLoad">RESTORE</button></div>'+
+      '<div class="tip">Window layout, theme, network state, rules and files are saved locally.</div></div>'+
+      '<div class="panel"><h3>Installed domains</h3>'+
+      ['Aether Language (lexer/parser/interpreter/WASM compiler)','AetherOS desktop + window manager',
+       'Adaptive Convolution 1D/2D/3D + genetic evolution','Convolutional LLM + EventBus automation',
+       'Virtual Hardware (25 VHW devices)','Network / LightNet / Bluetooth managers',
+       'APK / WASM builder + artifacts','D-Myth Video Editor','Nexus 3D + WebM video',
+       'Quantum / Photonic / Full-stack / HyperFS'].map(function(x){return '<div class="kv"><span>✓ '+x+'</span><b>ready</b></div>';}).join('')+'</div>';
+  },function(b){
+    b.querySelector('#setSys').onclick=function(){launch('sys');};
+    b.querySelector('#setNet').onclick=function(){launch('network');};
+    b.querySelector('#setBt').onclick=function(){launch('bluetooth');};
+    b.querySelector('#setAuto').onclick=function(){launch('automation');};
+    b.querySelector('#setEditor').onclick=function(){launch('editor');};
+    Array.prototype.forEach.call(b.querySelectorAll('[data-theme]'),function(btn){
+      btn.onclick=function(){setTheme(btn.getAttribute('data-theme'));};});
+    b.querySelector('#setSave').onclick=function(){saveSession();notify('Session','saved');};
+    b.querySelector('#setLoad').onclick=function(){notify('Session',loadSession()?'restored':'no saved session');};
+  });
+}
+
+/* ---------- debug hook (harmless; used by verification harness) ---------- */
+window.__AETHER_OS__={VERSION:VERSION,APPS:APPS,WM:WM,launch:launch,loadEngine:loadEngine,
+  engineStatus:function(){return ENGINE_TEST;},engineLoaded:function(){return ENGINE_LOADED;},
+  applySnap:applySnap,clampWin:clampWin,closeWin:closeWin,focusWin:focusWin,toast:toast,
+  Bus:Bus,SYS:SYS,VFS:VFS,WIFI:WIFI,tick:tick,runRules:runRules,
+  toggleStart:toggleStart,filterStart:filterStart,openEditorFile:openEditorFile,
+  setTheme:setTheme,saveSession:saveSession,loadSession:loadSession,notify:notify,renderNotifs:renderNotifs};
+
+/* ---------- boot ---------- */
+(async function(){
+  E('bootmsg').textContent='starting shell…';
+  installModern();
+  E('stLang').textContent='ready';
+  E('stLlm').textContent='0 keys';
+  tick();sLog('AetherOS Next boot','INFO');renderNotifs();
+  var _t=null;try{_t=localStorage.getItem('aether:theme');}catch(e){}if(_t)setTheme(_t,true);
+  setTimeout(function(){E('boot').style.display='none';},420);
+  setTimeout(function(){appSys();},520);
+  setTimeout(function(){appTerminal();},620);
+  setTimeout(function(){loadSession();},950);
+})();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Æ Aether Nexus v1.1 — Chrono-Lattice</title>
+<style>
+:root{
+  --bg:#070910; --panel:rgba(16,20,34,.72); --line:rgba(126,152,255,.18);
+  --ink:#e9edff; --mut:#8f9bc4; --a:#7c6cf0; --b:#38e8c8; --c:#ff7ab6; --d:#ffd166;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:
+    radial-gradient(1100px 700px at 12% -10%,rgba(124,108,240,.20),transparent 60%),
+    radial-gradient(900px 600px at 100% 110%,rgba(56,232,200,.14),transparent 60%),
+    linear-gradient(#070910,#05060c);
+  color:var(--ink);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  display:flex;flex-direction:column;overflow:hidden
+}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;
+  background-image:linear-gradient(rgba(126,152,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(126,152,255,.05) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:radial-gradient(circle at 50% 40%,#000 20%,transparent 85%)}
+header{height:54px;flex:none;display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:rgba(10,13,24,.82);border-bottom:1px solid var(--line);backdrop-filter:blur(14px);z-index:5}
+.logo{font-size:17px;font-weight:700;letter-spacing:.5px;
+  background:linear-gradient(90deg,var(--a),var(--b),var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:10px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:3px 9px}
+.spacer{flex:1}
+.pill{font-size:10px;padding:4px 10px;border-radius:20px;border:1px solid rgba(56,232,200,.35);color:var(--b)}
+button{cursor:pointer;border:1px solid var(--line);background:rgba(124,108,240,.13);color:var(--ink);
+  border-radius:9px;padding:7px 12px;font:inherit;font-size:11px;transition:.18s}
+button:hover{background:rgba(124,108,240,.30);border-color:var(--a);transform:translateY(-1px)}
+button.on{background:linear-gradient(90deg,var(--a),#5b8cff);border-color:transparent;color:#fff}
+button.rec{background:rgba(255,122,182,.16);border-color:rgba(255,122,182,.5);color:#ffb3d4}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,1fr) minmax(360px,1.25fr) minmax(260px,.85fr);gap:10px;padding:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.panel>h2{margin:0;padding:10px 13px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut);
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex:none}
+.panel>h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--b);box-shadow:0 0 12px var(--b)}
+.scroll{overflow:auto;min-height:0;flex:1}
+textarea#code{width:100%;height:38%;flex:none;resize:none;border:0;border-bottom:1px solid var(--line);
+  background:rgba(4,6,13,.72);color:#dbe4ff;padding:12px;font:12px/1.6 ui-monospace,monospace;outline:none;tab-size:2}
+#out{padding:10px 13px;white-space:pre-wrap;word-break:break-word;color:#b9c6f2;font-size:11.5px}
+#out .t{color:var(--d);opacity:.65;margin-right:7px}
+#out .err{color:#ff8fa8}
+.bar{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);flex:none;flex-wrap:wrap}
+.stage{position:relative;flex:1;min-height:0;background:radial-gradient(circle at 50% 45%,rgba(124,108,240,.12),transparent 62%)}
+#gl{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.hud{position:absolute;left:12px;top:10px;font-size:10px;color:var(--mut);pointer-events:none;line-height:1.8}
+.hud b{color:var(--b)}
+.hint{position:absolute;right:12px;bottom:10px;font-size:10px;color:rgba(143,155,196,.6);pointer-events:none}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000;border-radius:0 0 14px 14px}
+.timeline{flex:none;padding:9px 12px;border-top:1px solid var(--line)}
+.timeline label{font-size:10px;color:var(--mut);display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:var(--b);margin-top:4px}
+.card{margin:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(6,9,18,.5)}
+.card h3{margin:0 0 7px;font-size:11px;letter-spacing:1px;color:var(--b);text-transform:uppercase}
+.card p{margin:4px 0;color:#bfc9ee;font-size:11px;word-break:break-word}
+.card input{width:100%;background:#0a0e1a;border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:11px;outline:none}
+.row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:11px;padding:2px 0;color:#aab6e2}
+.kv b{color:var(--c);font-weight:600}
+#boot{position:fixed;inset:0;background:#05060c;z-index:99;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+#boot .ring{width:54px;height:54px;border-radius:50%;border:2px solid rgba(124,108,240,.2);border-top-color:var(--b);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#boot small{color:var(--mut)}
+.glow{text-shadow:0 0 18px currentColor}
+@media(max-width:1100px){main{grid-template-columns:1fr;overflow:auto}.panel{min-height:420px}}
+</style>
+</head>
+<body>
+<div id="boot"><div class="ring"></div><div class="glow" style="color:var(--b)">Æ AETHER NEXUS</div><small id="bootmsg">booting full Aether language runtime…</small></div>
+
+<header>
+  <div class="logo">Æ AETHER NEXUS</div>
+  <div class="tag">v1.1 · CHRONO-LATTICE</div>
+  <div class="tag">FULL LANGUAGE · ZERO DEPS</div>
+  <div class="spacer"></div>
+  <div class="pill" id="pill">● OFFLINE</div>
+  <button id="btnHelp">HELP</button>
+</header>
+
+<main>
+  <!-- LEFT: code + console + timeline -->
+  <section class="panel">
+    <h2><span class="dot"></span> Aether Source / Execution Timeline</h2>
+    <textarea id="code" spellcheck="false"></textarea>
+    <div class="bar">
+      <button id="btnRun" class="on">▶ RUN (Ctrl+Enter)</button>
+      <button id="btnReset">RESET</button>
+      <button id="btnLoadLib">LOAD STDLIB</button>
+    </div>
+    <div id="out" class="scroll"></div>
+    <div class="timeline">
+      <label><span>◀ CHRONO-LATTICE SCRUBBER</span><span id="tlabel">t = 0 / 0</span></label>
+      <input type="range" id="scrub" min="0" max="0" value="0">
+    </div>
+  </section>
+
+  <!-- CENTER: 3D stage + video -->
+  <section class="panel">
+    <h2><span class="dot" style="background:var(--c);box-shadow:0 0 12px var(--c)"></span> Chrono-Lattice · Interactive 3D
+      <span class="spacer"></span>
+      <button data-mode="code" class="on">CODE</button>
+      <button data-mode="quantum">QUANTUM</button>
+      <button data-mode="photonic">PHOTONIC</button>
+      <button data-mode="llm">LLM</button>
+    </h2>
+    <div class="stage" id="stage">
+      <canvas id="gl"></canvas>
+      <video id="video" playsinline controls></video>
+      <div class="hud" id="hud"></div>
+      <div class="hint">drag: rotate · wheel: zoom · click node: inspect</div>
+    </div>
+    <div class="bar">
+      <button id="btnRec" class="rec">● RECORD VIDEO</button>
+      <button id="btnStop" disabled>■ STOP</button>
+      <button id="btnLive" class="on">LIVE 3D</button>
+      <button id="btnReplay">REPLAY</button>
+      <a id="dl" style="text-decoration:none"><button id="btnDl" disabled>↓ SAVE .WEBM</button></a>
+      <span class="tag" id="vstat">no capture yet</span>
+    </div>
+  </section>
+
+  <!-- RIGHT: domain consoles -->
+  <section class="panel">
+    <h2><span class="dot" style="background:var(--d);box-shadow:0 0 12px var(--d)"></span> Domain Consoles</h2>
+    <div class="scroll">
+      <div class="card">
+        <h3>LLM · local memory</h3>
+        <input id="teach" placeholder="teach a sentence…">
+        <div class="row"><button id="btnTeach">TEACH</button><button id="btnAsk">ASK</button></div>
+        <p id="llmout">LLM idle — teach it something.</p>
+      </div>
+      <div class="card">
+        <h3>OS · AetherOS apps / VFS</h3>
+        <div id="osout"></div>
+      </div>
+      <div class="card">
+        <h3>APK · Aether → WASM, live</h3>
+        <p>Compiles real Aether source to WebAssembly in this browser, then instantiates it.</p>
+        <div class="row"><button id="btnApk">COMPILE + INSTANTIATE</button></div>
+        <p id="apkout">idle</p>
+      </div>
+      <div class="card">
+        <h3>Quantum / Photonic</h3>
+        <div id="qout"></div>
+        <div class="row"><button id="btnQP">RUN Bell + Photonic</button></div>
+      </div>
+      <div class="card">
+        <h3>Runtime status</h3>
+        <div id="status"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- DOM shim: the full runtime expects a large host DOM; unknown ids get safe stubs.
+     Real elements above are returned normally. Also enforces OFFLINE (no network). -->
+<script>
+(function(){
+  var orig = document.getElementById.bind(document);
+  var stubs = new Map();
+  var ctxProps = {canvas:null,fillStyle:'#000',strokeStyle:'#000',lineWidth:1,font:'12px monospace',globalAlpha:1,shadowBlur:0,shadowColor:'#000'};
+  function ctxStub(){
+    return new Proxy(Object.assign({},ctxProps),{
+      get:function(t,p){ if(p in t) return t[p]; return function(){return undefined;}; },
+      set:function(t,p,v){t[p]=v;return true;}
+    });
+  }
+  function makeStub(id){
+    var el={
+      id:id,style:{},dataset:{},className:'',textContent:'',innerHTML:'',value:'',checked:false,
+      classList:{add:function(){},remove:function(){},toggle:function(){},contains:function(){return false;}},
+      appendChild:function(c){return c;},removeChild:function(){},replaceChild:function(c){return c;},
+      insertBefore:function(c){return c;},remove:function(){},addEventListener:function(){},removeEventListener:function(){},
+      setAttribute:function(){},getAttribute:function(){return null;},removeAttribute:function(){},
+      querySelector:function(){return makeStub(id+'-q');},querySelectorAll:function(){return [];},
+      focus:function(){},click:function(){},blur:function(){},select:function(){},scrollTo:function(){},
+      getBoundingClientRect:function(){return {left:0,top:0,right:300,bottom:200,width:300,height:200,x:0,y:0};},
+      getContext:function(){return ctxStub();},toDataURL:function(){return 'data:,';},
+      get firstChild(){return null;},get children(){return [];}
+    };
+    return el;
+  }
+  document.getElementById=function(id){ var r=orig(id); if(r) return r; if(!stubs.has(id)) stubs.set(id,makeStub(id)); return stubs.get(id); };
+  window.fetch=function(){return Promise.reject(new Error('OFFLINE — no external dependencies'));};
+  window.__nexusStubs=stubs;
+})();
+</script>
+
+<!-- FULL AETHER LANGUAGE RUNTIME (embedded, offline, zero dependencies) -->
+<script>/*__RUNTIME_SCRIPT__*/</script>
+<script>/*__LIBRARY_AE__*/</script>
+
+<!-- NEXUS APPLICATION -->
+<script>
+(function(){
+'use strict';
+var el=function(id){return document.getElementById(id);};
+var VERSION='1.1.0';
+
+/* ============================================================
+   0. INSTALL v1.1 MODERN BUILTINS INTO THE BROWSER INTERPRETER
+   (same surface as the Node CLI so "the full language" is present)
+   ============================================================ */
+function installModern(){
+  var interp=AetherLang._ensure(), G=interp.global;
+  function d(n,f){try{G.define(n,f,false);}catch(e){}}
+  d('clamp',function(v,lo,hi){return Math.min(Math.max(v,lo),hi);});
+  d('lerp',function(a,b,t){return a+(b-a)*t;});
+  d('padStart',function(s,n,c){return String(s).padStart(n,c===undefined?' ':String(c));});
+  d('padEnd',function(s,n,c){return String(s).padEnd(n,c===undefined?' ':String(c));});
+  d('repeat',function(s,n){return String(s).repeat(Math.max(0,Math.trunc(n)));});
+  d('titleCase',function(s){return String(s).replace(/\b\w/g,function(m){return m.toUpperCase();});});
+  d('truncate',function(s,n,suf){var t=String(s),x=suf===undefined?'…':String(suf);return t.length<=n?t:t.slice(0,Math.max(0,n-x.length))+x;});
+  d('unique',function(l){return Array.from(new Set(l));});
+  d('count',function(l,v){return l.filter(function(x){return x===v;}).length;});
+  d('isNum',function(v){return typeof v==='number';});
+  d('isInt',function(v){return Number.isInteger(v);});
+  d('isStr',function(v){return typeof v==='string';});
+  d('isList',function(v){return Array.isArray(v);});
+  d('isDict',function(v){return v!==null&&typeof v==='object'&&!Array.isArray(v);});
+  d('isFn',function(v){return typeof v==='function';});
+  d('b64encode',function(s){return btoa(unescape(encodeURIComponent(String(s))));});
+  d('b64decode',function(s){return decodeURIComponent(escape(atob(String(s))));});
+  d('hex',function(v){return Number(v).toString(16);});
+  d('bin',function(v){return Number(v).toString(2);});
+  d('fnv1a',function(s){var h=0x811c9dc5;for(var i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,0x01000193);}return h>>>0;});
+  d('uuid',function(){return crypto.randomUUID();});
+  d('regexTest',function(s,p,f){return new RegExp(String(p),f===undefined?undefined:String(f)).test(String(s));});
+  d('regexMatch',function(s,p,f){var m=String(s).match(new RegExp(String(p),f===undefined?undefined:String(f)));return m?Array.from(m):null;});
+  d('regexReplace',function(s,p,r,f){return String(s).replace(new RegExp(String(p),f===undefined?undefined:String(f)),String(r));});
+  d('convolve',function(sig,k){var s=Array.from(sig),kk=Array.from(k),o=new Array(Math.max(0,s.length-kk.length+1)).fill(0);for(var i=0;i<o.length;i++)for(var j=0;j<kk.length;j++)o[i]+=s[i+j]*kk[j];return o;});
+  d('conv2d',function(m,k){var a=m.map(function(r){return Array.from(r);}),b=k.map(function(r){return Array.from(r);});var H=a.length,W=a[0]?a[0].length:0,kh=b.length,kw=b[0]?b[0].length:0,out=[];for(var i=0;i<=H-kh;i++){var row=[];for(var j=0;j<=W-kw;j++){var s=0;for(var x=0;x<kh;x++)for(var y=0;y<kw;y++)s+=a[i+x][j+y]*b[x][y];row.push(s);}out.push(row);}return out;});
+  d('eq',function(a,b){return JSON.stringify(a)===JSON.stringify(b);});
+  d('timestamp',function(){return Date.now();});
+  return interp;
+}
+
+/* ============================================================
+   1. 3D ENGINE — Fibonacci-sphere token lattice (no libraries)
+   ============================================================ */
+var canvas=el('gl'), ctx=canvas.getContext('2d');
+var cam={rx:-0.25,ry:0.5,rz:0,dist:430,fov:430,cx:0,cy:0};
+var nodes=[],edges=[],mode='code',selected=-1,events=[],pulse=0,autoSpin=true,clock=0;
+var PALETTE={kw:'#ff7ab6',num:'#ffd166',str:'#38e8c8',id:'#9db4ff',op:'#7c6cf0',other:'#5d6fa8'};
+function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rng(seed){var s=seed>>>0;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function kind(t){
+  if(/^(fn|let|mut|if|else|then|while|for|in|return|true|false|nil|import|match|try|catch|class)$/.test(t))return 'kw';
+  if(/^\d/.test(t))return 'num'; if(/^["'`]/.test(t))return 'str';
+  if(/^[A-Za-z_]/.test(t))return 'id';
+  if(/^(->|=>|==|!=|<=|>=|\+|-|\*|\/|%|>|<|=)$/.test(t))return 'op';
+  return 'other';
+}
+function fibSphere(n,rand){
+  var pts=[],ga=Math.PI*(3-Math.sqrt(5));
+  for(var i=0;i<n;i++){var y=1-2*(i+0.5)/n,r=Math.sqrt(Math.max(0,1-y*y)),t=ga*i;pts.push([Math.cos(t)*r,y,Math.sin(t)*r]);}
+  return pts;
+}
+function setLattice(pts,labels,kinds,linkFn){
+  nodes=pts.map(function(p,i){return {p:p,label:labels[i]||'·',kind:kinds[i]||'id',i:i};});
+  edges=[];for(var i=0;i<nodes.length;i++){var e=linkFn(i,nodes.length);if(e)for(var j=0;j<e.length;j++)edges.push([i,e[j]]);}
+  selected=-1;
+}
+function buildCode(code){
+  var toks=code.match(/[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|"[^"]*"|'[^']*'|`[^`]*`|->>|->|=>|==|!=|<=|>=|\+=|\|>|\.\.\.|[+\-*/%^<>=!?:(){}\[\],.]|#[^\n]*/g)||[];
+  if(!toks.length)toks=['∅'];
+  var N=Math.min(240,Math.max(36,toks.length)), rand=rng(hash(code)), pts=fibSphere(N,rand);
+  pts=pts.map(function(p){var r=150+34*rand();return [p[0]*r,p[1]*r,p[2]*r];});
+  var labels=toks.map(function(t,i){return toks[i%toks.length];}), kinds=labels.map(kind);
+  setLattice(pts,labels,kinds,function(i,n){var a=[(i+1)%n];if(i>5&&i%7===0)a.push((i-6+n)%n);if(i%11===0)a.push((i+11)%n);return a;});
+}
+function buildQuantum(){
+  var pts=[],labels=[],kinds=[],rand=rng(7),N=96;
+  for(var i=0;i<N;i++){var y=1-2*(i+0.5)/N,r=Math.sqrt(Math.max(0,1-y*y)),t=Math.PI*(3-Math.sqrt(5))*i,rr=160+20*rand();
+    pts.push([Math.cos(t)*r*rr,y*rr,Math.sin(t)*r*rr]);labels.push(i===0?'|0>':(i===N-1?'|1>':'α|0>+β|1>'));kinds.push(i%2?'id':'kw');}
+  setLattice(pts,labels,kinds,function(i,n){return i<N-1?[i+1]:[];});
+}
+function buildPhotonic(){
+  var pts=[],labels=[],kinds=[];
+  for(var lane=0;lane<4;lane++)for(var k=0;k<28;k++){pts.push([-240+k*18,-60+lane*40,((lane%2)?1:-1)*(30+10*Math.sin(k))]);labels.push('λ'+lane+':'+k);kinds.push(lane===0?'kw':(lane===3?'str':'id'));}
+  setLattice(pts,labels,kinds,function(i,n){var lane=Math.floor(i/28),k=i%28;return k<27?[i+1]:(lane<3?[(lane+1)*28]:[]);});
+}
+function buildLLM(words){
+  var toks=(words||'aether language os llm quantum photonic apk browser').split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0,90);
+  var rand=rng(hash(toks.join())),pts=fibSphere(Math.max(24,toks.length),rand).map(function(p){var r=160+30*rand();return[p[0]*r,p[1]*r,p[2]*r];});
+  setLattice(pts,toks,toks.map(function(){return 'id';}),function(i,n){return [(i*7+3)%n,(i*13+5)%n];});
+}
+function rotate(p){
+  var x=p[0],y=p[1],z=p[2],c=Math.cos(cam.rx),s=Math.sin(cam.rx),y1=y*c-z*s,z1=y*s+z*c;y=y1;z=z1;
+  c=Math.cos(cam.ry);s=Math.sin(cam.ry);var x1=x*c+z*s,z2=-x*s+z*c;x=x1;z=z2;
+  c=Math.cos(cam.rz);s=Math.sin(cam.rz);var x2=x*c-y*s,y2=x*s+y*c;return[x2,y2,z];
+}
+function project(p){
+  var r=rotate(p),z=r[2]+cam.dist,f=cam.fov/Math.max(1,z);
+  return{x:cam.cx+r[0]*f,y:cam.cy-r[1]*f,z:z,s:f};
+}
+function resize(){
+  var dpr=Math.min(2,window.devicePixelRatio||1),r=canvas.getBoundingClientRect();
+  canvas.width=Math.max(1,r.width*dpr);canvas.height=Math.max(1,r.height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);cam.cx=r.width/2;cam.cy=r.height/2;
+}
+window.addEventListener('resize',resize);
+function frame(){
+  clock+=0.016; if(autoSpin)cam.ry+=0.0016;
+  var r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);
+  if(pulse>0)pulse-=0.006;
+  var P=nodes.map(function(n){return project(n.p);});
+  var order=edges.map(function(e,i){return{i:i,z:(P[e[0]].z+P[e[1]].z)/2};}).sort(function(a,b){return b.z-a.z;});
+  ctx.lineWidth=1;
+  order.forEach(function(o){
+    var e=edges[o.i],a=P[e[0]],b=P[e[1]],d=(a.z+b.z)/2,al=Math.max(.06,1-(d-250)/420);
+    var active=pulse>0&&(e[0]/nodes.length<pulse&&e[1]/nodes.length>pulse-0.05);
+    ctx.strokeStyle=active?'rgba(255,209,102,'+Math.min(1,al+pulse)+')':'rgba(124,140,240,'+al*.5+')';
+    ctx.shadowBlur=active?14:0;ctx.shadowColor='#ffd166';
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  });
+  ctx.shadowBlur=0;
+  var no=nodes.map(function(n,i){return i;}).sort(function(a,b){return P[b].z-P[a].z;});
+  no.forEach(function(i){
+    var q=P[i],n=nodes[i],col=PALETTE[n.kind]||'#9db4ff';
+    var rad=Math.max(1.2,Math.min(6,q.s*5));
+    var isSel=i===selected, isPulse=pulse>0&&Math.abs(i/nodes.length-pulse)<0.035;
+    ctx.globalAlpha=Math.max(.15,1-(q.z-240)/460);
+    ctx.shadowBlur=isPulse||isSel?22:8;ctx.shadowColor=col;
+    ctx.fillStyle=isPulse?'#ffd166':col;
+    ctx.beginPath();ctx.arc(q.x,q.y,rad+(isSel?4:0),0,6.283);ctx.fill();
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+    if((isSel||isPulse)&&rad>2){ctx.fillStyle='#e9edff';ctx.font='11px monospace';ctx.fillText(n.label.slice(0,22),q.x+8,q.y-6);}
+  });
+  el('hud').innerHTML='MODE <b>'+mode.toUpperCase()+'</b> · NODES <b>'+nodes.length+'</b> · EDGES <b>'+edges.length+'</b><br>ROT '+cam.rx.toFixed(2)+'/'+cam.ry.toFixed(2)+' · ZOOM <b>'+Math.round(cam.dist)+'</b><br>'+(selected>=0?'SELECTED <b>'+nodes[selected].label+'</b>':'FIBONACCI-SPHERE TOKEN LATTICE');
+  requestAnimationFrame(frame);
+}
+var dragging=false,lx=0,ly=0;
+canvas.addEventListener('pointerdown',function(e){dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',function(e){if(!dragging)return;cam.ry+=(e.clientX-lx)*0.006;cam.rx+=(e.clientY-ly)*0.006;lx=e.clientX;ly=e.clientY;});
+canvas.addEventListener('pointerup',function(e){dragging=false;var r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,best=-1,bd=1e9;nodes.forEach(function(n,i){var q=project(n.p),d=(q.x-mx)*(q.x-mx)+(q.y-my)*(q.y-my);if(d<bd){bd=d;best=i;}});selected=bd<400?best:-1;});
+canvas.addEventListener('wheel',function(e){e.preventDefault();cam.dist=Math.max(120,Math.min(1100,cam.dist+e.deltaY*0.5));},{passive:false});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('[data-mode]').forEach(function(x){x.classList.remove('on');});b.classList.add('on');mode=b.getAttribute('data-mode');
+  if(mode==='code')buildCode(el('code').value);else if(mode==='quantum')buildQuantum();else if(mode==='photonic')buildPhotonic();else buildLLM(LLM_WORDS);});});
+
+/* ============================================================
+   2. VIDEO CAPTURE — canvas.captureStream + MediaRecorder (pure browser)
+   ============================================================ */
+var rec=null,chunks=[],stream=null,url=null;
+function setState(recording){el('btnRec').disabled=recording;el('btnStop').disabled=!recording;}
+el('btnRec').addEventListener('click',function(){
+  if(typeof MediaRecorder==='undefined'){el('vstat').textContent='MediaRecorder unsupported';return;}
+  try{
+    stream=canvas.captureStream(30);
+    var mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+    rec=new MediaRecorder(stream,{mimeType:mime});chunks=[];
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+    rec.onerror=function(e){el('vstat').textContent='capture error: '+e.error;};
+    rec.onstop=function(){var blob=new Blob(chunks,{type:'video/webm'});if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
+      el('video').src=url;el('dl').href=url;el('dl').download='aether-chrono-lattice.webm';el('btnDl').disabled=false;
+      el('vstat').textContent='captured '+(blob.size/1024).toFixed(0)+' KB';if(stream)stream.getTracks().forEach(function(t){t.stop();});};
+    rec.start();setState(true);el('vstat').textContent='● recording…';
+  }catch(e){el('vstat').textContent='capture failed: '+e.message;}
+});
+el('btnStop').addEventListener('click',function(){if(rec&&rec.state!=='inactive'){rec.stop();setState(false);}});
+el('btnLive').addEventListener('click',function(){el('video').style.display='none';canvas.style.display='block';el('btnLive').classList.add('on');el('btnReplay').classList.remove('on');});
+el('btnReplay').addEventListener('click',function(){if(!url){el('vstat').textContent='record first';return;}el('video').style.display='block';canvas.style.display='none';el('video').play();el('btnReplay').classList.add('on');el('btnLive').classList.remove('on');});
+
+/* ============================================================
+   3. RUN AETHER CODE + CHRONO TIMELINE
+   ============================================================ */
+function log(line,cls){
+  var d=document.createElement('div');if(cls)d.className=cls;
+  var stamp=document.createElement('span');stamp.className='t';stamp.textContent='t+'+String(performance.now()-RUN_T0|0).padStart(5,'0')+'ms';
+  d.appendChild(stamp);d.appendChild(document.createTextNode(line));el('out').appendChild(d);el('out').scrollTop=el('out').scrollHeight;
+}
+var RUN_T0=performance.now();
+function run(){
+  var code=el('code').value;el('out').innerHTML='';RUN_T0=performance.now();
+  var r;try{r=AetherLang.run(code);}catch(e){r={ok:false,error:String(e)};}
+  events=[];
+  var lines=(r.output||[]).map(String);
+  if(r.result!==undefined&&!lines.length)lines.push(String(r.result));
+  lines.forEach(function(l,i){events.push({t:i,line:l});log(l);});
+  if(!r.ok){events.push({t:lines.length,line:'ERROR: '+r.error});log('ERROR: '+r.error,'err');}
+  var sr=el('scrub');sr.max=String(Math.max(0,events.length-1));sr.value='0';el('tlabel').textContent='t = 0 / '+Math.max(0,events.length-1);
+  buildCode(code);pulse=0.8;
+  el('status').innerHTML='<div class="kv"><span>last run</span><b>'+Math.round(r.ms||0)+' ms</b></div><div class="kv"><span>steps</span><b>'+(r.steps||0)+'</b></div><div class="kv"><span>ok</span><b>'+!!r.ok+'</b></div>';
+}
+el('btnRun').addEventListener('click',run);
+el('btnReset').addEventListener('click',function(){el('code').value=DEMO;el('out').innerHTML='';buildCode(DEMO);});
+el('btnLoadLib').addEventListener('click',function(){
+  var r=AetherLang.run(LIBRARY_AE);log('stdlib loaded: '+(r.ok?'ok':'error '+r.error));buildCode(el('code').value);
+});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run();}});
+el('scrub').addEventListener('input',function(){
+  var i=+el('scrub').value;el('tlabel').textContent='t = '+i+' / '+el('scrub').max;
+  if(events[i]){log('⟲ replay @t'+i+': '+events[i].line);selected=Math.min(nodes.length-1,Math.floor((i+1)/(events.length||1)*nodes.length));pulse=(i+1)/(events.length||1);}
+});
+
+/* ============================================================
+   4. DOMAIN CONSOLES — LLM / OS / APK(WASM!) / QUANTUM / PHOTONIC
+   ============================================================ */
+var LLM_WORDS='aether', NGRAM=new Map();
+function teach(text){
+  var w=String(text).toLowerCase().match(/[a-z0-9]+/g)||[];
+  if(!w.length)return 0;
+  LLM_WORDS=w.join(' ');
+  for(var i=0;i<w.length-1;i++){var a=w[i],b=w[i+1];if(!NGRAM.has(a))NGRAM.set(a,new Map());var m=NGRAM.get(a);m.set(b,(m.get(b)||0)+1);}
+  buildLLM(LLM_WORDS);return w.length;
+}
+function ask(q){
+  var w=String(q).toLowerCase().match(/[a-z0-9]+/g)||['aether'],cur=w[w.length-1],out=[];
+  for(var i=0;i<14;i++){var m=NGRAM.get(cur);if(!m||!m.size){cur=(w[(i)%w.length]);continue;}var best=null,bv=-1;m.forEach(function(v,k){if(v>bv){bv=v;best=k;}});out.push(best);cur=best;}
+  return out.length?out.join(' '):'(teach me first)';
+}
+el('btnTeach').addEventListener('click',function(){var n=teach(el('teach').value);el('llmout').textContent='learned '+n+' tokens · '+NGRAM.size+' memory keys · lattice reseeded.';el('teach').value='';});
+el('btnAsk').addEventListener('click',function(){el('llmout').textContent='Q: '+el('teach').value+'\nA: '+ask(el('teach').value||'aether');});
+var OS_APPS=['file_manager.ae','process_manager.ae','system_monitor.ae','system_info.ae','network_monitor.ae'];
+el('osout').innerHTML=OS_APPS.map(function(a){return '<div class="kv"><span>▸ '+a+'</span><b>AetherOS</b></div>';}).join('')+'<div class="kv"><span>VFS</span><b>HyperFS</b></div>';
+el('btnApk').addEventListener('click',async function(){
+  el('apkout').textContent='compiling Aether → WASM…';
+  try{
+    var lr=AetherLang.run(LIBRARY_AE);if(!lr.ok)throw new Error(lr.error);
+    var cr=AetherLang.run('wasmCompile("fn add(a, b) -> a + b\\nfn fact(n) -> n <= 1 ? 1 : n * fact(n-1)")');
+    if(!cr.ok)throw new Error(cr.error);
+    var b64=cr.result[2],bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    var mod=await WebAssembly.compile(bytes),inst=await WebAssembly.instantiate(mod);
+    var ex=Object.keys(inst.exports);
+    el('apkout').textContent='OK · '+bytes.length+' B WASM · exports ['+ex.join(', ')+'] · add(2,3)='+inst.exports.add(2,3)+' · fact(5)='+inst.exports.fact(5);
+  }catch(e){el('apkout').textContent='compile failed: '+e.message;}
+});
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+el('btnQP').addEventListener('click',function(){
+  var r=mulberry(7)()<0.5?0:1;
+  var text='aether',lanes=4,good=(text.length*8)/lanes;
+  el('qout').innerHTML='<div class="kv"><span>Bell pair</span><b>|00⟩ + |11⟩</b></div><div class="kv"><span>measure q0</span><b>'+r+'</b></div><div class="kv"><span>photonic lanes</span><b>'+lanes+'</b></div><div class="kv"><span>goodput</span><b>'+good+' b/lane</b></div>';
+  buildQuantum();
+});
+el('btnQP').click();
+
+/* ============================================================
+   5. BOOT
+   ============================================================ */
+var DEMO=[
+'# Æ Aether v1.1 — full language, zero dependencies',
+'print "=== Aether Nexus demo ==="',
+'let xs = convolve([1,2,3,4],[1,1])',
+'print "convolve      -> " + str(xs)',
+'print "conv2d        -> " + str(conv2d([[1,2,3],[4,5,6]],[[1,0],[0,1]]))',
+'print "modern string -> " + regexReplace(titleCase("aether 1.1"),"[0-9]+","X","g")',
+'print "base64        -> " + b64encode("offline")',
+'fn fib(n) -> n < 2 ? n : fib(n-1) + fib(n-2)',
+'print "fib(12)       -> " + str(fib(12))',
+'print "=== done ==="'
+].join('\n');
+el('code').value=DEMO;
+el('btnHelp').addEventListener('click',function(){log('Run: Ctrl+Enter · Drag 3D: rotate · Wheel: zoom · Click node: inspect · Record: capture canvas to .webm · Scrubber: replay execution events · APK panel compiles REAL Aether→WASM in-browser.');});
+(async function(){
+  try{await KÆ.boot();}catch(e){console.warn('KÆ.boot partial',e);}
+  installModern();
+  el('bootmsg').textContent='runtime ready · v'+VERSION;
+  resize();buildCode(DEMO);frame();
+  setTimeout(function(){el('boot').style.display='none';run();},420);
+})();
+})();
+</script>
+</body>
+</html>

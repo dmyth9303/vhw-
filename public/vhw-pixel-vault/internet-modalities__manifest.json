@@ -1,0 +1,258 @@
+{
+  "exists": true,
+  "pngUrl": "/vhw-pixel-vault/internet-modalities__pixel__vhw.png",
+  "pngBytes": 56936,
+  "pngDims": "253x252",
+  "plyUrl": "/vhw-pixel-vault/internet-modalities__voxel__vhw.ply",
+  "plyBytes": 954950,
+  "vpxUrl": "/vhw-pixel-vault/internet-modalities__reel__vhw.vpx",
+  "vpxBytes": 196632,
+  "zeroLossVerified": true,
+  "recordCount": 102,
+  "sampleCount": 102,
+  "totalRawBytes": 188998,
+  "modalitiesPresent": [
+    "web-search",
+    "ai-models",
+    "code-repos",
+    "encyclopedia",
+    "science-papers",
+    "books-knowledge"
+  ],
+  "enginesUsed": [
+    "DuckDuckGo Instant Answer",
+    "DuckDuckGo Search",
+    "HuggingFace Models API",
+    "HuggingFace Datasets API",
+    "StackOverflow API",
+    "Wikidata Knowledge Graph",
+    "GitHub Repository Search",
+    "PubMed E-Utilities",
+    "OpenLibrary Book Search",
+    "HackerNews Algolia Search",
+    "Wikipedia REST Search",
+    "DuckDuckGo Web Search"
+  ],
+  "queriesHistory": [
+    "Mixture of experts",
+    "BitNet quantization",
+    "CRISPR gene editing",
+    "WebAssembly TypeScript"
+  ],
+  "updatedAt": "2026-12-18T04:06:40.580Z",
+  "sha256": "e8353e945e373f15",
+  "sampleRecords": [
+    {
+      "id": "e156a3ac0f56a904",
+      "modality": "encyclopedia",
+      "engine": "Wikipedia REST Search",
+      "title": "TypeScript",
+      "url": "https://en.wikipedia.org/wiki/TypeScript",
+      "summary": "TypeScript (TS) is a high-level programming language that adds static typing with optional type annotations to JavaScript. It is designed for developing large applications. It transpiles to JavaScript. It is developed by Microsoft as free and open-source software released under the Apache License 2.0.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.572Z"
+    },
+    {
+      "id": "3bbcf21d06dd9a35",
+      "modality": "encyclopedia",
+      "engine": "Wikipedia REST Search",
+      "title": "WebAssembly",
+      "url": "https://en.wikipedia.org/wiki/WebAssembly",
+      "summary": "WebAssembly (Wasm) defines a portable binary code format and a corresponding text format for executable programs and software interfaces for facilitating communication between such programs and their host environment.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.274Z"
+    },
+    {
+      "id": "bdd90535fa29aa5d",
+      "modality": "encyclopedia",
+      "engine": "Wikipedia REST Search",
+      "title": "AssemblyScript",
+      "url": "https://en.wikipedia.org/wiki/AssemblyScript",
+      "summary": "AssemblyScript is a TypeScript-based programming language that is optimized for, and statically compiled to, WebAssembly. Resembling ECMAScript and JavaScript, but with static data types, the language is developed by the AssemblyScript Project with contributions from the AssemblyScript community.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.218Z"
+    },
+    {
+      "id": "a705137d33ea16da",
+      "modality": "encyclopedia",
+      "engine": "Wikidata Knowledge Graph",
+      "title": "WebAssembly System Interface (Q114968900)",
+      "url": "http://www.wikidata.org/entity/Q114968900",
+      "summary": "WebAssembly System Interface: modular system interface for WebAssembly.",
+      "domain": "audio-hardware",
+      "targetAgents": [
+        "aether-10t-ply",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw",
+        "glm-47-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.376Z"
+    },
+    {
+      "id": "322aa056b4d53651",
+      "modality": "encyclopedia",
+      "engine": "Wikidata Knowledge Graph",
+      "title": "WebAssembly text format (Q111051396)",
+      "url": "http://www.wikidata.org/entity/Q111051396",
+      "summary": "WebAssembly text format: file format.",
+      "domain": "general-reasoning",
+      "targetAgents": [
+        "aether-10t-ply",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw",
+        "glm-47-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.376Z"
+    },
+    {
+      "id": "243c1c8190bfd016",
+      "modality": "encyclopedia",
+      "engine": "Wikidata Knowledge Graph",
+      "title": "WebAssembly (Q20155677)",
+      "url": "http://www.wikidata.org/entity/Q20155677",
+      "summary": "WebAssembly: portable, efficient virtual machine and bytecode format for compiled code on the Web.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.375Z"
+    },
+    {
+      "id": "09d501a8046902d9",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "AssemblyScript - Wikipedia",
+      "url": "https://duckduckgo.com/?q=AssemblyScript%20-%20Wikipedia",
+      "summary": "AssemblyScript is a TypeScript -based programming language that is optimized for, and statically compiled to, WebAssembly (currently using asc, the reference AssemblyScript compiler). Resembling ECMAScript and JavaScript, but with static data types, the language is developed by the AssemblyScript Project [6] with contributions from the AssemblyScript community.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.373Z"
+    },
+    {
+      "id": "3e34d4ade4ba3b88",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "GitHub - AssemblyScript/assemblyscript: A TypeScript-like language for ...",
+      "url": "https://duckduckgo.com/?q=GitHub%20-%20AssemblyScript%2Fassemblyscript%3A%20A%20TypeScript-like%20language%20for%20...",
+      "summary": "AssemblyScript compiles a variant of TypeScript (basically JavaScript with types) to WebAssembly using Binaryen. It generates lean and mean WebAssembly modules while being just an npm install away.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.373Z"
+    },
+    {
+      "id": "96b31843c08744ad",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "Transforming TypeScript to WebAssembly: A Comprehensive Guide",
+      "url": "https://duckduckgo.com/?q=Transforming%20TypeScript%20to%20WebAssembly%3A%20A%20Comprehensive%20Guide",
+      "summary": "WebAssembly (Wasm) has emerged as a game-changer in the web development landscape. It allows high-performance code execution on the web by enabling code written in languages other than JavaScript to run in web browsers. TypeScript , on the other hand, is a typed superset of JavaScript that compiles to plain JavaScript. Combining TypeScript with WebAssembly can bring the type-safety of ...",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.373Z"
+    },
+    {
+      "id": "340acca065d95cae",
+      "modality": "web-search",
+      "engine": "DuckDuckGo Web Search",
+      "title": "AssemblyScript",
+      "url": "https://duckduckgo.com/?q=AssemblyScript",
+      "summary": "A TypeScript -like language for WebAssembly \"AssemblyScript is designed with WebAssembly and code size in mind. It&#x27;s not an existing language that we are using for a new purpose but it&#x27;s a language designed for WebAssembly . It has great wasm-opt integration, in fact it&#x27;s built with it, and it&#x27;s very easy to get good code size.\" - Alon Zakai, Shipping Tiny WebAssembly Builds ( WebAssembly ...",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.373Z"
+    },
+    {
+      "id": "98956d05362af00b",
+      "modality": "books-knowledge",
+      "engine": "OpenLibrary Book Search",
+      "title": "Mastering Blazor WebAssembly",
+      "url": "https://openlibrary.org/works/OL36456352W",
+      "summary": "Book by Ahmad Mozaffar (2023); subjects: WebAssembly TypeScript.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.077Z"
+    },
+    {
+      "id": "a9110f5b629000c1",
+      "modality": "books-knowledge",
+      "engine": "OpenLibrary Book Search",
+      "title": "Programming WebAssembly with Rust",
+      "url": "https://openlibrary.org/works/OL25782494W",
+      "summary": "Book by Kevin Hoffman (2019); subjects: WebAssembly TypeScript.",
+      "domain": "code-security",
+      "targetAgents": [
+        "aether-10t-ply",
+        "qwen25-05b-vhw",
+        "vhw-code-security",
+        "glm-47-vhw",
+        "kimi-k3-vhw",
+        "deepseek-v41-vhw"
+      ],
+      "fetchedAt": "2026-12-18T04:06:40.077Z"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aether VHW 100D — Inside-Out Substrate</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#010108;color:#d8d8f0;font-family:'JetBrains Mono',monospace;overflow:hidden;height:100vh}
+canvas{display:block;width:100vw;height:100vh}
+.ui{position:absolute;top:12px;left:12px;background:rgba(1,4,14,.88);border:1px solid #0ff;border-radius:8px;padding:12px 15px;font-size:11px;line-height:1.65;z-index:10;max-width:320px}
+.ui b{color:#0ff}.k{color:#7b5cff}.v{color:#00ff9d}
+.repl{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(780px,94vw);background:rgba(1,4,14,.92);border:1px solid #0ff;border-radius:8px;padding:10px;z-index:10}
+.repl input{width:100%;background:transparent;border:none;outline:none;color:#0ff;font:13px monospace}
+.out{margin-top:7px;padding:8px;background:rgba(0,255,100,.06);border-top:1px dashed #0f0;max-height:110px;overflow:auto;white-space:pre-wrap;font-size:11px;color:#9f9}
+.hint{position:absolute;bottom:8px;right:12px;font-size:10px;color:#0a8;z-index:10}
+button{background:#0a0a18;color:#0ff;border:1px solid #0ff;border-radius:5px;padding:4px 9px;cursor:pointer;font:10px monospace}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <b>VHW 100D SUBSTRATE</b> <span class="k">v1.0</span><br>
+  <span class="k">vGPU</span> <span class="v">128,000 cores</span> · fabric 1.2 Pb/s<br>
+  <span class="k">LPU</span> <span class="v">8,192</span> · <span class="k">vTPU</span> 8192 · <span class="k">vQPU</span> QV4096<br>
+  <span class="k">vRAM</span> <span class="v">48.7 TB</span> · <span class="k">vStorage</span> 24k+ TrB<br>
+  <span class="k">Dims</span> 100+ · <span class="k">Agents</span> 2,048<br>
+  <span class="k">Pixels</span> <span class="v" id="np">—</span> · <span class="k">Links</span> <span class="v" id="nl">—</span><br>
+  <span class="k">Mesh nodes</span> <span class="v" id="nn">1</span><br>
+  <div style="margin-top:7px;color:#0a8">drag=orbit · right-drag=pan · scroll=zoom<br><span style="color:#aaa">Labels are architecture; measured ops come from JIT/fabric benchmarks.</span></div>
+  <div style="margin-top:7px"><button id="pause">pause</button> <button id="regen">reseed</button></div>
+</div>
+<div class="repl">
+  <input id="q" placeholder="Aether expression: print str(2 + 3 * 4)" value="print str(2 + 3 * 4)">
+  <div class="out" id="o">100D substrate online. Type an Aether expression and press Enter.</div>
+</div>
+<div class="hint">Aether VHW 100D · standalone · offline · zero deps</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W,H;
+const cam={yaw:.45,pitch:.3,dist:980,x:0,y:0};let layers=[],spin=.0015,run=true,drag=false,right=false,lx=0,ly=0;
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',resize);resize();
+function seed(){layers=[];const L=8,N=260;for(let l=0;l<L;l++){const p=[];for(let i=0;i<N;i++)p.push({x:(Math.random()-.5)*540,y:(Math.random()-.5)*360,hue:145+Math.random()*210+l*12,d:Math.random()*100});layers.push({z:l*58-(L-1)*29,pixels:p})}document.getElementById('np').textContent=(L*N).toLocaleString()}
+function proj(x,y,z){let dx=x-cam.x,dy=y-cam.y,dz=z;const r2=dx*dx+dy*dy+900;dx*=1+9000/r2;dy*=1+9000/r2;const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);let rx=dx*cy-dz*sy,rz=dx*sy+dz*cy;let ry=dy*cp-rz*sp;rz=dy*sp+rz*cp+cam.dist;if(rz<30)rz=30;const s=620/rz;return{x:W/2+rx*s,y:H/2+ry*s,s,z:rz}}
+function draw(){ctx.fillStyle='#010108';ctx.fillRect(0,0,W,H);cam.yaw+=spin;const pts=[];
+ layers.forEach((L,i)=>{const cs=[[-280,-190],[280,-190],[280,190],[-280,190]].map(c=>proj(c[0],c[1],L.z));ctx.strokeStyle='rgba(0,255,255,'+(.4-i*.03)+')';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cs[0].x,cs[0].y);for(let k=1;k<4;k++)ctx.lineTo(cs[k].x,cs[k].y);ctx.closePath();ctx.stroke();
+  L.pixels.forEach(p=>{const q=proj(p.x*Math.cos(cam.yaw*.2)+p.d*Math.sin(cam.yaw*.1),p.y,L.z);pts.push({x:q.x,y:q.y,z:q.z,s:q.s,h:p.hue})})});
+ pts.sort((a,b)=>b.z-a.z);pts.forEach(p=>{const s=Math.max(1.1,p.s*1.7);ctx.fillStyle='hsla('+p.h+',100%,76%,.9)';ctx.fillRect(p.x-s/2,p.y-s/2,s,s)});
+ let n=0;for(let i=0;i<110;i++){const A=layers[Math.floor(Math.random()*layers.length)],B=layers[Math.floor(Math.random()*layers.length)];const a=A.pixels[Math.floor(Math.random()*A.pixels.length)],b=B.pixels[Math.floor(Math.random()*B.pixels.length)];const p=proj(a.x,a.y,A.z),q=proj(b.x,b.y,B.z);ctx.strokeStyle='rgba(123,92,255,.13)';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();n++}
+ document.getElementById('nl').textContent=n;
+ const hr=45+10*Math.sin(Date.now()/400),g=ctx.createRadialGradient(W/2,H/2,2,W/2,H/2,hr);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.25,'rgba(123,92,255,.55)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(W/2-hr,H/2-hr,hr*2,hr*2);
+ if(run)requestAnimationFrame(draw)}
+cv.addEventListener('mousedown',e=>{drag=e.button===0;right=e.button===2;lx=e.clientX;ly=e.clientY});addEventListener('mouseup',()=>drag=right=false);
+addEventListener('mousemove',e=>{if(!drag&&!right)return;const dx=e.clientX-lx,dy=e.clientY-ly;if(drag){cam.yaw+=dx*.006;cam.pitch=Math.max(-1.4,Math.min(1.4,cam.pitch+dy*.006))}else{cam.x-=dx*1.2;cam.y+=dy*1.2}lx=e.clientX;ly=e.clientY});
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(200,Math.min(2400,cam.dist+(e.deltaY>0?80:-80)))},{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.getElementById('pause').onclick=()=>{run=!run;if(run)draw()};document.getElementById('regen').onclick=()=>seed();
+/* tiny Aether expression evaluator: numbers, + - * / %, parentheses, print str(...) */
+function ev(src){let s=String(src).trim(),printed=false;
+ if(/^print\s+str\(/i.test(s)){s=s.replace(/^print\s+str\(/i,'').replace(/\)\s*$/,'');printed=true}
+ const r=parse(s);return printed?'PRINT '+String(r):'→ '+String(r)}
+function parse(s){let i=0;function ws(){while(s[i]===' ')i++}
+ function atom(){ws();if(s[i]==='('){i++;const v=expr();ws();if(s[i]===')')i++;return v}let n='';while(i<s.length&&/[0-9.]/.test(s[i]))n+=s[i++];return n===''?0:parseFloat(n)}
+ function mul(){let v=atom();ws();while(i<s.length&&'*/%'.includes(s[i])){const op=s[i++],r=atom();v=op==='*'?v*r:op==='/'?v/r:v%r}return v}
+ function expr(){let v=mul();ws();while(i<s.length&&'+-'.includes(s[i])){const op=s[i++],r=mul();v=op==='+'?v+r:v-r}return v}
+ return expr()}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const o=document.getElementById('o');try{o.textContent+= '\n'+ev(e.target.value)}catch(err){o.textContent+='\nERROR '+err.message}o.scrollTop=o.scrollHeight});
+/* wireless mesh presence via BroadcastChannel (same-origin tabs) */
+try{const bc=new BroadcastChannel('aether-100d');bc.onmessage=e=>{if(e.data&&e.data.t==='hello'){document.getElementById('nn').textContent=String(Math.min(99,2+Number(e.data.n||0)))}};bc.postMessage({t:'hello',n:0})}catch(e){}
+seed();draw();
+</script>
+</body>
+</html>

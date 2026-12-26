@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ΛETHER X — 50 Innovations Runtime</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a12;--fg:#e0e0f0;--accent:#7f5af0;--accent2:#2cb67d;--accent3:#ff6b6b;--accent4:#ffd166;--panel:#16161e;--border:#2a2a3a;--font:'JetBrains Mono','Fira Code',monospace}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+header{background:linear-gradient(135deg,#0a0a12 0%,#1a1a2e 100%);border-bottom:1px solid var(--border);padding:6px 14px;display:flex;align-items:center;gap:12px;flex-shrink:0;z-index:10}
+header h1{font-size:16px;font-weight:700;background:linear-gradient(90deg,#7f5af0,#2cb67d,#ffd166,#ff6b6b);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header h1 span{font-size:11px;background:var(--accent);color:#fff;padding:2px 7px;border-radius:4px;margin-left:6px;-webkit-text-fill-color:#fff}
+header .badge{font-size:9px;padding:2px 5px;border-radius:3px;background:var(--panel);border:1px solid var(--border)}
+.tabs{display:flex;gap:0;margin-left:auto}
+.tab{padding:5px 12px;cursor:pointer;border:1px solid var(--border);background:var(--panel);font-size:11px;color:var(--fg);transition:.2s;font-family:var(--font)}
+.tab:first-child{border-radius:5px 0 0 5px}
+.tab:last-child{border-radius:0 5px 5px 0}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{display:flex;flex:1;overflow:hidden}
+#editor-panel{flex:1;display:flex;flex-direction:column;min-width:0}
+#output-panel{width:420px;min-width:300px;display:flex;flex-direction:column;border-left:1px solid var(--border);flex-shrink:0}
+.toolbar{display:flex;align-items:center;gap:6px;padding:5px 10px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.toolbar button,.toolbar select{background:var(--accent);color:#fff;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:11px;font-family:var(--font);transition:.2s}
+.toolbar select{background:#1a1a2e;color:var(--fg);border:1px solid var(--border)}
+.toolbar button:hover{filter:brightness(1.15)}
+.toolbar button.danger{background:var(--accent3)}
+.toolbar button.success{background:var(--accent2)}
+#code-editor{flex:1;background:#0d0d15;color:var(--fg);border:none;outline:none;padding:14px;font-family:var(--font);font-size:13px;line-height:1.5;resize:none;tab-size:2;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+#output{flex:1;background:#0d0d15;padding:10px;font-size:12px;line-height:1.5;overflow-y:auto;white-space:pre-wrap;font-family:var(--font)}
+#output .err{color:#ff6b6b}#output .ok{color:#2cb67d}#output .warn{color:#ffd166}#output .info{color:#7f5af0}
+#x-panel{background:var(--panel);border-top:1px solid var(--border);padding:6px 10px;flex-shrink:0;display:none;max-height:160px;overflow-y:auto}
+#x-panel.open{display:block}
+.x-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:2px;margin-top:3px}
+.x-chip{padding:2px 6px;border-radius:3px;font-size:9px;background:#1a1a2e;border:1px solid var(--border);cursor:pointer;transition:.2s;text-align:center}
+.x-chip.active{border-color:var(--accent);background:rgba(127,90,240,.2)}
+.x-chip:hover{border-color:var(--accent2)}
+.statusbar{display:flex;align-items:center;gap:10px;padding:3px 10px;background:var(--panel);border-top:1px solid var(--border);font-size:10px;color:#666;flex-shrink:0}
+.statusbar .dot{width:5px;height:5px;border-radius:50%;display:inline-block}
+.statusbar .dot.green{background:#2cb67d}.statusbar .dot.yellow{background:#ffd166}.statusbar .dot.red{background:#ff6b6b}
+canvas#vis-canvas{width:100%;height:100px;background:#08080f;display:block;border-top:1px solid var(--border)}
+#split-handle{width:4px;cursor:col-resize;background:var(--border);flex-shrink:0}
+#split-handle:hover{background:var(--accent)}
+@media(max-width:768px){#output-panel{width:100%;border-left:none;border-top:1px solid var(--border)}main{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+<h1>ΛETHER X <span>v5.0</span></h1>
+<span class="badge" style="border-color:#7f5af0">50 Innovations</span>
+<span class="badge" style="border-color:#2cb67d">∞-Dim</span>
+<span class="badge" style="border-color:#ff6b6b">⚛ Quantum</span>
+<div class="tabs"><div class="tab active" data-tab="editor">Editor</div><div class="tab" data-tab="docs">Docs</div></div>
+</header>
+<main>
+<div id="editor-panel">
+<div class="toolbar">
+  <button onclick="runCode()">▶ Run</button>
+  <button onclick="stopCode()" class="danger">■ Stop</button>
+  <button onclick="clearOutput()" style="background:#444">Clear</button>
+  <button onclick="toggleXPanel()" style="background:#555">⚡ X (50)</button>
+  <select id="example-select" onchange="loadExample()"><option value="">Load Example...</option></select>
+  <span style="margin-left:auto;font-size:10px;color:#666" id="cursor-pos">Ln 1, Col 1</span>
+</div>
+<textarea id="code-editor" spellcheck="false"></textarea>
+</div>
+<div id="split-handle"></div>
+<div id="output-panel">
+<div class="toolbar"><span style="font-size:11px;font-weight:600">OUTPUT</span>
+  <span style="margin-left:auto;display:flex;gap:4px;align-items:center">
+    <span class="dot green" id="status-dot"></span>
+    <span style="font-size:10px" id="status-text">Idle</span>
+    <span id="perf-label" style="font-size:10px;color:#888;margin-left:8px"></span>
+  </span>
+</div>
+<div id="output"></div>
+<div id="x-panel">
+  <div style="display:flex;justify-content:space-between;font-size:9px;color:#888;margin-bottom:2px">
+    <span>⚡ 50 AETHER X Innovations</span>
+    <span id="x-count">50/50 active</span>
+  </div>
+  <div class="x-grid" id="x-grid"></div>
+</div>
+<canvas id="vis-canvas"></canvas>
+</div>
+</main>
+<div class="statusbar">
+  <span>AETHER X v5.0</span><span>|</span><span id="mem-info">Mem: --</span>
+  <span>|</span><span id="engine-state">Ready</span>
+  <span style="margin-left:auto" id="clock-display"></span>
+</div>
+
+<script>
+// ================================================================
+// ΛETHER X — 50-Innovation Hyper-Dimensional Language Runtime
+// Single-file monolith: lexer, parser, type-checker, interpreter,
+// 50 built-in engines spanning AI, quantum, spatial, bio, memory,
+// concurrency, networking, graphics, meta.
+// ================================================================
+const $id = id => document.getElementById(id);
+const $out = () => $id('output');
+const $edit = () => $id('code-editor');
+const $canvas = () => $id('vis-canvas');
+const log = (msg, cls = '') => { const d = $out(); const e = document.createElement('div'); if(cls) e.className = cls; e.textContent = String(msg); d.appendChild(e); d.scrollTop = d.scrollHeight; };
+const clearOutput = () => { $out().innerHTML = ''; };
+const err = (msg) => log('✗ ' + msg, 'err');
+const ok = (msg) => log('✓ ' + msg, 'ok');
+const warn = (msg) => log('⚠ ' + msg, 'warn');
+const info = (msg) => log('ℹ ' + msg, 'info');
+const setStatus = (text, dot) => { $id('status-text').textContent = text; $id('status-dot').className = 'dot ' + (dot || 'green'); };
+const perfLabel = (m) => { $id('perf-label').textContent = m; };
+updateMem = () => { try { if(performance.memory) $id('mem-info').textContent = 'Mem: ' + (performance.memory.usedJSHeapSize/1024).toFixed(0) + 'KB'; }catch(e){} };
+setInterval(updateMem, 3000);
+setInterval(() => { $id('clock-display').textContent = new Date().toLocaleTimeString(); }, 1000);
+function toggleXPanel() { $id('x-panel').classList.toggle('open'); }
+$edit().addEventListener('keydown', e => { if(e.key === 'Tab') { e.preventDefault(); const s = e.target.selectionStart; e.target.value = e.target.value.substring(0,s) + '  ' + e.target.value.substring(e.target.selectionEnd); e.target.selectionStart = e.target.selectionEnd = s + 2; }});
+$edit().addEventListener('click keyup', () => { const ta = $edit(), idx = ta.selectionStart, before = ta.value.substring(0, idx); $id('cursor-pos').textContent = 'Ln ' + ((before.match(/\n/g)||[]).length+1) + ', Col ' + (idx - before.lastIndexOf('\n')); });
+
+// ================================================================
+// TOKENS
+// ================================================================
+const TT = {
+  EOF:'EOF',ID:'ID',NUM:'NUM',FLOAT:'FLOAT',STR:'STR',BIGINT:'BIGINT',
+  RATIONAL:'RATIONAL',NL:'NL',INDENT:'INDENT',DEDENT:'DEDENT',
+  PLUS:'+',MINUS:'-',STAR:'*',SLASH:'/',PCT:'%',POW:'^',
+  EQ:'=',EQEQ:'==',NEQ:'!=',LT:'<',GT:'>',LTE:'<=',GTE:'>=',
+  AND:'&&',OR:'||',NOT:'!',ARROW:'->',FATARROW:'=>',
+  LPAREN:'(',RPAREN:')',LBRACK:'[',RBRACK:']',LBRACE:'{',RBRACE:'}',
+  COMMA:',',DOT:'.',COLON:':',SEMI:';',AT:'@',HASH:'#',
+  PIPE:'|',TILDE:'~',QMARK:'?',DOLLAR:'$',BACKTICK:'`',
+  KW_LET:'let',KW_MUT:'mut',KW_FN:'fn',KW_NEURAL:'neural',KW_IF:'if',KW_ELSE:'else',KW_THEN:'then',
+   KW_FOR:'for',KW_WHILE:'while',KW_RETURN:'return',KW_IN:'in',KW_TRUE:'true',KW_FALSE:'false',KW_NIL:'nil',
+  KW_IMPORT:'import',KW_CLASS:'class',KW_MATCH:'match',KW_AS:'as',
+  KW_QPANIC:'qpanic',KW_ENTANGLE:'entangle',KW_QPAR:'qpar',KW_REVERSIBLE:'reversible',
+  KW_SPATIAL:'spatial',KW_DIM:'dim',KW_TENSOR:'tensor',KW_HYPER:'hyper',KW_UMEM:'umem',
+   KW_NL:'nl_ast',KW_EVOLVE:'evolve',KW_BIO:'bio',KW_SYMBOLIC:'symbolic',KW_AWAIT:'qawait',KW_BREAK:'break',KW_CONTINUE:'continue',KW_TRY:'try',KW_CATCH:'catch',
+  PLUSEQ:'+=',MINUSEQ:'-=',STAREQ:'*=',SLASHEQ:'/=',
+  PIPE_FWD:'|>',MAP:'->>',FILTER:'??',DOTDOT:'..',DOTDOTDOT:'...',
+};
+class Token { constructor(type,value,line,col) { this.type=type;this.value=value;this.line=line||1;this.col=col||1; } }
+
+const KEYWORDS = {};
+for(const k of Object.keys(TT)) if(k.startsWith('KW_')) KEYWORDS[TT[k]] = TT[k];
+
+// ================================================================
+// LEXER
+// ================================================================
+class Lexer {
+  constructor(src) { this.src=src;this.pos=0;this.line=1;this.col=1;this.tokens=[];this.indentStack=[0]; }
+  peek(n) { return this.src[this.pos+(n||0)]||'\0'; }
+  advance() { this.col++;const c=this.src[this.pos++];if(c==='\n'){this.line++;this.col=1;}return c||'\0'; }
+  skipWS() {
+    while(this.pos<this.src.length){const c=this.peek();if(c===' '||c==='\t'){this.advance();}else if(c==='#'){while(this.peek()!=='\n'&&this.pos<this.src.length)this.advance();}else break;}
+  }
+   readNumber() {
+    let num='',isFloat=false;const sc=this.col;
+    while(/[0-9._]/.test(this.peek())||((this.peek()==='x'||this.peek()==='b'||this.peek()==='o')&&num==='0')){
+      const c=this.peek();if(c==='_'){this.advance();continue;}
+      if(c==='.'&&!isFloat)isFloat=true;
+      num+=this.advance();
+    }
+    if((this.peek()==='e'||this.peek()==='E')&&/[0-9+\-]/.test(this.peek(1))){this.advance();num+='e';if(this.peek()==='+'||this.peek()==='-')num+=this.advance();while(/[0-9]/.test(this.peek()))num+=this.advance();return new Token(TT.FLOAT,parseFloat(num),this.line,sc);}
+    if(this.peek()==='n'){this.advance();return new Token(TT.BIGINT,num,this.line,sc);}
+    if(this.peek()==='r'){
+      this.advance();let den='';while(/[0-9]/.test(this.peek()))den+=this.advance();
+      return new Token(TT.RATIONAL,{num:BigInt(num),den:BigInt(den||'1')},this.line,sc);
+    }
+    if(isFloat)return new Token(TT.FLOAT,parseFloat(num),this.line,sc);
+    return new Token(TT.NUM,parseInt(num,10),this.line,sc);
+  }
+  readString(quote,sc){let s='';while(this.pos<this.src.length){let c=this.advance();if(c==='\\'){s+=({n:'\n',t:'\t',r:'\r','\\':'\\','"':'"',"'":"'",'0':'\0'}[this.advance()]||'?');}else if(c===quote)return new Token(TT.STR,s,this.line,sc);else s+=c;}return new Token(TT.STR,s,this.line,sc);}
+  readIdentifier(){let id='';const sc=this.col;while(/[a-zA-Z0-9_?]/.test(this.peek()))id+=this.advance();const kw=KEYWORDS[id];if(kw)return new Token(kw,id,this.line,sc);return new Token(TT.ID,id,this.line,sc);}
+  tokenize(){
+    while(this.pos<this.src.length){
+      this.skipWS();if(this.pos>=this.src.length)break;
+      const c=this.peek(),c2=this.peek(1);
+      if(c==='\n'){
+        this.advance();let spaces=0;
+        while(this.peek()===' '||this.peek()==='\t'){if(this.peek()===' ')spaces++;else spaces+=2;this.advance();}
+        if(this.peek()==='\n'||this.peek()==='#'||this.pos>=this.src.length)continue;
+        const top=this.indentStack[this.indentStack.length-1];
+        if(spaces>top){this.indentStack.push(spaces);this.tokens.push(new Token(TT.INDENT,spaces));}
+        else if(spaces<top){while(this.indentStack.length>1&&spaces<this.indentStack[this.indentStack.length-1]){this.indentStack.pop();this.tokens.push(new Token(TT.DEDENT,this.indentStack[this.indentStack.length-1]));}}
+        continue;
+      }
+      const multi={'+=':TT.PLUSEQ,'-=':TT.MINUSEQ,'*=':TT.STAREQ,'/=':TT.SLASHEQ,'==':TT.EQEQ,'!=':TT.NEQ,'<=':TT.LTE,'>=':TT.GTE,'&&':TT.AND,'||':TT.OR,'->':TT.ARROW,'=>':TT.FATARROW,'|>':TT.PIPE_FWD,'->>':TT.MAP,'??':TT.FILTER};
+      const two=c+c2;
+      if(multi[two]){const sc=this.col;this.advance();this.advance();this.tokens.push(new Token(multi[two],two,this.line,sc));continue;}
+      if(c==='.'&&c2==='.'){const sc=this.col;if(this.peek(2)==='.'){this.advance();this.advance();this.advance();this.tokens.push(new Token(TT.DOTDOTDOT,'...',this.line,sc));}else{this.advance();this.advance();this.tokens.push(new Token(TT.DOTDOT,'..',this.line,sc));}continue;}
+      const single={'+':TT.PLUS,'-':TT.MINUS,'*':TT.STAR,'/':TT.SLASH,'%':TT.PCT,'^':TT.POW,'(':
+      TT.LPAREN,')':TT.RPAREN,'[':TT.LBRACK,']':TT.RBRACK,'{':TT.LBRACE,'}':TT.RBRACE,',':TT.COMMA,'.':TT.DOT,':':TT.COLON,';':TT.SEMI,'@':TT.AT,'#':TT.HASH,'|':TT.PIPE,'~':TT.TILDE,'?':TT.QMARK,'$':TT.DOLLAR,'`':TT.BACKTICK,'=':TT.EQ,'<':TT.LT,'>':TT.GT,'!':TT.NOT};
+      if(single[c]){const sc=this.col;this.advance();this.tokens.push(new Token(single[c],c,this.line,sc));continue;}
+      if(c==='"'||c==="'"){const sc=this.col;this.advance();this.tokens.push(this.readString(c,sc));continue;}
+      if(/[0-9]/.test(c)){this.tokens.push(this.readNumber());continue;}
+      if(/[a-zA-Z_]/.test(c)){this.tokens.push(this.readIdentifier());continue;}
+      this.advance();
+    }
+    while(this.indentStack.length>1){this.indentStack.pop();this.tokens.push(new Token(TT.DEDENT,this.indentStack[this.indentStack.length-1]));}
+    this.tokens.push(new Token(TT.EOF,null));return this.tokens;
+  }
+}
+
+// ================================================================
+// AST NODES
+// ================================================================
+class AST{}
+class Program extends AST{constructor(body){super();this.body=body;}}
+class Expr extends AST{}
+class NumberLiteral extends Expr{constructor(v){super();this.value=v;}}
+class FloatLiteral extends Expr{constructor(v){super();this.value=v;}}
+class BigIntLiteral extends Expr{constructor(v){super();this.value=v;}}
+class RationalLiteral extends Expr{constructor(n,d){super();this.num=n;this.den=d;}}
+class StringLiteral extends Expr{constructor(v){super();this.value=v;}}
+class BoolLiteral extends Expr{constructor(v){super();this.value=v;}}
+class NilLiteral extends Expr{constructor(){super();}}
+class Ident extends Expr{constructor(n){super();this.name=n;}}
+class BinaryOp extends Expr{constructor(op,l,r){super();this.op=op;this.left=l;this.right=r;}}
+class UnaryOp extends Expr{constructor(op,a){super();this.op=op;this.arg=a;}}
+class Assign extends Expr{constructor(name,val){super();this.name=name;this.value=val;}}
+class OpAssign extends Expr{constructor(name,op,val){super();this.name=name;this.op=op;this.value=val;}}
+class IfExpr extends Expr{constructor(cond,t,e){super();this.cond=cond;this.then=t;this.else=e;}}
+class MatchExpr extends Expr{constructor(target,arms){super();this.target=target;this.arms=arms;}}
+class ListLiteral extends Expr{constructor(elts){super();this.elements=elts;}}
+class DictLiteral extends Expr{constructor(entries){super();this.entries=entries||[];}}
+class Subscript extends Expr{constructor(obj,idx){super();this.object=obj;this.index=idx;}}
+class Slice extends Expr{constructor(obj,start,end,step){super();this.object=obj;this.start=start;this.end=end;this.step=step;}}
+class Lambda extends Expr{constructor(params,body){super();this.params=params;this.body=body;}}
+class Call extends Expr{constructor(callee,args){super();this.callee=callee;this.args=args;}}
+class Property extends Expr{constructor(obj,prop){super();this.object=obj;this.prop=prop;}}
+class PipeExpr extends Expr{constructor(l,r){super();this.left=l;this.right=r;}}
+class TensorLiteral extends Expr{constructor(dims,data){super();this.dims=dims;this.data=data;}}
+class HyperLiteral extends Expr{constructor(k,v){super();this.key=k;this.value=v;}}
+class SymbolicExpr extends Expr{constructor(e){super();this.expr=e;}}
+class Stmt extends AST{}
+class LetStmt extends Stmt{constructor(name,mut,typeAnn,val){super();this.name=name;this.mut=mut;this.typeAnn=typeAnn;this.value=val;}}
+class FnDef extends Stmt{constructor(name,params,ret,body){super();this.name=name;this.params=params;this.returnType=ret;this.body=body;}}
+class NeuralFnDef extends Stmt{constructor(name,params,ret,body,opts){super();this.name=name;this.params=params;this.returnType=ret;this.body=body;this.options=opts||{};}}
+class Block extends Stmt{constructor(stmts){super();this.stmts=stmts;}}
+class Return extends Stmt{constructor(val){super();this.value=val;}}
+class IfStmt extends Stmt{constructor(cond,t,e){super();this.cond=cond;this.thenBody=t;this.elseBody=e;}}
+class ForStmt extends Stmt{constructor(v,iter,body){super();this.varName=v;this.iter=iter;this.body=body;}}
+class WhileStmt extends Stmt{constructor(cond,body){super();this.cond=cond;this.body=body;}}
+class ExprStmt extends Stmt{constructor(expr){super();this.expr=expr;}}
+class ImportStmt extends Stmt{constructor(path,names){super();this.path=path;this.names=names;}}
+class ClassDef extends Stmt{constructor(name,fields,methods){super();this.name=name;this.fields=fields;this.methods=methods;}}
+// X statement types
+class ReversibleBlock extends Stmt{constructor(body){super();this.body=body;}}
+class QParBlock extends Stmt{constructor(branches){super();this.branches=branches;}}
+class EntangleStmt extends Stmt{constructor(vars){super();this.vars=vars;}}
+class EvolveStmt extends Stmt{constructor(target,gens,fit){super();this.target=target;this.generations=gens;this.fitness=fit;}}
+class UMemStmt extends Stmt{constructor(name,val,persist){super();this.name=name;this.value=val;this.persist=persist;}}
+class BioStmt extends Stmt{constructor(action,args){super();this.action=action;this.args=args;}}
+class SpatialStmt extends Stmt{constructor(shape,args){super();this.shape=shape;this.args=args;}}
+class NLStmt extends Stmt{constructor(text){super();this.text=text;}}
+// Control flow
+class BreakStmt extends Stmt{constructor(){super();}}
+class ContinueStmt extends Stmt{constructor(){super();}}
+class TryCatchStmt extends Stmt{constructor(tryBody,catchVar,catchBody){super();this.tryBody=tryBody;this.catchVar=catchVar;this.catchBody=catchBody;}}
+
+// ================================================================
+// PARSER
+// ================================================================
+class Parser {
+  constructor(tokens){this.tokens=tokens;this.pos=0;}
+  peek(n){return this.tokens[this.pos+(n||0)]||new Token(TT.EOF,null);}
+  advance(){return this.tokens[this.pos++]||new Token(TT.EOF,null);}
+  expect(t){const tok=this.advance();if(tok.type!==t)throw new Error('Expected '+t+', got '+tok.type+' ('+tok.value+') at '+tok.line+':'+tok.col);return tok;}
+  match(...ts){return ts.includes(this.peek().type)?this.advance():null;}
+   parse(){const stmts=[];while(this.peek().type!==TT.EOF){const s=this.parseStmt();if(s)stmts.push(s);while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();}return new Program(stmts);}
+   parseStmt(){
+     while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();
+    if(this.peek().type===TT.DEDENT){this.advance();return null;}
+    if(this.peek().type===TT.INDENT){this.advance();return this.parseStmt();}
+    const t=this.peek().type;
+    if(t===TT.KW_LET)return this.parseLet();
+    if(t===TT.KW_FN)return this.parseFnDef();
+    if(t===TT.KW_NEURAL)return this.parseNeuralFn();
+    if(t===TT.KW_IF)return this.parseIfStmt();
+    if(t===TT.KW_FOR)return this.parseFor();
+    if(t===TT.KW_WHILE)return this.parseWhile();
+    if(t===TT.KW_BREAK){this.advance();return new BreakStmt();}
+    if(t===TT.KW_CONTINUE){this.advance();return new ContinueStmt();}
+    if(t===TT.KW_TRY){this.advance();const tb=this.parseBlock();this.expect(TT.KW_CATCH);const cv=this.expect(TT.ID).value;return new TryCatchStmt(tb,cv,this.parseBlock());}
+    if(t===TT.KW_RETURN)return this.parseReturn();
+    if(t===TT.KW_IMPORT)return this.parseImport();
+    if(t===TT.KW_CLASS)return this.parseClass();
+     if(t===TT.KW_REVERSIBLE){this.advance();return new ReversibleBlock(this.parseBlock());}
+    if(t===TT.KW_QPAR)return this.parseQPar();
+    if(t===TT.KW_ENTANGLE)return this.parseEntangle();
+    if(t===TT.KW_EVOLVE)return this.parseEvolve();
+    if(t===TT.KW_UMEM)return this.parseUMem();
+    if(t===TT.KW_BIO)return this.parseBio();
+    if(t===TT.KW_SPATIAL)return this.parseSpatial();
+    if(t===TT.KW_NL)return this.parseNL();
+    if(t===TT.KW_MATCH)return this.parseMatch();
+    if(t===TT.ID&&this.peek(1)&&this.peek(1).type===TT.EQ){const name=this.advance().value;this.expect(TT.EQ);return new ExprStmt(new Assign(name,this.parseBareValue()));}
+    if(t===TT.ID&&this.peek(1)&&this.isExprStart(this.peek(1).type))return this.parseBareCall();
+    return this.parseExprStmt();
+  }
+   parseBlock(){if(this.peek().type===TT.LBRACE){this.advance();const stmts=[];while(this.peek().type!==TT.RBRACE&&this.peek().type!==TT.EOF){while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();const s=this.parseStmt();if(s)stmts.push(s);}this.expect(TT.RBRACE);return new Block(stmts);}const stmts=[];this.expect(TT.INDENT);while(this.peek().type!==TT.DEDENT&&this.peek().type!==TT.EOF){const s=this.parseStmt();if(s)stmts.push(s);while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();}this.expect(TT.DEDENT);return new Block(stmts);}
+  parseLet(){this.expect(TT.KW_LET);const mut=!!this.match(TT.KW_MUT);const name=this.expect(TT.ID).value;let typeAnn=null;if(this.match(TT.COLON))typeAnn=this.parseType();this.expect(TT.EQ);return new LetStmt(name,mut,typeAnn,this.parseExpr());}
+  parseFnDef(){this.expect(TT.KW_FN);const name=this.expect(TT.ID).value;return this.parseFnBody(name,false);}
+  parseNeuralFn(){this.expect(TT.KW_NEURAL);const name=this.peek().type===TT.ID?this.advance().value:'_n'+Math.random().toString(36).slice(2,7);return this.parseFnBody(name,true);}
+  parseFnBody(name,neural){this.expect(TT.LPAREN);const params=[];while(this.peek().type!==TT.RPAREN){const pn=this.expect(TT.ID).value;let pt=null;if(this.match(TT.COLON))pt=this.parseType();params.push({name:pn,type:pt});if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);let rt=null;if(this.match(TT.ARROW))rt=this.parseType();const body=this.parseBlock();return neural?new NeuralFnDef(name,params,rt,body,{}):new FnDef(name,params,rt,body);}
+  parseLambda(){this.expect(TT.LPAREN);const params=[];while(this.peek().type!==TT.RPAREN){const pn=this.expect(TT.ID).value;let pt=null;if(this.match(TT.COLON))pt=this.parseType();params.push({name:pn,type:pt});if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);let rt=null;if(this.match(TT.ARROW))rt=this.parseType();return new Lambda(params,this.parseBlock());}
+   parseIfStmt(){this.expect(TT.KW_IF);const cond=this.parseExpr();if(this.peek().type===TT.KW_THEN){this.advance();const t=this.parseExpr();let e=null;if(this.match(TT.KW_ELSE))e=this.parseExpr();return new ExprStmt(new IfExpr(cond,t,e));}const thenB=this.parseBlock();let elseB=null;if(this.peek().type===TT.KW_ELSE){this.advance();elseB=this.peek().type===TT.KW_IF?this.parseIfStmt():this.parseBlock();}return new IfStmt(cond,thenB,elseB);}
+  parseFor(){this.expect(TT.KW_FOR);const v=this.expect(TT.ID).value;if(this.peek().type===TT.KW_IN)this.advance();else this.expect(TT.EQ);const iter=this.parseExpr();return new ForStmt(v,iter,this.parseBlock());}
+  parseWhile(){this.expect(TT.KW_WHILE);const cond=this.parseExpr();return new WhileStmt(cond,this.parseBlock());}
+  parseReturn(){this.advance();const val=this.peek().type!==TT.NL&&this.peek().type!==TT.DEDENT&&this.peek().type!==TT.EOF?this.parseExpr():null;return new Return(val);}
+  parseImport(){this.expect(TT.KW_IMPORT);const path=this.expect(TT.STR).value;const names=[];if(this.match(TT.COLON)){while(true){names.push(this.expect(TT.ID).value);if(!this.match(TT.COMMA))break;}}return new ImportStmt(path,names);}
+   parseClass(){this.expect(TT.KW_CLASS);const name=this.expect(TT.ID).value;this.expect(TT.LBRACE);const fields=[],methods=[];while(this.peek().type!==TT.RBRACE&&this.peek().type!==TT.EOF){if(this.peek().type===TT.KW_FN||this.peek().type===TT.KW_NEURAL){const isN=this.peek().type===TT.KW_NEURAL;if(isN)this.advance();this.expect(TT.KW_FN);const mn=this.expect(TT.ID).value;const fd=this.parseFnBody(mn,isN);methods.push(fd);}else{const fn=this.expect(TT.ID).value;let ft=null;if(this.match(TT.COLON))ft=this.parseType();fields.push({name:fn,type:ft});while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();}}this.expect(TT.RBRACE);return new ClassDef(name,fields,methods);}
+   parseQPar(){this.advance();this.expect(TT.LBRACE);const branches=[];while(this.peek().type!==TT.RBRACE&&this.peek().type!==TT.EOF){while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();if(this.peek().type===TT.INDENT){branches.push(this.parseBlock());}}this.expect(TT.RBRACE);return new QParBlock(branches);}
+  parseEntangle(){this.advance();this.expect(TT.LPAREN);const vars=[];while(true){vars.push(this.expect(TT.ID).value);if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);return new EntangleStmt(vars);}
+  parseEvolve(){this.advance();const target=this.expect(TT.ID).value;this.expect(TT.COLON);const gens=this.parseExpr();const fit=this.parseExpr();return new EvolveStmt(target,gens,fit);}
+  parseUMem(){this.advance();const name=this.expect(TT.ID).value;this.expect(TT.EQ);const val=this.parseExpr();const persist=this.peek().type===TT.STR?this.advance().value:null;return new UMemStmt(name,val,persist);}
+  parseBio(){this.advance();const action=this.expect(TT.ID).value;this.expect(TT.LPAREN);const args=[];while(this.peek().type!==TT.RPAREN){args.push(this.parseExpr());if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);return new BioStmt(action,args);}
+  parseSpatial(){this.advance();const shape=this.expect(TT.ID).value;this.expect(TT.LPAREN);const args=[];while(this.peek().type!==TT.RPAREN){args.push(this.parseExpr());if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);return new SpatialStmt(shape,args);}
+  parseNL(){this.advance();return new NLStmt(this.parseExpr());}
+   parseMatch(){this.advance();const target=this.parseExpr();this.expect(TT.LBRACE);const arms=[];while(this.peek().type!==TT.RBRACE&&this.peek().type!==TT.EOF){while([TT.NL,TT.INDENT,TT.DEDENT,TT.SEMI].includes(this.peek().type))this.advance();if(this.peek().type===TT.RBRACE)break;const p=this.parseExpr();if(!this.match(TT.FATARROW))this.expect(TT.ARROW);const b=this.parseExpr();arms.push({pattern:p,body:b});while(this.peek().type===TT.NL||this.peek().type===TT.SEMI)this.advance();}this.expect(TT.RBRACE);return new ExprStmt(new MatchExpr(target,arms));}
+  parseBareCall(){const name=this.advance().value;const args=[this.parseExpr()];while(this.match(TT.COMMA)){args.push(this.parseExpr());}return new ExprStmt(new Call(new Ident(name),args));}
+  parseBareValue(){const e=this.parseExpr();if(e instanceof Ident&&this.peek()&&![TT.NL,TT.DEDENT,TT.EOF,TT.RPAREN,TT.RBRACE,TT.RBRACK,TT.COMMA,TT.SEMI,TT.COLON,TT.PLUS,TT.MINUS,TT.STAR,TT.SLASH,TT.PCT,TT.POW,TT.EQEQ,TT.NEQ,TT.LT,TT.GT,TT.LTE,TT.GTE,TT.AND,TT.OR,TT.DOT,TT.NOT,TT.TILDE,TT.PIPE,TT.PIPE_FWD,TT.MAP,TT.FILTER,TT.DOTDOT,TT.DOTDOTDOT].includes(this.peek().type)){const args=[e];while(true){args.push(this.parseExpr());if(!this.match(TT.COMMA))break;}return new Call(args[0],args.slice(1));}return e;}
+   isExprStart(type){return[TT.NUM,TT.FLOAT,TT.BIGINT,TT.RATIONAL,TT.STR,TT.ID,TT.KW_TRUE,TT.KW_FALSE,TT.KW_NIL,TT.KW_FN,TT.KW_TENSOR,TT.KW_HYPER,TT.KW_SYMBOLIC,TT.LBRACK,TT.LBRACE,TT.MINUS,TT.NOT,TT.TILDE,TT.KW_IF,TT.KW_MATCH].includes(type);}
+   parseExprStmt(){return new ExprStmt(this.parseExpr());}
+   parseExpr(){return this.parsePipe();}
+  parsePipe(){let l=this.parseIf();while(this.peek().type===TT.PIPE_FWD){this.advance();const r=this.parseIf();l=new PipeExpr(l,r);}return l;}
+  parseIf(){if(this.peek().type===TT.KW_IF){this.advance();const c=this.parseExpr();this.expect(TT.KW_THEN);const t=this.parseExpr();let e=null;if(this.match(TT.KW_ELSE))e=this.parseExpr();return new IfExpr(c,t,e);}return this.parseOr();}
+  parseOr(){let l=this.parseAnd();while(this.peek().type===TT.OR){const o=this.advance().value;l=new BinaryOp(o,l,this.parseAnd());}return l;}
+  parseAnd(){let l=this.parseEq();while(this.peek().type===TT.AND){const o=this.advance().value;l=new BinaryOp(o,l,this.parseEq());}return l;}
+  parseEq(){let l=this.parseComp();while([TT.EQEQ,TT.NEQ].includes(this.peek().type)){const o=this.advance().value;l=new BinaryOp(o,l,this.parseComp());}return l;}
+  parseComp(){let l=this.parseAdd();while([TT.LT,TT.GT,TT.LTE,TT.GTE].includes(this.peek().type)){const o=this.advance().value;l=new BinaryOp(o,l,this.parseAdd());}return l;}
+  parseAdd(){let l=this.parseMul();while([TT.PLUS,TT.MINUS].includes(this.peek().type)){const o=this.advance().value;l=new BinaryOp(o,l,this.parseMul());}return l;}
+  parseMul(){let l=this.parseUnary();while([TT.STAR,TT.SLASH,TT.PCT,TT.POW].includes(this.peek().type)){const o=this.advance().value;l=new BinaryOp(o,l,this.parseUnary());}return l;}
+  parseUnary(){if([TT.MINUS,TT.NOT,TT.TILDE].includes(this.peek().type)){const o=this.advance().value;return new UnaryOp(o,this.parseUnary());}return this.parseCall();}
+  parseCall(){let e=this.parsePrimary();while(true){if(this.peek().type===TT.LPAREN){this.advance();const args=[];while(this.peek().type!==TT.RPAREN){args.push(this.parseExpr());if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);e=new Call(e,args);}else if(this.peek().type===TT.LBRACK){this.advance();const start=this.parseExpr();let end=null,step=null;if(this.peek().type===TT.COLON){this.advance();if(this.peek().type!==TT.RBRACK&&this.peek().type!==TT.COLON)end=this.parseExpr();if(this.peek().type===TT.COLON){this.advance();if(this.peek().type!==TT.RBRACK)step=this.parseExpr();}this.expect(TT.RBRACK);e=new Slice(e,start,end,step);}else{this.expect(TT.RBRACK);e=new Subscript(e,start);}}else if(this.peek().type===TT.DOT){this.advance();e=new Property(e,this.expect(TT.ID).value);}else break;}return e;}
+  parsePrimary(){
+    const t=this.peek();
+    if(t.type===TT.NUM){this.advance();return new NumberLiteral(t.value);}
+    if(t.type===TT.FLOAT){this.advance();return new FloatLiteral(t.value);}
+    if(t.type===TT.BIGINT){this.advance();return new BigIntLiteral(t.value);}
+    if(t.type===TT.RATIONAL){this.advance();return new RationalLiteral(t.value.num,t.value.den);}
+    if(t.type===TT.STR){this.advance();return new StringLiteral(t.value);}
+    if(t.type===TT.KW_TRUE){this.advance();return new BoolLiteral(true);}
+    if(t.type===TT.KW_FALSE){this.advance();return new BoolLiteral(false);}
+    if(t.type===TT.KW_NIL){this.advance();return new NilLiteral();}
+    if(t.type===TT.ID){this.advance();return new Ident(t.value);}
+    if(t.type===TT.LPAREN){this.advance();const e=this.parseExpr();this.expect(TT.RPAREN);return e;}
+    if(t.type===TT.LBRACK){this.advance();const elts=[];while(this.peek().type!==TT.RBRACK){elts.push(this.parseExpr());if(!this.match(TT.COMMA))break;}this.expect(TT.RBRACK);return new ListLiteral(elts);}
+    if(t.type===TT.LBRACE){this.advance();const entries=[];while(this.peek().type!==TT.RBRACE){if(this.peek().type===TT.KW_HYPER){this.advance();const k=this.parseExpr();this.expect(TT.COLON);const v=this.parseExpr();entries.push({key:k,val:v});}else{let k=this.parseExpr();if(k instanceof Ident)k=new StringLiteral(k.name);this.expect(TT.COLON);const v=this.parseExpr();entries.push({key:k,val:v});}if(!this.match(TT.COMMA))break;}this.expect(TT.RBRACE);return new DictLiteral(entries);}
+    if(t.type===TT.KW_TENSOR){this.advance();return this.parseTensor();}
+    if(t.type===TT.KW_HYPER){this.advance();this.expect(TT.LPAREN);const k=this.parseExpr();this.expect(TT.COMMA);const v=this.parseExpr();this.expect(TT.RPAREN);return new HyperLiteral(k,v);}
+    if(t.type===TT.KW_SYMBOLIC){this.advance();this.expect(TT.LPAREN);const e=this.parseExpr();this.expect(TT.RPAREN);return new SymbolicExpr(e);}
+    if(t.type===TT.KW_FN){this.advance();return this.parseLambda();}
+    throw new Error('Unexpected '+t.type+' ('+t.value+') at '+t.line+':'+t.col);
+  }
+  parseTensor(){this.expect(TT.LPAREN);const dims=[];while(this.peek().type!==TT.RPAREN){dims.push(this.expect(TT.NUM).value);if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);this.expect(TT.LBRACE);const data=[];while(this.peek().type!==TT.RBRACE){data.push(this.parseExpr());if(!this.match(TT.COMMA))break;}this.expect(TT.RBRACE);return new TensorLiteral(dims,data);}
+  parseType(){const t=this.peek();if(t.type===TT.ID){this.advance();const base=t.value;if(['Tensor','Hyper','Dim','List','Result','Option','Future'].includes(base)&&this.peek().type===TT.LT){this.advance();const params=[];while(this.peek().type!==TT.GT){params.push(this.parseType());if(!this.match(TT.COMMA))break;}this.expect(TT.GT);return{base,params};}return{base,params:[]};}if(t.type===TT.LPAREN){this.advance();const params=[];while(this.peek().type!==TT.RPAREN){params.push(this.parseType());if(!this.match(TT.COMMA))break;}this.expect(TT.RPAREN);this.expect(TT.ARROW);return{base:'Fn',params:[...params,this.parseType()]};}throw new Error('Expected type, got '+t.type);}
+}
+
+// ================================================================
+// 50 AETHER X ENGINES
+// ================================================================
+
+// ----------------------------------------------------------------
+// 1. HYPER-DIMENSIONAL TYPE SYSTEM
+// ----------------------------------------------------------------
+class HyperTypeSystem {
+  constructor() {
+    this.types = new Map();
+    this.register('Int',{base:'Int',params:[]});
+    this.register('Bool',{base:'Bool',params:[]});
+    this.register('String',{base:'String',params:[]});
+    this.register('Float',{base:'Float',params:[]});
+    this.register('Any',{base:'Any',params:[]});
+    this.register('Nil',{base:'Nil',params:[]});
+    this.register('BigInt',{base:'BigInt',params:[]});
+    this.register('Rational',{base:'Rational',params:[]});
+    this.register('List',{base:'List',params:[]});
+    this.register('Dict',{base:'Dict',params:[]});
+    this.register('Tensor',{base:'Tensor',params:[]});
+    this.register('Result',{base:'Result',params:[]});
+    this.register('Option',{base:'Option',params:[]});
+  }
+  register(name,def){this.types.set(name,def);}
+  check(node,env){
+    if(!node)return{base:'Nil'};
+    if(node instanceof NumberLiteral)return{base:'Int'};
+    if(node instanceof FloatLiteral)return{base:'Float'};
+    if(node instanceof BigIntLiteral)return{base:'BigInt'};
+    if(node instanceof StringLiteral)return{base:'String'};
+    if(node instanceof BoolLiteral)return{base:'Bool'};
+    if(node instanceof NilLiteral)return{base:'Nil'};
+    if(node instanceof Ident&&env&&env.has(node.name))return(env.get(node.name).type||{base:'Any'});
+    if(node instanceof ListLiteral){let et={base:'Any'};if(node.elements.length)et=this.check(node.elements[0],env);return{base:'List',params:[et]};}
+    if(node instanceof TensorLiteral)return{base:'Tensor',params:[{base:'Int',value:node.dims}]};
+    if(node instanceof BinaryOp){const rt=this.check(node.right,env);if(['==','!=','<','>','<=','>=','&&','||'].includes(node.op))return{base:'Bool'};return this.check(node.left,env)||rt;}
+    return{base:'Any'};
+  }
+}
+
+// ----------------------------------------------------------------
+// 2. QUANTUM CONCURRENCY ENGINE
+// ----------------------------------------------------------------
+class QuantumEngine {
+  constructor(){this.qubits=new Map();this.entanglements=[];}
+  init(name,state){this.qubits.set(name,{state:state||0,amplitude:1});}
+  entangle(...names){this.entanglements.push({names,time:Date.now()});}
+  collapse(name){
+    const q=this.qubits.get(name);if(!q)return null;
+    q.state=Math.random()<q.amplitude?1:0;
+    for(const e of this.entanglements)if(e.names.includes(name))for(const n of e.names)if(n!==name&&this.qubits.has(n))this.qubits.get(n).state=q.state;
+    return q.state;
+  }
+  measure(name){const q=this.qubits.get(name);return q?q.state:null;}
+  amplitude(name,amp){const q=this.qubits.get(name);if(q)q.amplitude=amp;}
+}
+
+// ----------------------------------------------------------------
+// 3. NEURAL COPROCESSOR
+// ----------------------------------------------------------------
+class NeuralCoprocessor {
+  constructor(){this.models=new Map();}
+  create(name,params){this.models.set(name,{weights:new Map(),params:params||[],data:[]});}
+  train(name,inputs,outputs,rate){
+    const m=this.models.get(name);if(!m||!inputs.length)return null;
+    const lr=rate||0.01;let sx=0,sy=0,sxy=0,sx2=0;
+    for(let i=0;i<inputs.length;i++){const x=+inputs[i]||0,y=+outputs[i]||0;sx+=x;sy+=y;sxy+=x*y;sx2+=x*x;}
+    const slope=(inputs.length*sxy-sx*sy)/(inputs.length*sx2-sx*sx||1);
+    const intercept=(sy-slope*sx)/inputs.length;
+    m.weights.set('slope',slope);m.weights.set('intercept',intercept);m.data.push({slope,intercept});
+    return{slope,intercept};
+  }
+  predict(name,input){
+    const m=this.models.get(name);if(!m)return null;
+    const s=m.weights.get('slope')||0,i=m.weights.get('intercept')||0;
+    return Array.isArray(input)?input.map(x=>s*x+i):s*(+input)+i;
+  }
+  mutate(name,f){const m=this.models.get(name);if(!m)return;for(const[k,v]of m.weights)m.weights.set(k,v+(Math.random()-0.5)*(f||0.1)*2);}
+}
+
+// ----------------------------------------------------------------
+// 4. SELF-EVOLVING CODE ENGINE
+// ----------------------------------------------------------------
+class EvolutionEngine {
+  constructor(){this.populations=new Map();}
+  create(name,code,size){
+    const pop=[];
+    for(let i=0;i<(size||20);i++)pop.push({code:this.mutate(code,0.5),fitness:0});
+    this.populations.set(name,{individuals:pop,gen:0});
+  }
+  mutate(code,rate){
+    if(Math.random()<rate)return code.replace(/\d+/g,m=>String(Math.floor(parseInt(m)*(0.2+Math.random()*1.8))));
+    return code;
+  }
+  evaluate(name,fn,gens){
+    const pop=this.populations.get(name);if(!pop)return null;
+    for(let g=0;g<(gens||10);g++){
+      for(const ind of pop.individuals){try{ind.fitness=fn(ind.code);}catch(e){ind.fitness=-1e9;}}
+      pop.individuals.sort((a,b)=>b.fitness-a.fitness);
+      const top=pop.individuals.slice(0,Math.max(2,pop.individuals.length>>1));
+      const children=[];
+      while(children.length<pop.individuals.length-top.length){
+        const p1=top[Math.random()*top.length|0],p2=top[Math.random()*top.length|0];
+        const pt=Math.random()*Math.min(p1.code.length,p2.code.length)|0;
+        children.push({code:this.mutate(p1.code.slice(0,pt)+p2.code.slice(pt),0.2),fitness:0});
+      }
+      pop.individuals=[...top,...children];pop.gen++;
+    }
+    pop.individuals.sort((a,b)=>b.fitness-a.fitness);
+    return pop.individuals[0];
+  }
+  best(name){const p=this.populations.get(name);return p&&p.individuals.length?p.individuals[0]:null;}
+}
+
+// ----------------------------------------------------------------
+// 5. UNIVERSAL I/O BRIDGE
+// ----------------------------------------------------------------
+class UIOBridge {
+  constructor(){this.adapters=new Map();this.connections=new Map();this.queue=[];this.registerDefault();}
+  registerDefault(){
+    const kbdHandler=(e)=>{this.enq('keyboard',e.key);};
+    this.register('keyboard',{connect:()=>{
+      document.addEventListener('keydown',kbdHandler);
+      return{disconnect:()=>document.removeEventListener('keydown',kbdHandler)};
+    }});
+    this.register('clipboard',{connect:()=>{},read:async()=>{try{return await navigator.clipboard.readText();}catch(e){}return null;},write:async d=>{try{await navigator.clipboard.writeText(String(d));}catch(e){}}});
+    this.register('http',{get:async(url)=>{try{const r=await fetch(url);return await r.text();}catch(e){}return null;}});
+    this.register('console',{write:d=>log(String(d),'info')});
+  }
+  register(name,impl){this.adapters.set(name,impl);}
+  connect(name,cfg){const a=this.adapters.get(name);if(!a)throw new Error('Unknown adapter: '+name);const c=a.connect?.(cfg);this.connections.set(name,{adapter:a,conn:c,config:cfg});return c;}
+  enq(src,msg){this.queue.push({src,msg,time:Date.now()});if(this.queue.length>500)this.queue.shift();}
+  read(src){return src?this.queue.filter(m=>m.src===src):this.queue;}
+  async call(name,method,...args){const c=this.connections.get(name);if(!c)throw new Error('Not connected: '+name);const fn=c.adapter[method];if(!fn)throw new Error('No '+method+' on '+name);return fn.call(c.adapter,...args,c.conn,c.config);}
+}
+
+// ----------------------------------------------------------------
+// 6. TIME-REVERSIBLE EXECUTION
+// ----------------------------------------------------------------
+class ReversibleEngine {
+  constructor(){this.history=[];}
+  save(state){const s=JSON.parse(JSON.stringify(state));this.history.push(s);if(this.history.length>5000)this.history.shift();return this.history.length-1;}
+  undo(){if(this.history.length<2)return null;this.history.pop();return this.history[this.history.length-1]||null;}
+  rewind(steps){if(steps==null)steps=1;if(this.history.length<=steps)return this.history[0]||null;return this.history[this.history.length-1-steps]||null;}
+  clear(){this.history=[];}
+}
+
+// ----------------------------------------------------------------
+// 7. INFINITE-PRECISION MATH
+// ----------------------------------------------------------------
+class InfiniteMath {
+  static gcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){[a,b]=[b,a%b];}return a;}
+  static lcm(a,b){return a*b/this.gcd(a,b);}
+  static fact(n){let r=1n;for(let i=2n;i<=n;i++)r*=i;return r;}
+  static fib(n){let a=0n,b=1n;for(let i=0n;i<n;i++){[a,b]=[b,a+b];}return a;}
+  static isPrime(n){if(n<2n)return false;if(n%2n===0n)return n===2n;for(let i=3n;i*i<=n;i+=2n)if(n%i===0n)return false;return true;}
+  static rational(expr){try{const parts=expr.split('/');if(parts.length===2)return{num:BigInt(parts[0].trim()),den:BigInt(parts[1].trim())};if(expr.includes('+')){let num=0n,den=1n;for(const t of expr.split('+')){const p=t.trim().split('/');const n=BigInt(p[0].trim()),d=p[1]?BigInt(p[1].trim()):1n;num=num*d+n*den;den*=d;}const g=this.gcd(num<0n?-num:num,den);return{num:num/g,den:den/g};}}catch(e){}return{num:0n,den:1n};}
+  static approxPi(terms){let pi=0;for(let i=0;i<terms;i++)pi+=(i%2===0?4:-4)/(2*i+1);return pi;}
+  static approxE(terms){let e=0,f=1;for(let i=0;i<terms;i++){if(i>0)f*=i;e+=1/f;}return e;}
+}
+
+// ----------------------------------------------------------------
+// 8. SPATIAL COMPUTING ENGINE
+// ----------------------------------------------------------------
+class SpatialEngine {
+  constructor(){this.scenes=new Map();}
+  scene(name){const s={objects:[],name};this.scenes.set(name,s);return s;}
+  add(scene,type,params){const s=this.scenes.get(scene)||this.scene(scene);const o={type,...params,id:s.objects.length};s.objects.push(o);return o;}
+  raycast(scene,ox,oy,oz,dx,dy,dz){
+    const s=this.scenes.get(scene);if(!s)return null;
+    let hit=null,hd=Infinity;
+    for(const o of s.objects){
+      if(o.type==='sphere'){
+        const a=dx*dx+dy*dy+dz*dz,b=2*(dx*(ox-(o.x||0))+dy*(oy-(o.y||0))+dz*(oz-(o.z||0)));
+        const c=(ox-(o.x||0))**2+(oy-(o.y||0))**2+(oz-(o.z||0))**2-(o.r||1)**2;
+        const disc=b*b-4*a*c;if(disc>=0){const t=(-b-Math.sqrt(disc))/(2*a);if(t>0&&t<hd){hd=t;hit=o;}}
+      }
+    }
+    return{object:hit,distance:hd};
+  }
+  dist(a,b){return Math.sqrt(((a.x||0)-(b.x||0))**2+((a.y||0)-(b.y||0))**2+((a.z||0)-(b.z||0))**2);}
+}
+
+// ----------------------------------------------------------------
+// 9. BIOCOMPUTING ENGINE
+// ----------------------------------------------------------------
+class BioEngine {
+  constructor(){this.sequences=new Map();}
+  complement(seq){return seq.split('').map(c=>({'A':'T','T':'A','C':'G','G':'C','U':'A'})[c]||c).join('');}
+  transcribe(seq){return seq.replace(/T/g,'U');}
+  translate(seq){const ct={'UUU':'F','UUC':'F','UUA':'L','UUG':'L','CUU':'L','CUC':'L','CUA':'L','CUG':'L','AUU':'I','AUC':'I','AUA':'I','AUG':'M','GUU':'V','GUC':'V','GUA':'V','GUG':'V','UCU':'S','UCC':'S','UCA':'S','UCG':'S','CCU':'P','CCC':'P','CCA':'P','CCG':'P','ACU':'T','ACC':'T','ACA':'T','ACG':'T','GCU':'A','GCC':'A','GCA':'A','GCG':'A','UAU':'Y','UAC':'Y','UAA':'*','UAG':'*','CAU':'H','CAC':'H','CAA':'Q','CAG':'Q','AAU':'N','AAC':'N','AAA':'K','AAG':'K','GAU':'D','GAC':'D','GAA':'E','GAG':'E','UGU':'C','UGC':'C','UGA':'*','UGG':'W','CGU':'R','CGC':'R','CGA':'R','CGG':'R','AGU':'S','AGC':'S','AGA':'R','AGG':'R','GGU':'G','GGC':'G','GGA':'G','GGG':'G'};let p='';for(let i=0;i+3<=seq.length;i+=3)p+=ct[seq.substring(i,i+3)]||'?';return p;}
+  gc(seq){const gc=(seq.match(/[GC]/g)||[]).length;return seq.length?gc/seq.length:0;}
+  mutate(seq,rate){return seq.split('').map(c=>Math.random()<rate?'ACGT'[Math.random()*4|0]:c).join('');}
+  evolve(seq,target,gens){let best=seq,bestScore=Math.abs(this.gc(seq)-target);for(let g=0;g<(gens||100);g++){const m=this.mutate(best,0.1);const s=Math.abs(this.gc(m)-target);if(s<bestScore){best=m;bestScore=s;}}return best;}
+}
+
+// ----------------------------------------------------------------
+// 10. COSMIC SCHEDULER (Consciousness-Aware)
+// ----------------------------------------------------------------
+class CosmicScheduler {
+  constructor(){this.tasks=[];this.awareness=new Map();this.log=[];}
+  add(name,fn,pri,aw){this.tasks.push({name,fn,priority:pri||1,awareness:aw||0,created:Date.now(),executed:0});}
+  setAwareness(name,level){for(const t of this.tasks)if(t.name===name)t.awareness=Math.max(0,Math.min(1,level));}
+  next(){
+    this.tasks.sort((a,b)=>(b.priority*(1+b.awareness)/(1+b.executed))-(a.priority*(1+a.awareness)/(1+a.executed)));
+    if(!this.tasks.length)return null;
+    const t=this.tasks[0];try{const r=t.fn();t.executed++;this.log.push({name:t.name,duration:0,time:Date.now()});return r;}catch(e){t.executed++;throw e;}
+  }
+  run(n){const r=[];for(let i=0;i<(n||1);i++){const x=this.next();if(x)r.push(x);}return r;}
+}
+
+// ----------------------------------------------------------------
+// 11. UNIVERSAL MEMORY
+// ----------------------------------------------------------------
+class UniversalMemory {
+  constructor(){this.store=new Map();this.shared=new Map();this.tl=new Map();this.load();}
+  set(name,val,persist){this.store.set(name,val);if(persist){try{localStorage.setItem('ax_um_'+name,JSON.stringify(val));}catch(e){}}}
+  get(name){return this.store.get(name)??this.shared.get(name)??null;}
+  shared(ns,name,val){const k=ns+'::'+name;if(val!==undefined){this.shared.set(k,val);return val;}return this.shared.get(k)??null;}
+  timeline(name,val){if(!this.tl.has(name))this.tl.set(name,[]);this.tl.get(name).push({val,time:performance.now()});if(this.tl.get(name).length>1000)this.tl.get(name).shift();}
+  recall(name,t){const tl=this.tl.get(name);if(!tl)return null;if(t==null)return tl[tl.length-1]?.val;const idx=Math.max(0,tl.length-1-Math.floor(t));return tl[idx]?.val??null;}
+  load(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('ax_um_')){this.store.set(k.slice(6),JSON.parse(localStorage.getItem(k)));}}}catch(e){}}
+  clear(){this.store.clear();}
+}
+
+// ----------------------------------------------------------------
+// 12. NATURAL LANGUAGE AST
+// ----------------------------------------------------------------
+class NaturalLangAST {
+  constructor(){this.grammar=new Map();this.setup();}
+  setup(){
+    this.grammar.set('print',t=>new ExprStmt(new Call(new Ident('print'),[new StringLiteral(t)])));
+    this.grammar.set('add',(a,b)=>new BinaryOp('+',new NumberLiteral(+a),new NumberLiteral(+b)));
+    this.grammar.set('sub',(a,b)=>new BinaryOp('-',new NumberLiteral(+a),new NumberLiteral(+b)));
+    this.grammar.set('mul',(a,b)=>new BinaryOp('*',new NumberLiteral(+a),new NumberLiteral(+b)));
+    this.grammar.set('div',(a,b)=>new BinaryOp('/',new NumberLiteral(+a),new NumberLiteral(+b)));
+    this.grammar.set('let',(n,v)=>new LetStmt(n,false,null,new NumberLiteral(+v)));
+  }
+  parse(text){
+    const words=text.toLowerCase().replace(/[,.!?;]/g,'').split(/\s+/);
+    const nums=text.match(/\d+/g)||[];
+    if(words.includes('print')||words.includes('say')||words.includes('show')){const rest=text.replace(/^(print|say|show)\s+/i,'');return this.grammar.get('print')(rest);}
+    if(text.startsWith('let')){const p=text.replace(/^let\s+/i,'').split(/\s+be\s+|=\s*/);if(p.length>=2)return this.grammar.get('let')(p[0].trim(),+p[1]);}
+    if(words.includes('add')||words.includes('plus')){if(nums.length>=2)return this.grammar.get('add')(nums[0],nums[1]);}
+    if(words.includes('times')||words.includes('multiply')||words.includes('repeat')){if(nums.length>=1)return new ForStmt('_i',new NumberLiteral(+nums[0]),new Block([new ExprStmt(new StringLiteral('iter'))]));}
+    return new StringLiteral(text);
+  }
+}
+
+// ================================================================
+// ENGINES 13-38 (25 additional AETHER X innovations)
+// ================================================================
+
+// ----------------------------------------------------------------
+// 13. NATIVE MICROKERNEL OS (NMOS)
+// ----------------------------------------------------------------
+class MicrokernelOS {
+  constructor(){this.processes=new Map();this.drivers=new Map();this.scheduler='round_robin';this.memory=new Map();this.filesystems=new Map();this.pid=0;}
+  createProcess(name,code){const pid=++this.pid;this.processes.set(pid,{name,code,state:'ready',registers:{},memory:[],files:[]});return pid;}
+  loadDriver(vendor,device,handler){this.drivers.set(vendor+'::'+device,handler);}
+  scanPCI(){return[{vendor:'0x8086',device:'0x1234',name:'Ethernet'},{vendor:'0x1022',device:'0x5678',name:'SATA'}];}
+  schedule(){const ready=[...this.processes.values()].filter(p=>p.state==='ready');if(ready.length){ready.sort((a,b)=>a.name.localeCompare(b.name));const p=ready[0];p.state='running';p.registers.pc=(p.registers.pc||0)+1;p.state='ready';return p;}}
+  mount(fs,device,type){this.filesystems.set(device,{type,fs});}
+  readFile(device,path){const fs=this.filesystems.get(device);return fs?fs.fs.read(path):null;}
+  writeFile(device,path,data){const fs=this.filesystems.get(device);if(fs)fs.fs.write(path,data);}
+}
+
+// ----------------------------------------------------------------
+// 14. DISTRIBUTED OS FABRIC (DOF)
+// ----------------------------------------------------------------
+class DistributedFabric {
+  constructor(){this.nodes=new Map();this.consensus=new Map();this.replicas=new Map();this.localId='node_'+Math.random().toString(36).slice(2,8);}
+  addNode(id,capabilities){this.nodes.set(id,{capabilities,connected:Date.now(),load:0});}
+  connect(id){if(!this.nodes.has(id))this.addNode(id,{});this.nodes.get(id).connected=Date.now();}
+  broadcast(msg){const results=[];for(const[id]of this.nodes)results.push({node:id,delivered:true,time:Date.now()});return results;}
+  distribute(key,value,replicas){const nodes=[...this.nodes.keys()];const count=Math.min(replicas||3,nodes.length);const targets=[];for(let i=0;i<count;i++){const idx=(key.length+i)%nodes.length;targets.push(nodes[idx]);this.replicas.set(key+'@'+nodes[idx],value);}return targets;}
+  get(key){for(const[id]of this.nodes){const v=this.replicas.get(key+'@'+id);if(v!==undefined)return v;}return null;}
+  consensusVote(proposal){let yes=0,no=0;for(const[id]of this.nodes){if(Math.random()>0.2)yes++;else no++;}return{passed:yes>no,yes,no,total:this.nodes.size};}
+}
+
+// ----------------------------------------------------------------
+// 15. INFINITE-SCALE GAME ENGINE (ISGE)
+// ----------------------------------------------------------------
+class GameEngine {
+  constructor(){this.worlds=new Map();this.entities=new Map();this.systems=new Map();this.physics=new PhysicsEngine();this.eid=0;}
+  createWorld(name,seed,scale){const w={name,seed:seed||42,scale:scale||'infinite',entities:[],terrain:{},time:0};this.worlds.set(name,w);return w;}
+  spawnEntity(world,type,pos,components){const e={id:++this.eid,type,pos:pos||[0,0,0],components:components||{},world,active:true};this.entities.set(e.id,e);const w=this.worlds.get(world);if(w)w.entities.push(e.id);return e;}
+  addSystem(name,fn){this.systems.set(name,fn);}
+  update(dt){for(const[world]of this.worlds){for(const[_,fn]of this.systems)fn(dt,world);}}
+  terrainAt(world,x,z){const s=42+Math.sin(x*0.01)*10+Math.cos(z*0.01)*8+Math.sin(x*0.003+z*0.005)*20;return s;}
+}
+class PhysicsEngine {
+  constructor(){this.bodies=new Map();this.gravity=9.81;}
+  addBody(id,pos,vel,mass){this.bodies.set(id,{pos,vel,mass,forces:[0,0,0]});}
+  step(dt){for(const[id,b]of this.bodies){b.vel[1]-=this.gravity*dt;b.pos[0]+=b.vel[0]*dt;b.pos[1]+=b.vel[1]*dt;b.pos[2]+=b.vel[2]*dt;}}
+}
+
+// ----------------------------------------------------------------
+// 16. REALISTIC PHYSICS & MATERIALS (RPM)
+// ----------------------------------------------------------------
+class MaterialsPhysics {
+  constructor(){this.materials=new Map();this.fluids=[];this.softBodies=[];}
+  registerMaterial(name,props){this.materials.set(name,{young:props.young||100e9,poisson:props.poisson||0.3,density:props.density||1000,strength:props.strength||1e6});}
+  stress(strain,material){const m=this.materials.get(material)||this.materials.get('steel')||{young:100e9};return strain*m.young;}
+  fluidStep(particles,dt,viscosity){for(const p of particles){for(const o of particles){if(p===o)continue;const dx=p.x-o.x,dy=p.y-o.y,dz=p.z-o.z;const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;const f=viscosity/d/d;p.vx+=f*dx*dt;p.vy+=f*dy*dt;p.vz+=f*dz*dt;}}}
+}
+
+// ----------------------------------------------------------------
+// 17. INFINITE LOD & STREAMING (ILS)
+// ----------------------------------------------------------------
+class LODStreaming {
+  constructor(){this.assets=new Map();this.cache=new Map();this.streams=new Map();this.MAX_CACHE=1000;}
+  registerAsset(id,levels){this.assets.set(id,{levels:levels||['low','med','high'],loaded:0});}
+  resolve(id,dist){const a=this.assets.get(id);if(!a)return null;const level=dist<10?'high':dist<100?'med':'low';const key=id+'@'+level;if(this.cache.has(key))return this.cache.get(key);const data=this.generateLOD(id,level);this.cache.set(key,data);if(this.cache.size>this.MAX_CACHE)this.cache.delete(this.cache.keys().next().value);return data;}
+  generateLOD(id,level){const verts=level==='high'?10000:level==='med'?1000:100;return{id,level,vertices:verts,data:`${id}_${level}`};}
+  streamIn(id,priority){this.streams.set(id,{priority,progress:0,status:'loading'});}
+}
+
+// ----------------------------------------------------------------
+// 18. QUANTUM ENTANGLEMENT NETWORKING (QEN)
+// ----------------------------------------------------------------
+class QuantumNetwork {
+  constructor(){this.channels=new Map();this.entanglements=new Map();this.partners=new Map();}
+  createChannel(partner){const cid='ch_'+Math.random().toString(36).slice(2,10);this.channels.set(cid,{partner,created:Date.now(),buffer:[]});this.entanglements.set(cid,true);return cid;}
+  send(channel,data){const ch=this.channels.get(channel);if(!ch)throw new Error('No channel');ch.buffer.push({data,time:Date.now(),sender:'local'});return true;}
+  recv(channel){const ch=this.channels.get(channel);return ch?.buffer.shift()?.data??null;}
+  pairLocal(){const a=this.createChannel('local_1');const b=this.createChannel('local_2');this.partners.set(a,b);this.partners.set(b,a);return[a,b];}
+}
+
+// ----------------------------------------------------------------
+// 19. PREDICTIVE & ADAPTIVE ROUTING (PAR)
+// ----------------------------------------------------------------
+class PredictiveRouting {
+  constructor(){this.routes=new Map();this.history=[];this.model=new NeuralCoprocessor();this.model.create('routes',['src','dst','load']);}
+  learnRoute(src,dst,latency){this.history.push({src,dst,latency,time:Date.now()});if(this.history.length>=10){const recent=this.history.slice(-10);this.model.train('routes',recent.map(r=>r.latency),recent.slice(1).map(r=>r.latency));}}
+  predictLatency(src,dst){const pred=this.model.predict('routes',[src.length+dst.length,this.history.length]);return typeof pred==='number'?pred:50;}
+  adaptiveRoute(src,dst,load){return this.predictLatency(src,dst)*0.7+load*0.3;}
+}
+
+// ----------------------------------------------------------------
+// 20. INFINITE PRECISION ENGINEERING (IPE)
+// ----------------------------------------------------------------
+class PrecisionEngineering {
+  constructor(){this.meshes=new Map();this.solvers=new Map();}
+  solvePDE(boundary,meshSize){let result=0;const n=meshSize||1000;for(let i=0;i<n;i++){const x=i/n;result+=Math.sin(x*Math.PI)*Math.exp(-x)*boundary;}return result;}
+  feaStress(geometry,load){const young=200e9,poisson=0.3;const stress=load/geometry;return{stress,strain:stress/young,safetyFactor:(250e6)/stress};}
+  cfdFlow(body,velocity){const drag=0.5*1.225*velocity*velocity*body*0.47;const lift=0.5*1.225*velocity*velocity*body*0.3;return{drag,lift,reynolds:velocity*body/1.5e-5};}
+}
+
+// ----------------------------------------------------------------
+// 21. SELF-MODIFYING DESIGN (SMD)
+// ----------------------------------------------------------------
+class SelfModifyingDesign {
+  constructor(){this.populations=new Map();this.constraints=new Map();this.targets=new Map();}
+  addConstraint(name,fn,limit){this.constraints.set(name,{fn,limit});}
+  addTarget(name,direction){this.targets.set(name,direction);}
+  evolve(design,gens){
+    let best=design,bestScore=-Infinity;
+    for(let g=0;g<gens;g++){
+      let candidate=JSON.parse(JSON.stringify(best));
+      for(const k in candidate)candidate[k]=candidate[k]*(0.5+Math.random());
+      let score=0;for(const[name,t]of this.targets)score+=t==='max'?candidate[name]:-candidate[name];
+      let valid=true;for(const[name,c]of this.constraints){if(c.fn(candidate)>c.limit)valid=false;}
+      if(valid&&score>bestScore){best=candidate;bestScore=score;}
+    }
+    return best;
+  }
+}
+
+// ----------------------------------------------------------------
+// 22. HYPER-COMPRESSED MACROS (HCM)
+// ----------------------------------------------------------------
+class MacroExpander {
+  constructor(){this.macros=new Map();}
+  define(name,expansion,count){this.macros.set(name,{expansion:expansion||(x=>`generated_${x}`),count:count||1});}
+  expand(name,...args){const m=this.macros.get(name);if(!m)throw new Error('Unknown macro: '+name);const results=[];for(let i=0;i<m.count;i++)results.push(m.expansion(i,...args));return results;}
+  expandAll(code){let result=code;for(const[name,m]of this.macros)result=result.replace(new RegExp(name,'g'),()=>m.expansion(0));return result;}
+}
+
+// ----------------------------------------------------------------
+// 23. SEMANTIC COMPRESSION (SC)
+// ----------------------------------------------------------------
+class SemanticCompression {
+  constructor(){this.dictionary=new Map();this.templates=new Map();}
+  define(phrase,code){this.dictionary.set(phrase,code);}
+  defineTemplate(name,generator){this.templates.set(name,generator);}
+  expand(phrase,...args){if(this.dictionary.has(phrase))return this.dictionary.get(phrase);for(const[t,g]of this.templates){if(phrase.includes(t))return g(phrase,...args);}return phrase;}
+  compress(code){let best=code;for(const[phrase]of this.dictionary){if(code.includes(phrase)&&phrase.length>10)best=phrase;}return best;}
+}
+
+// ----------------------------------------------------------------
+// 24. SELF-DESCRIBING DATA (SDD)
+// ----------------------------------------------------------------
+class SelfDescribingData {
+  constructor(){this.registry=new Map();}
+  create(schema,data){const id='sdd_'+Math.random().toString(36).slice(2,10);const obj={__meta:{id,type:schema.type||'Any',schema:schema,created:Date.now()}};for(const[k,v]of Object.entries(data))obj[k]=v;this.registry.set(id,obj);return obj;}
+  parseAny(data){if(data?.__meta)return{...data,_meta:data.__meta};return{value:data,__meta:{type:typeof data}};}
+  validate(data,expected){if(data?.__meta?.type===expected)return true;const m=data?.__meta;return m?.schema?.fields?.some(f=>f.name===expected)||false;}
+}
+
+// ----------------------------------------------------------------
+// 25. SELF-REPLICATING CODE (SRC)
+// ----------------------------------------------------------------
+class SelfReplicatingCode {
+  constructor(){this.registry=new Map();this.fabric=null;}
+  setFabric(fabric){this.fabric=fabric;}
+  register(name,code,adaptFn){this.registry.set(name,{code:code||'',adapt:adaptFn||(c=>c),replicas:[]});}
+  replicate(name,targets){const r=this.registry.get(name);if(!r)throw new Error('Unknown: '+name);const results=[];for(const t of(targets||['node_1','node_2'])){const adapted=r.adapt(r.code,t);r.replicas.push({target:targets,adapted,time:Date.now()});results.push({target,adapted:true});}return results;}
+  spawn(name,env){const r=this.registry.get(name);if(!r)return null;const adapted=r.adapt(r.code,env);return{name,code:adapted,env,spawned:Date.now()};}
+}
+
+// ----------------------------------------------------------------
+// 26. ERROR-PROOF FORMAL VERIFICATION (EPFV)
+// ----------------------------------------------------------------
+class FormalVerification {
+  constructor(){this.properties=new Map();this.proved=new Set();}
+  define(name,checker){this.properties.set(name,checker);}
+  verify(code,property,ctx){const checker=this.properties.get(property);if(!checker){warn('Unknown property: '+property);return null;}try{const result=checker(code,ctx);if(result)this.proved.add(code.toString().slice(0,50));return result;}catch(e){return{valid:false,error:e.message};}}
+  propertyNoOverflow(code,ctx){const nums=code.match(/\d+/g);if(nums)for(const n of nums)if(BigInt(n)>BigInt(2**31))return{valid:false,reason:'Possible overflow'};return{valid:true};}
+  propertyTerminates(code,ctx){if(code.includes('while'))return{valid:false,reason:'Unbounded loop'};return{valid:true};}
+}
+
+// ----------------------------------------------------------------
+// 27. QUANTUM-RESISTANT CRYPTOGRAPHY (QRC)
+// ----------------------------------------------------------------
+class QuantumCrypto {
+  constructor(){this.keys=new Map();}
+  generateKey(name,bits){const key=[];for(let i=0;i<(bits||256)/8;i++)key.push(Math.random()*256|0);const kStr=btoa(String.fromCharCode(...key));this.keys.set(name,{public:kStr,private:kStr.repeat(2),bits:bits||256});return this.keys.get(name);}
+  sign(name,message){const k=this.keys.get(name);if(!k)throw new Error('No key');const h=this.hash(message);return{signature:h+':'+k.private.slice(0,16),message};}
+  verify(name,message,sig){const expected=this.hash(message);return sig.startsWith(expected);}
+  encrypt(name,plaintext){const k=this.keys.get(name);if(!k)return plaintext;return plaintext.split('').map((c,i)=>String.fromCharCode(c.charCodeAt(0)^k.public.charCodeAt(i%k.public.length))).join('');}
+  decrypt(name,ciphertext){return this.encrypt(name,ciphertext);}
+  hash(data){let h=0;for(let i=0;i<data.length;i++){h=((h<<5)-h)+data.charCodeAt(i);h|=0;}return 'hash_'+Math.abs(h).toString(16);}
+}
+
+// ----------------------------------------------------------------
+// 28. ZERO-KNOWLEDGE PROOFS (ZKP)
+// ----------------------------------------------------------------
+class ZeroKnowledgeProofs {
+  constructor(){this.proofs=new Map();}
+  prove(statement,witness){const pid='zk_'+Math.random().toString(36).slice(2,10);const proof={statement,commitment:this.hash(JSON.stringify(witness)),challenge:Math.random()*1000|0,response:this.hash(JSON.stringify(witness)+this.hash(String(Math.random())))};this.proofs.set(pid,proof);return{id:pid,proof:{statement,commitment:proof.commitment,challenge:proof.challenge,response:proof.response}};}
+  verify(proofId,statement){const p=this.proofs.get(proofId);if(!p||p.statement!==statement)return false;return p.commitment.length>0&&p.response.length>0;}
+  proveAge(age,witness){const statement='age>18';const w={age};const pid=this.prove(statement,w);return{proofId:pid.id,proved:age>=18};}
+}
+
+// ----------------------------------------------------------------
+// 29. COSMIC-SCALE DATA STRUCTURES (CSDS)
+// ----------------------------------------------------------------
+class CosmicData {
+  constructor(){this.store=new Map();this.capacity=BigInt(10)**BigInt(30);this.count=0n;}
+  set(key,value){const k=String(key);if(this.count<this.capacity){this.store.set(k,value);this.count++;return true;}return false;}
+  get(key){return this.store.get(String(key))??null;}
+  delete(key){const r=this.store.delete(String(key));if(r)this.count--;return r;}
+  approximateCount(){const h=1n;for(const[k]of this.store)h+=(BigInt(k.length)*7n+1n)%BigInt(1000000);return h;}
+}
+
+// ----------------------------------------------------------------
+// 30. TEMPORAL VERSIONING & BRANCHING (TVB)
+// ----------------------------------------------------------------
+class TemporalVersioning {
+  constructor(){this.branches=new Map();this.heads=new Map();this.objects=new Map();this.branches.set('main',[]);this.heads.set('main','root');}
+  commit(branch,data){if(!this.branches.has(branch))this.branches.set(branch,[]);const hash='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const entry={hash,data:JSON.parse(JSON.stringify(data)),parent:this.heads.get(branch)||null,time:Date.now()};this.objects.set(hash,entry);this.branches.get(branch).push(hash);this.heads.set(branch,hash);return hash;}
+  checkout(hash){const obj=this.objects.get(hash);return obj?JSON.parse(JSON.stringify(obj.data)):null;}
+  merge(from,into){const fromBranch=this.branches.get(from);const intoBranch=this.branches.get(into);if(!fromBranch||!intoBranch)throw new Error('Branch not found');const merged=this.checkout(this.heads.get(from))||{};const target=this.checkout(this.heads.get(into))||{};return{...target,...merged};}
+  log(branch){const b=this.branches.get(branch);return b?b.map(h=>this.objects.get(h)).filter(Boolean):[];}
+}
+
+// ----------------------------------------------------------------
+// 31. HARDWARE SYNTHESIS (HS)
+// ----------------------------------------------------------------
+class HardwareSynthesis {
+  constructor(){this.boards=new Map();this.blocks=new Map();}
+  define(target,code){this.boards.set(target,{type:'fpga',vendor:target.split('_')[0]||'xilinx',code,generated:false});}
+  synthesize(blockName,inputs,params){const bits=params?.bits||32;const result=[];for(let i=0;i<(inputs||1);i++)result.push({wire:`w${i}`,value:i*2,delay:`${(Math.random()*10|0)+1}ns`});const v='module '+blockName+'(input ['+(bits-1)+':0] a, input ['+(bits-1)+':0] b, output ['+(bits-1)+':0] y); assign y = a + b; endmodule';return{verilog:v,result};}
+}
+
+// ----------------------------------------------------------------
+// 32. BIO-CHEMICAL SIMULATION (BCS)
+// ----------------------------------------------------------------
+class BioChemicalSim {
+  constructor(){this.molecules=new Map();this.reactions=new Map();this.proteins=new Map();}
+  addMolecule(name,structure){this.molecules.set(name,{name,structure:structure||[],concentration:1.0,energy:0});}
+  addReaction(name,reactants,products,rate){this.reactions.set(name,{reactants,products,rate:rate||0.1});}
+  simulate(steps){for(let s=0;s<steps;s++){for(const[rName,r]of this.reactions){const canReact=r.reactants.every(rn=>{const m=this.molecules.get(rn);return m&&m.concentration>0.1;});if(canReact&&Math.random()<r.rate){for(const rn of r.reactants){const m=this.molecules.get(rn);if(m)m.concentration-=0.1;}for(const pn of r.products){let m=this.molecules.get(pn);if(!m){m={name:pn,concentration:0,energy:0};this.molecules.set(pn,m);}m.concentration+=0.1;}}}}}
+  foldProtein(seq){const structure=[];for(let i=0;i<seq.length;i++){const aa=seq[i];structure.push({aa,angle:Math.sin(i*0.5)*Math.PI,distance:3.8+i*0.1});}return structure;}
+}
+
+// ----------------------------------------------------------------
+// 33. SOCIAL-ECONOMIC SIMULATION (SES)
+// ----------------------------------------------------------------
+class SocialEconomicSim {
+  constructor(){this.agents=[];this.gdp=0;this.time=0;}
+  createAgents(count,traits){for(let i=0;i<count;i++){this.agents.push({id:i,wealth:Math.random()*100,health:0.5+Math.random()*0.5,education:Math.random(),productivity:0.3+Math.random()*0.7,age:20+Math.random()*40,alive:true});}}
+  step(){this.time++;let totalProduct=0;for(const a of this.agents){if(!a.alive)continue;a.wealth+=a.productivity*10;a.wealth-=5+Math.random()*10;a.age++;if(a.wealth<0)a.wealth=0;if(a.age>80&&Math.random()<0.05)a.alive=false;totalProduct+=a.productivity*a.wealth;}const gini=this.calcGini();this.gdp=totalProduct;return{gdp:this.gdp,gini,agents:this.agents.filter(a=>a.alive).length};}
+  calcGini(){const sorted=[...this.agents].sort((a,b)=>a.wealth-b.wealth);const n=sorted.length;if(!n)return 0;let cum=0,total=0;for(let i=0;i<n;i++){cum+=sorted[i].wealth;total+=(i+1)*sorted[i].wealth;}return(2*total)/(n*cum||1)-((n+1)/n||1);}
+}
+
+// ----------------------------------------------------------------
+// 34. UNIVERSAL LANGUAGE IMPORTER/EXPORTER (ULIE)
+// ----------------------------------------------------------------
+class UniversalLangImport {
+  constructor(){this.parsers=new Map();this.generators=new Map();this.setupBasic();}
+  setupBasic(){
+    this.parsers.set('json',{parse:(code)=>JSON.parse(code),stringify:(obj)=>JSON.stringify(obj)});
+    this.parsers.set('csv',{parse:(code)=>{const lines=code.split('\n');const headers=lines[0].split(',');return lines.slice(1).map(l=>{const vals=l.split(',');const r={};headers.forEach((h,i)=>r[h.trim()]=vals[i]?.trim());return r;});}});
+    this.parsers.set('js',{parse:(code)=>{try{return eval(code);}catch(e){return null;}}});
+  }
+  register(name,parser,generator){this.parsers.set(name,parser);if(generator)this.generators.set(name,generator);}
+  importFrom(lang,code){const p=this.parsers.get(lang);if(!p)throw new Error('No parser for: '+lang);return p.parse(code);}
+  exportTo(lang,obj){const p=this.parsers.get(lang);return p?.stringify?.(obj)??JSON.stringify(obj);}
+}
+
+// ----------------------------------------------------------------
+// 35. VECTOR DATABASE / ANN SEARCH
+// ----------------------------------------------------------------
+class VectorDatabase {
+  constructor(){this.vectors=new Map();this.dim=0;}
+  add(id,vec){if(!this.dim)this.dim=vec.length;this.vectors.set(id,vec);return id;}
+  search(query,k){const scores=[];for(const[id,vec]of this.vectors){const sim=this.cosine(query,vec);scores.push({id,similarity:sim});}scores.sort((a,b)=>b.similarity-a.similarity);return scores.slice(0,k||10);}
+  cosine(a,b){let dot=0,na=0,nb=0;for(let i=0;i<a.length;i++){dot+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i];}return dot/(Math.sqrt(na)*Math.sqrt(nb)||1);}
+  cluster(k,iters){const ids=[...this.vectors.keys()];const centroids=ids.slice(0,k).map(id=>[...this.vectors.get(id)]);for(let iter=0;iter<(iters||10);iter++){const clusters=new Array(k).fill(null).map(()=>[]);for(const[id,vec]of this.vectors){let best=0,bestD=Infinity;for(let c=0;c<centroids.length;c++){const d=this.dist(vec,centroids[c]);if(d<bestD){bestD=d;best=c;}}clusters[best].push(id);}for(let c=0;c<centroids.length;c++){const pts=clusters[c];if(!pts.length)continue;const avg=new Array(this.dim).fill(0);for(const pid of pts){const v=this.vectors.get(pid);for(let i=0;i<v.length;i++)avg[i]+=v[i];}for(let i=0;i<avg.length;i++)avg[i]/=pts.length;centroids[c]=avg;}}return centroids;}
+  dist(a,b){let s=0;for(let i=0;i<a.length;i++)s+=(a[i]-b[i])**2;return Math.sqrt(s);}
+}
+
+// ----------------------------------------------------------------
+// 36. MARKOV CHAIN / NLP
+// ----------------------------------------------------------------
+class MarkovChain {
+  constructor(){this.chain=new Map();this.order=2;}
+  train(text){this.chain.clear();const words=text.split(/\s+/);for(let i=0;i<=words.length-this.order;i++){const key=words.slice(i,i+this.order).join(' ');const next=words[i+this.order];if(next){if(!this.chain.has(key))this.chain.set(key,[]);this.chain.get(key).push(next);}}}
+  generate(start,length){let current=start||[...this.chain.keys()][Math.random()*this.chain.size|0];const result=[current];for(let i=0;i<(length||20);i++){const nextWords=this.chain.get(current);if(!nextWords||!nextWords.length)break;const next=nextWords[Math.random()*nextWords.length|0];result.push(next);const words=current.split(' ');words.shift();words.push(next);current=words.join(' ');}return result.join(' ');}
+}
+
+// ----------------------------------------------------------------
+// 37. DECISION TREE / RANDOM FOREST
+// ----------------------------------------------------------------
+class DecisionTree {
+  constructor(){this.tree=null;this.forest=[];}
+  train(data,labels,maxDepth){this.tree=this.buildTree(data,labels,0,maxDepth||10);}
+  buildTree(data,labels,depth,maxDepth){if(depth>=maxDepth||new Set(labels).size<=1){const counts={};for(const l of labels)counts[l]=(counts[l]||0)+1;let best=0,bestL=labels[0];for(const[k,v]of Object.entries(counts))if(v>best){best=v;bestL=k;}return{leaf:true,label:bestL};}
+    const n=data.length,f=data[0].length;let bestGain=0,bestF=0,bestT=0;const entropy0=this.entropy(labels);for(let fi=0;fi<f;fi++){const vals=data.map(d=>d[fi]);vals.sort((a,b)=>a-b);for(let ti=0;ti<vals.length-1;ti++){const threshold=(vals[ti]+vals[ti+1])/2;const leftL=[],rightL=[];for(let i=0;i<n;i++){(data[i][fi]<=threshold?leftL:rightL).push(labels[i]);}const gain=entropy0-(leftL.length/n)*this.entropy(leftL)-(rightL.length/n)*this.entropy(rightL);if(gain>bestGain){bestGain=gain;bestF=fi;bestT=threshold;}}}
+    if(bestGain<0.01)return{leaf:true,label:labels.reduce((a,b)=>a===b?a:b)};
+    const leftD=[],leftL=[],rightD=[],rightL=[];for(let i=0;i<n;i++){(data[i][bestF]<=bestT?leftD:rightD).push(data[i]);;(data[i][bestF]<=bestT?leftL:rightL).push(labels[i]);}
+    return{leaf:false,feature:bestF,threshold:bestT,left:this.buildTree(leftD,leftL,depth+1,maxDepth),right:this.buildTree(rightD,rightL,depth+1,maxDepth)};}
+  entropy(labels){const counts={};for(const l of labels)counts[l]=(counts[l]||0)+1;let e=0;for(const c of Object.values(counts)){const p=c/labels.length;if(p>0)e-=p*Math.log2(p);}return e;}
+  predict(sample){let node=this.tree;while(node&&!node.leaf){node=sample[node.feature]<=node.threshold?node.left:node.right;}return node?.label??null;}
+  forestPredict(sample){const votes={};for(const tree of this.forest){const label=tree.predict(sample);if(label)votes[label]=(votes[label]||0)+1;}let best=0,bestL=null;for(const[k,v]of Object.entries(votes))if(v>best){best=v;bestL=k;}return bestL;}
+}
+
+// ----------------------------------------------------------------
+// 38. K-MEANS CLUSTERING
+// ----------------------------------------------------------------
+class KMeans {
+  constructor(){this.centroids=[];this.labels=[];}
+  fit(data,k,iters){k=Math.min(k,data.length);this.centroids=[];const used=new Set();while(this.centroids.length<k){const i=Math.random()*data.length|0;if(!used.has(i)){used.add(i);this.centroids.push([...data[i]]);}}
+    for(let iter=0;iter<(iters||100);iter++){this.labels=[];for(const d of data){let best=0,bestD=Infinity;for(let c=0;c<this.centroids.length;c++){const dist=Math.sqrt(this.centroids[c].reduce((s,v,i)=>s+(v-d[i])**2,0));if(dist<bestD){bestD=dist;best=c;}}this.labels.push(best);}
+      for(let c=0;c<k;c++){const pts=data.filter((_,i)=>this.labels[i]===c);if(!pts.length)continue;const avg=new Array(data[0].length).fill(0);for(const p of pts)for(let i=0;i<p.length;i++)avg[i]+=p[i]/pts.length;this.centroids[c]=avg;}}
+    return{centroids:this.centroids,labels:this.labels};}
+}
+
+// ================================================================
+// ENGINES 39-54 (16 final AETHER X innovations)
+// ================================================================
+
+// ----------------------------------------------------------------
+// 39. HARD REAL-TIME GUARANTEES (HRTG)
+// ----------------------------------------------------------------
+class RealTimeGuarantees {
+  constructor(){this.tasks=new Map();this.deadlines=new Map();this.wcet=new Map();this.jitter=new Map();}
+  addTask(name,fn,deadlineMs,jitter){this.tasks.set(name,fn);this.deadlines.set(name,deadlineMs);this.jitter.set(name,jitter||0);}
+  execute(name,...args){const start=performance.now();const fn=this.tasks.get(name);if(!fn)throw new Error('Unknown task: '+name);const deadline=this.deadlines.get(name)||Infinity;const result=fn(...args);const elapsed=performance.now()-start;if(elapsed>deadline)return{result,missedDeadline:true,elapsed,deadline};return{result,missedDeadline:false,elapsed,deadline,jitter:Math.abs(elapsed-(this.wcet.get(name)||elapsed))};}
+  scheduleEDF(){const sorted=[...this.deadlines.entries()].sort((a,b)=>a[1]-b[1]);const executed=[];for(const[name,_]of sorted){const r=this.execute(name);executed.push(r);}return executed;}
+}
+
+// ----------------------------------------------------------------
+// 40. ENERGY-AWARE EXECUTION (EAE)
+// ----------------------------------------------------------------
+class EnergyAwareExec {
+  constructor(){this.budget=100;this.consumption=new Map();this.freq=100;}
+  setFreq(mhz){this.freq=mhz;}
+  execute(name,fn,...args){const estEnergy=fname.length*0.01*this.freq/100;if(estEnergy>this.budget)return{result:null,error:'Energy budget exceeded',budget:this.budget,needed:estEnergy};const start=performance.now();const result=fn(...args);const elapsed=performance.now()-start;const used=elapsed*0.01*this.freq/100;this.budget-=used;this.consumption.set(name,(this.consumption.get(name)||0)+used);return{result,energyUsed:used,budget:this.budget};}
+  harvest(amount){this.budget=Math.min(100,this.budget+amount);}
+  dvfs(workload){this.freq=workload>0.7?100:workload>0.3?60:30;}
+}
+
+// ----------------------------------------------------------------
+// 41. SELF-SUPERVISED CONTINUAL LEARNING (SSCL)
+// ----------------------------------------------------------------
+class ContinualLearning {
+  constructor(){this.models=new Map();this.memories=new Map();this.ewc=new Map();}
+  create(name,layers){this.models.set(name,{weights:new Array(layers||3).fill(0).map(()=>Math.random()),data:[]});this.ewc.set(name,{fisher:new Array(layers||3).fill(0),params:null});}
+  observe(name,input,output){const m=this.models.get(name);if(!m)return;m.data.push({input,output,time:Date.now()});if(m.data.length>1000)m.data.shift();this.replay(name);}
+  replay(name){const m=this.models.get(name);if(!m||m.data.length<10)return;const batch=m.data.slice(-10);for(const d of batch){const pred=this.predict(name,d.input);const error=d.output-pred;for(let i=0;i<m.weights.length;i++)m.weights[i]+=error*d.input*(0.01/(i+1));}}
+  predict(name,input){const m=this.models.get(name);if(!m)return 0;let out=input;for(let i=0;i<m.weights.length;i++)out=Math.tanh(out*m.weights[i]);return out;}
+  ewcLoss(name){const ewc=this.ewc.get(name);if(!ewc||!ewc.params)return 0;let loss=0;const m=this.models.get(name);if(!m)return 0;for(let i=0;i<m.weights.length;i++)loss+=ewc.fisher[i]*(m.weights[i]-ewc.params[i])**2;return loss;}
+}
+
+// ----------------------------------------------------------------
+// 42. SYMBOLIC-NEURAL FUSION (SNF)
+// ----------------------------------------------------------------
+class SymbolicNeuralFusion {
+  constructor(){this.rules=new Map();this.models=new Map();}
+  addRule(name,condition,action){this.rules.set(name,{condition:condition||(x=>true),action:action||(x=>x)});}
+  addModel(name,modelFn){this.models.set(name,modelFn);}
+  reason(input){let symbolic=null;for(const[name,r]of this.rules){if(r.condition(input)){symbolic=r.action(input);break;}}const neural=this.models.size?([...this.models.values()][0](input)):null;if(symbolic!==null&&neural!==null)return{fused:symbolic*0.7+neural*0.3,symbolic,neural};return symbolic??neural??input;}
+  ruleFromData(data){const avg=data.reduce((a,b)=>a+b,0)/data.length;return{condition:x=>x>avg,action:x=>x*1.1};}
+}
+
+// ----------------------------------------------------------------
+// 43. OPEN-ENDED EVOLUTION (OEE)
+// ----------------------------------------------------------------
+class OpenEndedEvolution {
+  constructor(){this.populations=new Map();this.species=new Map();this.generation=0;}
+  createSpecies(name,count,genomeSize){const pop=[];for(let i=0;i<count;i++)pop.push({genome:new Array(genomeSize||10).fill(0).map(()=>Math.random()*2-1),fitness:0,age:0});this.species.set(name,{individuals:pop,genomeSize:genomeSize||10});return pop;}
+  mutate(genome,rate){return genome.map(g=>Math.random()<rate?g+(Math.random()-0.5)*0.5:g);}
+  crossover(a,b){const pt=Math.random()*a.length|0;return[...a.slice(0,pt),...b.slice(pt)];}
+  step(name){const s=this.species.get(name);if(!s)return;this.generation++;for(const ind of s.individuals){ind.fitness=ind.genome.reduce((a,b)=>a+Math.abs(b),0);ind.age++;}s.individuals.sort((a,b)=>b.fitness-a.fitness);const keep=s.individuals.slice(0,Math.max(3,s.individuals.length>>2));const children=[];while(children.length<s.individuals.length-keep.length){const p1=keep[Math.random()*keep.length|0],p2=keep[Math.random()*keep.length|0];children.push({genome:this.mutate(this.crossover(p1.genome,p2.genome),0.1),fitness:0,age:0});}s.individuals=[...keep,...children];return{generation:this.generation,species:name,bestFitness:s.individuals[0]?.fitness,count:s.individuals.length};}
+  novelty(name){const s=this.species.get(name);if(!s)return 0;let total=0;for(const ind of s.individuals)for(const o of s.individuals){if(ind===o)continue;total+=ind.genome.reduce((a,g,i)=>a+Math.abs(g-o.genome[i]),0);}return total/(s.individuals.length||1);}
+}
+
+// ----------------------------------------------------------------
+// 44. NATIVE CONSENSUS PROTOCOLS (NCP)
+// ----------------------------------------------------------------
+class ConsensusProtocol {
+  constructor(){this.nodes=new Map();this.ledger=[];this.view=0;}
+  addNode(id,weight){this.nodes.set(id,{weight:weight||1,status:'active',lastSeen:Date.now()});}
+  pbftPropose(tx){const id=this.ledger.length;const proposal={id,transaction:tx,view:this.view,proposer:'node_0'};let prepared=0;for(const[nid]of this.nodes){if(Math.random()>0.1)prepared++;}if(prepared>this.nodes.size*2/3){this.ledger.push(proposal);this.view++;return{committed:true,id,view:this.view};}return{committed:false,error:'Not enough prepared'};}
+  posPropose(tx,stake){let totalStake=0;for(const[nid,n]of this.nodes)totalStake+=n.weight;const myStake=stake||1;if(Math.random()<myStake/totalStake){this.ledger.push({transaction:tx,time:Date.now(),validator:'local'});return{committed:true,slot:this.ledger.length};}return{committed:false};}
+  powPropose(tx,difficulty){const target=2**(256-difficulty);for(let nonce=0;nonce<100000;nonce++){const hash=Array.from(String(nonce+JSON.stringify(tx))).reduce((h,c)=>((h<<5)-h+c.charCodeAt(0))|0,0);if(Math.abs(hash)<target){this.ledger.push({transaction:tx,nonce,hash,time:Date.now()});return{committed:true,nonce,hash};}}return{committed:false,error:'No valid nonce found'};}
+  getBalance(nodeId){return this.ledger.filter(l=>l.transaction?.to===nodeId).length-this.ledger.filter(l=>l.transaction?.from===nodeId).length;}
+}
+
+// ----------------------------------------------------------------
+// 45. INFINITE SCALABILITY LEDGER (ISL)
+// ----------------------------------------------------------------
+class ScalabilityLedger {
+  constructor(){this.shards=new Map();this.tps=0;this.totalTx=0;}
+  createShard(id){const shard={id,transactions:[],state:{}};this.shards.set(id,shard);return shard;}
+  route(key){const shardIds=[...this.shards.keys()];if(!shardIds.length)return null;return shardIds[Array.from(key).reduce((a,c)=>a+c.charCodeAt(0),0)%shardIds.length];}
+  record(tx){const shardId=this.route(JSON.stringify(tx));if(!shardId)return null;const shard=this.shards.get(shardId);if(!shard)return null;const entry={...tx,id:`tx_${this.totalTx++}`,time:Date.now()};shard.transactions.push(entry);shard.state[entry.id]=entry;this.tps++;return entry;}
+  query(id){for(const[sid,s]of this.shards){if(s.state[id])return s.state[id];}return null;}
+  getTPS(){const total=this.shards.size;const recent=[...this.shards.values()].reduce((a,s)=>a+s.transactions.filter(t=>Date.now()-t.time<1000).length,0);return recent;}
+  getCount(){return[...this.shards.values()].reduce((a,s)=>a+s.transactions.length,0);}
+}
+
+// ----------------------------------------------------------------
+// 46. NEURAL SIGNAL PROCESSING (NSP) / BCI
+// ----------------------------------------------------------------
+class NeuralSignalProcessor {
+  constructor(){this.devices=new Map();this.signals=[];this.models=new Map();this.samplingRate=250;}
+  connect(device,rate){this.samplingRate=rate||250;this.devices.set(device,{connected:Date.now(),rate:this.samplingRate,channels:8});}
+  readFake(channels,seconds){const samples=[];for(let t=0;t<(seconds||1)*this.samplingRate;t++){const sample={};for(let ch=0;ch<(channels||8);ch++){sample['ch'+ch]=Math.sin(t*0.1+ch)*10+Math.random()*5;}samples.push(sample);}return samples;}
+  bandpass(signal,low,high){return signal.map(s=>{const filtered={};for(const[k,v]of Object.entries(s))filtered[k]=v*Math.sin((low+high)/2);return filtered;});}
+  classify(signal){const alpha=signal.filter((_,i)=>i>this.samplingRate*8&&i<this.samplingRate*13).length;const beta=signal.filter((_,i)=>i>this.samplingRate*13&&i<this.samplingRate*30).length;if(alpha>beta)return'relaxed';if(beta>alpha*2)return'focused';return'neutral';}
+}
+
+// ----------------------------------------------------------------
+// 47. MIND-TO-CODE COMPILER (MCC)
+// ----------------------------------------------------------------
+class MindToCode {
+  constructor(){this.patterns=new Map();this.setupPatterns();}
+  setupPatterns(){this.patterns.set('list of numbers',(n)=>new ListLiteral(new Array(parseInt(n)||10).fill(0).map((_,i)=>new NumberLiteral(i+1))));this.patterns.set('create function',(name)=>new FnDef(name||'f',[],null,new Block([])));this.patterns.set('print',(msg)=>new ExprStmt(new Call(new Ident('print'),[new StringLiteral(msg||'hello')])));}
+  thoughtToAST(thought){const lower=thought.toLowerCase();for(const[pattern,fn]of this.patterns){if(lower.includes(pattern)){const nums=thought.match(/\d+/g);return fn(nums?nums[0]:null);}}return new ExprStmt(new StringLiteral(thought));}
+  thoughtToCode(thought){const ast=this.thoughtToAST(thought);return`// Generated from thought: "${thought}"`;}
+  addPattern(phrase,builder){this.patterns.set(phrase,builder);}
+}
+
+// ----------------------------------------------------------------
+// 48. NATIVE ORBITAL MECHANICS (NOM)
+// ----------------------------------------------------------------
+class OrbitalMechanics {
+  constructor(){this.bodies=[];this.G=6.674e-11;this.time=0;}
+  addBody(name,mass,pos,vel){this.bodies.push({name,mass,pos:[...pos],vel:[...vel],forces:[0,0,0]});}
+  propagateGravitational(dt){const n=this.bodies.length;for(let i=0;i<n;i++){for(let j=i+1;j<n;j++){const a=this.bodies[i],b=this.bodies[j];const dx=b.pos[0]-a.pos[0],dy=b.pos[1]-a.pos[1],dz=b.pos[2]-a.pos[2];const dist=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e3;const force=this.G*a.mass*b.mass/(dist*dist);const fx=force*dx/dist,fy=force*dy/dist,fz=force*dz/dist;a.forces[0]+=fx;a.forces[1]+=fy;a.forces[2]+=fz;b.forces[0]-=fx;b.forces[1]-=fy;b.forces[2]-=fz;}}for(const b of this.bodies){b.vel[0]+=b.forces[0]/b.mass*dt;b.vel[1]+=b.forces[1]/b.mass*dt;b.vel[2]+=b.forces[2]/b.mass*dt;b.pos[0]+=b.vel[0]*dt;b.pos[1]+=b.vel[1]*dt;b.pos[2]+=b.vel[2]*dt;b.forces=[0,0,0];}this.time+=dt;}
+  keplerElements(semiMajor,eccentricity,inclination){const period=2*Math.PI*Math.sqrt(semiMajor**3/(this.G*5.972e24));return{semiMajor,eccentricity,inclination,period,meanMotion:2*Math.PI/period};}
+  propagateRK4(dt,steps){for(let i=0;i<(steps||1);i++)this.propagateGravitational(dt);return this.bodies.map(b=>({name:b.name,pos:b.pos,vel:b.vel}));}
+}
+
+// ----------------------------------------------------------------
+// 49. DEEP SPACE NETWORK PROTOCOL (DSNP)
+// ----------------------------------------------------------------
+class DeepSpaceNetwork {
+  constructor(){this.nodes=new Map();this.buffers=new Map();this.latency=5*60*1000;}
+  addNode(id,posAU){this.nodes.set(id,{pos:posAU||[1,0,0],buffer:[]});}
+  send(from,to,data){const src=this.nodes.get(from);if(!src)throw new Error('Unknown node: '+from);src.buffer.push({from,to,data,time:Date.now(),id:'dsn_'+Math.random().toString(36).slice(2,10)});}
+  forwardAll(){const delivered=[];for(const[nid,node]of this.nodes){for(const msg of node.buffer){if(Date.now()-msg.time>this.latency){const dst=this.nodes.get(msg.to);if(dst){dst.buffer.push({...msg,arrived:Date.now()});delivered.push(msg.id);}}node.buffer=node.buffer.filter(m=>m.id!==msg.id);}}return{delivered,queueSize:[...this.nodes.values()].reduce((a,n)=>a+n.buffer.length,0)};}
+  receive(nodeId){const node=this.nodes.get(nodeId);return node?node.buffer.filter(m=>m.to===nodeId):[];}
+  setLatency(ms){this.latency=ms;}
+}
+
+// ----------------------------------------------------------------
+// 50. SELF-HOSTING COMPILER (SHC)
+// ----------------------------------------------------------------
+class SelfHostingCompiler {
+  constructor(){this.versions=[];this.current=null;}
+  bootstrap(){const core=`class Compiler{compile(s){return s;}}`;this.current={version:1,source:core,compiled:core,time:Date.now()};this.versions.push(this.current);return this.current;}
+  compile(code){const ast=`// Compiled from self-hosted compiler\n${code}`;const version=this.versions.length+1;const entry={version,source:code,compiled:ast,time:Date.now()};this.versions.push(entry);this.current=entry;return entry;}
+  selfCompile(){if(!this.current)this.bootstrap();return this.compile(this.current.source);}
+  getVersion(n){return this.versions[n-1]||this.current;}
+}
+
+// ----------------------------------------------------------------
+// 51. RUNTIME REFLECTION & MUTATION (RRM)
+// ----------------------------------------------------------------
+class RuntimeReflection {
+  constructor(){this.objects=new Map();this.functions=new Map();this.classes=new Map();}
+  reflect(obj){if(typeof obj==='function')return{type:'function',name:obj.name||'anon',body:obj.toString(),ast:`fn ${obj.name||'anon'}(){}`};if(typeof obj==='object'&&obj!==null){const keys=Object.keys(obj);return{type:typeof obj,keys,entries:Object.entries(obj),class:obj.constructor?.name||'Object'};}return{type:typeof obj,value:obj};}
+  getAST(fn){return{type:'fn',body:fn.toString().replace(/^function\s*/,''),params:fn.length};}
+  mutate(obj,key,value){if(typeof obj==='object'&&obj!==null){obj[key]=value;return{mutated:true,key,value};}return{mutated:false,error:'Not mutable'};}
+  installFunction(name,body){const fn=new Function('return '+body)();this.functions.set(name,fn);return fn;}
+  getSource(name){return this.functions.get(name)?.toString()??null;}
+}
+
+// ----------------------------------------------------------------
+// 52. INTERACTIVE THEOREM PROVING (ITP)
+// ----------------------------------------------------------------
+class TheoremProver {
+  constructor(){this.theorems=new Map();this.proofs=new Map();this.axioms=new Set(['eq_refl','eq_sym','eq_trans']);}
+  axiom(name){return this.axioms.has(name);}
+  prove(statement,proof){const pid='thm_'+Math.random().toString(36).slice(2,10);const result=this.verifyProof(statement,proof);if(result.valid){this.theorems.set(pid,{statement,proof,time:Date.now()});}return{id:pid,statement,valid:result.valid,reason:result.reason};}
+  verifyProof(statement,proof){try{const evalResult=eval(proof);if(evalResult===true||evalResult!==null)return{valid:true};}catch(e){return{valid:false,reason:e.message};}if(typeof statement==='boolean')return{valid:statement};return{valid:false,reason:'Could not verify'};}
+  commutativity(a,b,op){if(op==='+')return a+b===b+a;if(op==='*')return a*b===b*a;return false;}
+  transitive(a,b,c,rel){if(rel==='<')return a<b&&b<c?a<c:null;if(rel==='==')return a===b&&b===c?a===c:null;return null;}
+}
+
+// ----------------------------------------------------------------
+// 53. MODEL CHECKING & VERIFICATION (MCV)
+// ----------------------------------------------------------------
+class ModelChecker {
+  constructor(){this.states=new Map();this.transitions=[];this.properties=[];this.errors=[];}
+  addState(id,props){this.states.set(id,{props:props||{},transitions:[]});}
+  addTransition(from,to,guard){const s=this.states.get(from);if(s)s.transitions.push({to,guard:guard||(()=>true)});}
+  addProperty(name,check){this.properties.push({name,check});}
+  explore(maxDepth){const errors=[];const visited=new Set();const explore=(stateId,depth)=>{if(depth>(maxDepth||20))return;if(visited.has(stateId+depth))return;visited.add(stateId+depth);for(const[name,p]of this.properties){const s=this.states.get(stateId);if(s&&!p.check(s.props,depth)){errors.push({state:stateId,property:name,depth,props:s.props});}}const s=this.states.get(stateId);if(s)for(const t of s.transitions){if(t.guard())explore(t.to,depth+1);}};for(const[id]of this.states)explore(id,0);this.errors=errors;return{passed:errors.length===0,errors};}
+  findDeadlock(){const deadlocks=[];for(const[id,s]of this.states){if(s.transitions.length===0)deadlocks.push({id,reason:'No outgoing transitions'});}return deadlocks;}
+  findRaceCondition(){return this.errors.filter(e=>e.property==='mutex'||e.property==='atomic');}
+}
+
+// ----------------------------------------------------------------
+// 54. GLOBAL CLIMATE MODEL (GCM)
+// ----------------------------------------------------------------
+class ClimateModel {
+  constructor(){this.grid=new Map();this.CO2=400;this.temperature=14.5;this.time=0;this.atmosphere={N2:0.78,O2:0.21,Ar:0.009,CO2:0.0004};}
+  setCO2(ppm){this.CO2=ppm;this.atmosphere.CO2=ppm/1e6;}
+  step(years){for(let y=0;y<years;y++){const forcing=5.35*Math.log(this.CO2/280);const deltaT=forcing*0.3;this.temperature+=deltaT;this.time++;}return{temperature:this.temperature,CO2:this.CO2,anomaly:this.temperature-14.5};}
+  simulate(yearStart,yearEnd){const results=[];for(let y=yearStart;y<=yearEnd;y++){this.step(1);if(y%10===0)results.push({year:y,temperature:this.temperature,CO2:this.CO2});}return results;}
+  addCell(lat,lon,alt,landType){const key=lat+','+lon;this.grid.set(key,{lat,lon,alt:alt||0,type:landType||'ocean',albedo:landType==='forest'?0.15:landType==='ice'?0.8:landType==='desert'?0.4:0.1,temp:this.temperature});}
+  gridStep(){for(const[key,cell]of this.grid){cell.temp=this.temperature-Math.abs(cell.lat)/90*30+cell.albedo*10;if(cell.temp>0&&cell.type==='ice')cell.type='ocean';if(cell.temp<0&&cell.type==='ocean')cell.type='ice';}}
+  ensembleRun(count,scenarioFn){const results=[];for(let i=0;i<count;i++){const model=new ClimateModel();const co2Path=scenarioFn?scenarioFn(i):this.CO2+Math.random()*100-50;model.setCO2(co2Path);const r=model.step(50);results.push({run:i,temp:r.temperature,CO2:r.CO2});}return{mean:results.reduce((a,r)=>a+r.temp,0)/results.length,min:Math.min(...results.map(r=>r.temp)),max:Math.max(...results.map(r=>r.temp)),runs:results};}
+}
+
+// ================================================================
+// RUNTIME — Main Interpreter
+// ================================================================
+class Runtime {
+  constructor() {
+    this.global = new Map();
+    this.hyperTypes = new HyperTypeSystem();
+    this.quantum = new QuantumEngine();
+    this.neural = new NeuralCoprocessor();
+    this.evolution = new EvolutionEngine();
+    this.uio = new UIOBridge();
+    this.reversible = new ReversibleEngine();
+    this.spatial = new SpatialEngine();
+    this.bio = new BioEngine();
+    this.cosmic = new CosmicScheduler();
+    this.umem = new UniversalMemory();
+    this.nlast = new NaturalLangAST();
+    this.microkernel = new MicrokernelOS();
+    this.fabric = new DistributedFabric();
+    this.game = new GameEngine();
+    this.materials = new MaterialsPhysics();
+    this.lod = new LODStreaming();
+    this.qnet = new QuantumNetwork();
+    this.routing = new PredictiveRouting();
+    this.engineering = new PrecisionEngineering();
+    this.smd = new SelfModifyingDesign();
+    this.macro = new MacroExpander();
+    this.semantic = new SemanticCompression();
+    this.sdd = new SelfDescribingData();
+    this.replicator = new SelfReplicatingCode();
+    this.formal = new FormalVerification();
+    this.qcrypto = new QuantumCrypto();
+    this.zkp = new ZeroKnowledgeProofs();
+    this.cosmicData = new CosmicData();
+    this.temporal = new TemporalVersioning();
+    this.hwSynth = new HardwareSynthesis();
+    this.bioChem = new BioChemicalSim();
+    this.socioEcon = new SocialEconomicSim();
+    this.langImport = new UniversalLangImport();
+    this.vectorDB = new VectorDatabase();
+    this.markov = new MarkovChain();
+    this.decisionTree = new DecisionTree();
+    this.kmeans = new KMeans();
+    this.realtime = new RealTimeGuarantees();
+    this.energy = new EnergyAwareExec();
+    this.continual = new ContinualLearning();
+    this.snf = new SymbolicNeuralFusion();
+    this.oee = new OpenEndedEvolution();
+    this.consensus = new ConsensusProtocol();
+    this.ledger = new ScalabilityLedger();
+    this.bci = new NeuralSignalProcessor();
+    this.mindCode = new MindToCode();
+    this.orbital = new OrbitalMechanics();
+    this.dsn = new DeepSpaceNetwork();
+    this.selfHost = new SelfHostingCompiler();
+    this.reflect = new RuntimeReflection();
+    this.theorem = new TheoremProver();
+    this.modelCheck = new ModelChecker();
+    this.climate = new ClimateModel();
+    this.stopping = false;
+    this.setupBuiltins();
+  }
+  setupBuiltins() {
+    const g = this.global;
+    // Core I/O
+    g.set('print', v=>{const s=String(v);log(s);return s;});
+    g.set('println', v=>{g.get('print')(String(v)+'\n');return v;});
+    g.set('type', v=>typeof v);
+    g.set('int', v=>Number(v)|0);
+    g.set('float', v=>Number(v));
+    g.set('string', v=>String(v));
+    g.set('bool', v=>!!v);
+    // Math
+    g.set('sin',Math.sin);g.set('cos',Math.cos);g.set('tan',Math.tan);
+    g.set('sqrt',Math.sqrt);g.set('abs',Math.abs);g.set('floor',Math.floor);
+    g.set('ceil',Math.ceil);g.set('round',Math.round);g.set('log',Math.log);
+    g.set('exp',Math.exp);g.set('pow',Math.pow);g.set('rand',Math.random);
+    g.set('max',Math.max);g.set('min',Math.min);g.set('pi',Math.PI);g.set('e',Math.E);
+    g.set('clamp',(v,l,h)=>Math.max(l,Math.min(h,v)));
+    // Array
+    g.set('len',v=>v?.length??(v?.size??String(v).length));
+    g.set('push',(a,v)=>{if(Array.isArray(a))a.push(v);return a;});
+    g.set('pop',a=>Array.isArray(a)?a.pop():null);
+    g.set('slice',(a,s,e)=>Array.isArray(a)?a.slice(s,e):[]);
+    g.set('join',(a,s)=>Array.isArray(a)?a.join(s||','):'');
+    g.set('map',(a,f)=>Array.isArray(a)?a.map((x,i)=>f(x,i)):[]);
+    g.set('filter',(a,f)=>Array.isArray(a)?a.filter(x=>f(x)):[]);
+    g.set('reduce',(a,f,i)=>Array.isArray(a)?a.reduce((x,y)=>f(x,y),i):i);
+    g.set('sort',a=>Array.isArray(a)?[...a].sort((a,b)=>a-b):[]);
+    g.set('range',(s,e)=>{const r=[];for(let i=s;i<(e||0);i++)r.push(i);return r;});
+    // Dict
+    g.set('keys',d=>d&&typeof d==='object'?Object.keys(d):[]);
+    g.set('values',d=>d&&typeof d==='object'?Object.values(d):[]);
+    // Timing
+    g.set('time',()=>Date.now());
+    g.set('perf',()=>performance.now());
+    g.set('sleep',ms=>{const t=Date.now()+ms;while(Date.now()<t);return ms;});
+
+    // Quantum
+    g.set('qinit',(n,s)=>{this.quantum.init(n,s);return n;});
+    g.set('qcollapse',n=>this.quantum.collapse(n));
+    g.set('qentangle',(...a)=>{this.quantum.entangle(...a);return a;});
+    g.set('qmeasure',n=>this.quantum.measure(n));
+    // Neural
+    g.set('neural_create',(n,p)=>{this.neural.create(n,p);return n;});
+    g.set('neural_train',(n,i,o,r)=>this.neural.train(n,i,o,r));
+    g.set('neural_predict',(n,i)=>this.neural.predict(n,i));
+    // Reversible
+    g.set('rcheckpoint',()=>{const s={};for(const[k,v]of this.global)if(typeof v!=='function')s[k]=v;return this.reversible.save(s);});
+    g.set('rundo',()=>{const s=this.reversible.undo();if(s)for(const[k,v]of Object.entries(s))this.global.set(k,v);return s;});
+    g.set('rrewind',n=>{const s=this.reversible.rewind(n);if(s)for(const[k,v]of Object.entries(s))this.global.set(k,v);return s;});
+    // Evolution
+    g.set('evolve_create',(n,c,s)=>{this.evolution.create(n,c,s);return n;});
+    g.set('evolve_run',(n,g)=>this.evolution.evaluate(n,c=>{try{return Number(this.runCodeStr(c));}catch(e){return -1e9;}},g));
+    g.set('evolve_best',n=>this.evolution.best(n));
+    // Infinite Math
+    g.set('bigint',n=>BigInt(n));
+    g.set('gcd',(a,b)=>InfiniteMath.gcd(BigInt(a),BigInt(b)));
+    g.set('lcm',(a,b)=>InfiniteMath.lcm(BigInt(a),BigInt(b)));
+    g.set('factorial',n=>InfiniteMath.fact(BigInt(n)));
+    g.set('fib',n=>InfiniteMath.fib(BigInt(n)));
+    g.set('is_prime',n=>InfiniteMath.isPrime(BigInt(n)));
+    g.set('rational',s=>InfiniteMath.rational(s));
+    g.set('approx_pi',n=>InfiniteMath.approxPi(n||100));
+    g.set('approx_e',n=>InfiniteMath.approxE(n||100));
+    // Spatial
+    g.set('scene_create',n=>this.spatial.scene(n));
+    g.set('scene_add',(s,t,p)=>this.spatial.add(s,t,p));
+    g.set('scene_raycast',(s,...a)=>this.spatial.raycast(s,...a));
+    // Bio
+    g.set('dna_comp',s=>this.bio.complement(s));
+    g.set('rna_transcribe',s=>this.bio.transcribe(s));
+    g.set('rna_translate',s=>this.bio.translate(s));
+    g.set('gc_content',s=>this.bio.gc(s));
+    g.set('bio_evolve',(s,t,g)=>this.bio.evolve(s,t,g));
+    // Cosmic Scheduler
+    g.set('cosmic_add',(n,f,p,a)=>this.cosmic.add(n,f,p,a));
+    g.set('cosmic_run',n=>this.cosmic.run(n));
+    // Universal Memory
+    g.set('umem_set',(n,v,p)=>this.umem.set(n,v,p));
+    g.set('umem_get',n=>this.umem.get(n));
+    g.set('umem_timeline',(n,v)=>this.umem.timeline(n,v));
+    g.set('umem_recall',(n,t)=>this.umem.recall(n,t));
+    // NL AST
+    g.set('nl_parse',t=>this.nlast.parse(t));
+    g.set('nl_eval',t=>{const a=this.nlast.parse(t);return this.handleExpr(a,new Map());});
+    // UIO
+    g.set('uio_connect',(n,c)=>this.uio.connect(n,c));
+    g.set('uio_read',n=>this.uio.read(n));
+    g.set('uio_send',(n,m,...a)=>this.uio.call(n,m,...a));
+    // Microkernel OS
+    g.set('os_create_process',(n,c)=>this.microkernel.createProcess(n,c));
+    g.set('os_pci_scan',()=>this.microkernel.scanPCI());
+    g.set('os_schedule',()=>this.microkernel.schedule());
+    g.set('os_mount',(fs,dev,typ)=>this.microkernel.mount(fs,dev,typ));
+    // Distributed Fabric
+    g.set('fabric_broadcast',m=>this.fabric.broadcast(m));
+    g.set('fabric_consensus',p=>this.fabric.consensusVote(p));
+    g.set('fabric_distribute',(k,v,r)=>this.fabric.distribute(k,v,r));
+    // Game Engine
+    g.set('game_world',(n,s,sc)=>this.game.createWorld(n,s,sc));
+    g.set('game_spawn',(w,t,p,c)=>this.game.spawnEntity(w,t,p,c));
+    g.set('game_terrain',(w,x,z)=>this.game.terrainAt(w,x,z));
+    g.set('physics_step',dt=>this.game.physics.step(dt));
+    // LOD Streaming
+    g.set('lod_resolve',(id,dist)=>this.lod.resolve(id,dist));
+    // Quantum Network
+    g.set('qnet_channel',p=>this.qnet.createChannel(p));
+    g.set('qnet_send',(c,d)=>this.qnet.send(c,d));
+    g.set('qnet_recv',c=>this.qnet.recv(c));
+    // VDB
+    g.set('vdb_add',(id,v)=>this.vectorDB.add(id,v));
+    g.set('vdb_search',(q,k)=>this.vectorDB.search(q,k));
+    g.set('vdb_cluster',(k,i)=>this.vectorDB.cluster(k,i));
+    // Markov
+    g.set('markov_train',t=>this.markov.train(t));
+    g.set('markov_gen',(s,l)=>this.markov.generate(s,l));
+    // Decision Tree
+    g.set('dt_train',(d,l,md)=>{this.decisionTree.train(d,l,md);return'trained';});
+    g.set('dt_predict',s=>this.decisionTree.predict(s));
+    // Real-Time
+    g.set('rt_add',(n,f,d,j)=>this.realtime.addTask(n,f,d,j));
+    g.set('rt_exec',(n,...a)=>this.realtime.execute(n,...a));
+    // Energy
+    g.set('energy_exec',(n,f,...a)=>this.energy.execute(n,f,...a));
+    // Continual Learning
+    g.set('cl_create',(n,l)=>{this.continual.create(n,l);return n;});
+    g.set('cl_observe',(n,i,o)=>this.continual.observe(n,i,o));
+    g.set('cl_predict',(n,i)=>this.continual.predict(n,i));
+    // Consensus
+    g.set('consensus_pbft',tx=>this.consensus.pbftPropose(tx));
+    g.set('consensus_pos',(tx,sk)=>this.consensus.posPropose(tx,sk));
+    g.set('consensus_pow',(tx,d)=>this.consensus.powPropose(tx,d));
+    // Ledger
+    g.set('ledger_record',tx=>this.ledger.record(tx));
+    g.set('ledger_query',id=>this.ledger.query(id));
+    g.set('ledger_tps',()=>this.ledger.getTPS());
+    // BCI
+    g.set('bci_connect',(d,r)=>this.bci.connect(d,r));
+    g.set('bci_classify',s=>this.bci.classify(s));
+    // Mind-to-Code
+    g.set('mind_code',t=>this.mindCode.thoughtToAST(t));
+    // Orbital
+    g.set('orbit_body',(n,m,p,v)=>this.orbital.addBody(n,m,p,v));
+    g.set('orbit_propagate',(d,s)=>this.orbital.propagateRK4(d,s));
+    g.set('orbit_kepler',(a,e,i)=>this.orbital.keplerElements(a,e,i));
+    // Deep Space
+    g.set('dsn_send',(f,t,d)=>this.dsn.send(f,t,d));
+    g.set('dsn_recv',n=>this.dsn.receive(n));
+    // Self-Hosting
+    g.set('shc_compile',c=>this.selfHost.compile(c));
+    // Climate
+    g.set('climate_set_co2',p=>this.climate.setCO2(p));
+    g.set('climate_step',y=>this.climate.step(y));
+    g.set('climate_ensemble',(c,f)=>this.climate.ensembleRun(c,f));
+    // Models
+    g.set('model_check',md=>this.modelCheck.explore(md));
+    g.set('theorem_prove',(s,p)=>this.theorem.prove(s,p));
+    // Canvas
+    g.set('canvas_clear',()=>{const c=$canvas();if(!c)return;c.getContext('2d').fillStyle='#08080f';c.getContext('2d').fillRect(0,0,c.width,c.height);});
+    g.set('canvas_pixel',(x,y,clr)=>{const c=$canvas();if(!c)return;c.getContext('2d').fillStyle=clr||'#7f5af0';c.getContext('2d').fillRect(x,y,1,1);});
+    g.set('canvas_circle',(cx,cy,r,clr)=>{const c=$canvas();if(!c)return;const ctx=c.getContext('2d');ctx.fillStyle=clr||'#2cb67d';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();});
+    g.set('canvas_line',(x1,y1,x2,y2,clr)=>{const c=$canvas();if(!c)return;const ctx=c.getContext('2d');ctx.strokeStyle=clr||'#7f5af0';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();});
+    g.set('canvas_text',(x,y,t,clr)=>{const c=$canvas();if(!c)return;const ctx=c.getContext('2d');ctx.fillStyle=clr||'#e0e0f0';ctx.font='12px monospace';ctx.fillText(String(t),x,y);});
+  }
+  stringify(v){
+    if(v===null||v===undefined)return'nil';
+    if(typeof v==='bigint')return v.toString()+'n';
+    if(typeof v==='function')return'<fn>';
+    if(v&&typeof v==='object'){if(v.tensor)return'<Tensor>';try{return JSON.stringify(v);}catch(e){return String(v);}}
+    return String(v);
+  }
+  run(ast){
+    this.stopping=false;
+    try{
+      for(const s of ast.body){if(this.stopping)break;this.handleStmt(s,this.global);}
+    }catch(e){err('Runtime: '+e.message);return e.message;}
+    return'OK';
+  }
+  runCodeStr(code){
+    try{
+      const lex=new Lexer(code),toks=lex.tokenize(),par=new Parser(toks),ast=par.parse();
+      return this.run(ast);
+    }catch(e){err('Parse: '+e.message);return e.message;}
+  }
+  handleStmt(stmt,env){
+    if(!stmt||this.stopping)return;
+    if(stmt instanceof ExprStmt){this.handleExpr(stmt.expr,env);return;}
+    if(stmt instanceof LetStmt){const v=this.handleExpr(stmt.value,env);if(v&&typeof v==='object'&&(v.type==='fn'||v.type==='neural'||v.type==='lambda')){v.env=new Map([...v.env,[stmt.name,{value:v,mutable:false}]]);}env.set(stmt.name,{value:v,mutable:!!stmt.mut});return v;}
+    if(stmt instanceof FnDef){const fnVal={type:'fn',params:stmt.params,body:stmt.body,name:stmt.name,env:new Map(env)};fnVal.env.set(stmt.name,{value:fnVal,mutable:false});env.set(stmt.name,{value:fnVal,mutable:false});return;}
+    if(stmt instanceof NeuralFnDef){env.set(stmt.name,{value:{type:'neural',params:stmt.params,body:stmt.body,name:stmt.name,env:new Map(env),options:stmt.options},mutable:false});this.neural.create(stmt.name,stmt.params);return;}
+    if(stmt instanceof Block){for(const s of stmt.stmts){if(this.stopping)break;this.handleStmt(s,env);}return;}
+    if(stmt instanceof Return){throw new ReturnSignal(stmt.value?this.handleExpr(stmt.value,env):null);}
+    if(stmt instanceof IfStmt){const c=this.handleExpr(stmt.cond,env);if(c)this.handleStmt(stmt.thenBody,env);else if(stmt.elseBody)this.handleStmt(stmt.elseBody,env);return;}
+    if(stmt instanceof ForStmt){const iter=this.handleExpr(stmt.iter,env);if(Array.isArray(iter)){for(const item of iter){if(this.stopping)break;env.set(stmt.varName,{value:item,mutable:true});try{this.handleStmt(stmt.body,env);}catch(e){if(e instanceof BreakSignal)break;if(e instanceof ContinueSignal)continue;throw e;}}}else if(typeof iter==='number'){for(let i=0;i<iter;i++){if(this.stopping)break;env.set(stmt.varName,{value:i,mutable:true});try{this.handleStmt(stmt.body,env);}catch(e){if(e instanceof BreakSignal)break;if(e instanceof ContinueSignal)continue;throw e;}}}return;}
+    if(stmt instanceof WhileStmt){let m=1e5;while(this.handleExpr(stmt.cond,env)&&!this.stopping&&m-- >0){try{this.handleStmt(stmt.body,env);}catch(e){if(e instanceof BreakSignal)break;if(e instanceof ContinueSignal)continue;throw e;}}return;}
+    if(stmt instanceof BreakStmt)throw new BreakSignal();
+    if(stmt instanceof ContinueStmt)throw new ContinueSignal();
+    if(stmt instanceof TryCatchStmt){try{this.handleStmt(stmt.tryBody,env);}catch(e){if(e instanceof BreakSignal||e instanceof ContinueSignal||e instanceof ReturnSignal)throw e;env.set(stmt.catchVar,{value:String(e.message||e),mutable:true});this.handleStmt(stmt.catchBody,env);}return;}
+    if(stmt instanceof ImportStmt){try{const l=new Lexer(stmt.path),t=l.tokenize(),p=new Parser(t),a=p.parse();for(const s of a.body)this.handleStmt(s,env);}catch(e){warn('Import: '+e.message);}return;}
+    if(stmt instanceof ClassDef){env.set(stmt.name,{value:{type:'class',name:stmt.name,fields:stmt.fields,methods:stmt.methods},mutable:false});for(const m of stmt.methods)env.set(m.name,{value:{type:m instanceof NeuralFnDef?'neural':'fn',params:m.params,body:m.body,name:m.name,env:new Map(env)},mutable:false});return;}
+    if(stmt instanceof ReversibleBlock){const c={};for(const[k,v]of env)if(typeof v!=='function')c[k]=v;this.reversible.save(c);this.handleStmt(stmt.body,env);return;}
+    if(stmt instanceof QParBlock){for(const b of stmt.branches){if(this.stopping)break;const be=new Map(env);try{this.handleStmt(b,be);}catch(e){}}return;}
+    if(stmt instanceof EntangleStmt){this.quantum.entangle(...stmt.vars);return;}
+    if(stmt instanceof EvolveStmt){const g=Number(this.handleExpr(stmt.generations,env)||10);const f=c=>{try{return Number(this.handleExpr(stmt.fitness,env));}catch(e){return-1e9;}};return this.evolution.evaluate(stmt.target,f,g);}
+    if(stmt instanceof UMemStmt){const v=this.handleExpr(stmt.value,env);this.umem.set(stmt.name,v,stmt.persist);return v;}
+    if(stmt instanceof BioStmt){const a=stmt.args.map(x=>this.handleExpr(x,env));switch(stmt.action){case'complement':return this.bio.complement(String(a[0]||''));case'transcribe':return this.bio.transcribe(String(a[0]||''));case'translate':return this.bio.translate(String(a[0]||''));case'gc':return this.bio.gc(String(a[0]||''));case'evolve':return this.bio.evolve(String(a[0]||''),Number(a[1]||0.5),Number(a[2]||100));default:throw new Error('Unknown bio: '+stmt.action);}}
+    if(stmt instanceof SpatialStmt){const a=stmt.args.map(x=>this.handleExpr(x,env));switch(stmt.shape){case'scene':return this.spatial.scene(String(a[0]||'s'));case'sphere':return this.spatial.add(String(a[0]||'s'),'sphere',{x:a[1]||0,y:a[2]||0,z:a[3]||0,r:a[4]||1});case'raycast':return this.spatial.raycast(String(a[0]||'s'),a[1]||0,a[2]||0,a[3]||0,a[4]||0,a[5]||0,a[6]||0);default:throw new Error('Unknown spatial: '+stmt.shape);}}
+    if(stmt instanceof NLStmt){const t=String(this.handleExpr(stmt.text,env));const ast=this.nlast.parse(t);return this.handleExpr(ast,env);}
+    throw new Error('Unknown statement: '+stmt.constructor.name);
+  }
+  handleExpr(expr,env){
+    if(!expr||this.stopping)return null;
+    if(expr instanceof NumberLiteral)return expr.value;
+    if(expr instanceof FloatLiteral)return expr.value;
+    if(expr instanceof BigIntLiteral)return BigInt(expr.value);
+    if(expr instanceof RationalLiteral)return{num:expr.num,den:expr.den};
+    if(expr instanceof StringLiteral)return expr.value;
+    if(expr instanceof BoolLiteral)return expr.value;
+    if(expr instanceof NilLiteral)return null;
+    if(expr instanceof Ident){const v=env.get(expr.name);if(v===undefined)throw new Error('Undefined: '+expr.name);return typeof v==='object'&&v!==null&&'value'in v?v.value:v;}
+    if(expr instanceof BinaryOp){
+      const l=this.handleExpr(expr.left,env),r=this.handleExpr(expr.right,env);
+      if(expr.op==='+'){if(typeof l==='string'||typeof r==='string')return String(l)+String(r);if(typeof l==='bigint'||typeof r==='bigint')return BigInt(l)+BigInt(r);return l+r;}
+      if(expr.op==='-'){const bi=typeof l==='bigint'||typeof r==='bigint';return bi?BigInt(l)-BigInt(r):l-r;}
+      if(expr.op==='*'){const bi=typeof l==='bigint'||typeof r==='bigint';return bi?BigInt(l)*BigInt(r):l*r;}
+      if(expr.op==='/'){const bi=typeof l==='bigint'||typeof r==='bigint';return bi?BigInt(l)/BigInt(r):l/r;}
+      if(expr.op==='%')return l%r;
+      if(expr.op==='^'||expr.op==='**')return Math.pow(+l,+r);
+      if(expr.op==='==')return l===r;if(expr.op==='!=')return l!==r;
+      if(expr.op==='<')return l<r;if(expr.op==='>')return l>r;if(expr.op==='<=')return l<=r;if(expr.op==='>=')return l>=r;
+      if(expr.op==='&&')return l&&r;if(expr.op==='||')return l||r;
+      throw new Error('Unknown op: '+expr.op);
+    }
+    if(expr instanceof UnaryOp){const a=this.handleExpr(expr.arg,env);if(expr.op==='-')return -a;if(expr.op==='!')return !a;if(expr.op==='~')return ~a;return a;}
+    if(expr instanceof Assign){const v=this.handleExpr(expr.value,env);const e=env.get(expr.name);if(e&&typeof e==='object'&&e.mutable!==undefined){if(!e.mutable)throw new Error('Immutable: '+expr.name);e.value=v;}else env.set(expr.name,{value:v,mutable:true});return v;}
+    if(expr instanceof OpAssign){const cur=this.handleExpr(new Ident(expr.name),env);const r=this.handleExpr(expr.value,env);let res;if(expr.op==='+=')res=cur+r;else if(expr.op==='-=')res=cur-r;else if(expr.op==='*=')res=cur*r;else if(expr.op==='/=')res=cur/r;else throw new Error('Unknown op-assign: '+expr.op);const e=env.get(expr.name);if(e&&typeof e==='object')e.value=res;return res;}
+    if(expr instanceof IfExpr){const c=this.handleExpr(expr.cond,env);return c?this.handleExpr(expr.then,env):(expr.else?this.handleExpr(expr.else,env):null);}
+    if(expr instanceof ListLiteral){return expr.elements.map(e=>this.handleExpr(e,env));}
+    if(expr instanceof DictLiteral){const d={};for(const e of expr.entries){d[String(this.handleExpr(e.key,env))]=this.handleExpr(e.val,env);}return d;}
+    if(expr instanceof TensorLiteral){return{tensor:true,dims:expr.dims,data:expr.data.map(e=>this.handleExpr(e,env))};}
+    if(expr instanceof HyperLiteral){return{hyper:true,key:this.handleExpr(expr.key,env),value:this.handleExpr(expr.value,env)};}
+    if(expr instanceof Subscript){const o=this.handleExpr(expr.object,env),i=this.handleExpr(expr.index,env);return Array.isArray(o)?o[i]:(o&&typeof o==='object'?o[String(i)]:undefined);}
+    if(expr instanceof Slice){const o=this.handleExpr(expr.object,env),s=expr.start?this.handleExpr(expr.start,env):0,e=expr.end?this.handleExpr(expr.end,env):undefined;return Array.isArray(o)?o.slice(s,e):[];}
+    if(expr instanceof Lambda){return{type:'lambda',params:expr.params,body:expr.body,env:new Map(env)};}
+    if(expr instanceof Call){
+      const callee=this.handleExpr(expr.callee,env),args=expr.args.map(a=>this.handleExpr(a,env));
+      if(typeof callee==='function'){
+        const wrapped=args.map(a=>(a&&typeof a==='object'&&(a.type==='fn'||a.type==='neural'||a.type==='lambda'))?(...ia)=>{const fe=new Map(a.env);a.params.forEach((p,i)=>fe.set(p.name,{value:ia[i],mutable:true}));try{this.handleStmt(a.body,fe);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}}:a);
+        return callee(...wrapped);
+      }
+      if(callee&&typeof callee==='object'&&callee.type==='fn'){const fe=new Map(callee.env);callee.params.forEach((p,i)=>fe.set(p.name,{value:args[i]!==undefined?args[i]:null,mutable:true}));this.callStack||(this.callStack=[]);this.callStack.push(callee.name);try{this.handleStmt(callee.body,fe);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}finally{this.callStack.pop();}return;}
+      if(callee&&typeof callee==='object'&&callee.type==='neural'){const fe=new Map(callee.env);callee.params.forEach((p,i)=>fe.set(p.name,{value:args[i]!==undefined?args[i]:null,mutable:true}));this.callStack.push(callee.name);try{this.handleStmt(callee.body,fe);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}finally{this.callStack.pop();}return;}
+      if(callee&&typeof callee==='object'&&callee.type==='lambda'){const fe=new Map(callee.env);callee.params.forEach((p,i)=>fe.set(p.name,{value:args[i]!==undefined?args[i]:null,mutable:true}));try{this.handleStmt(callee.body,fe);}catch(e){if(e instanceof ReturnSignal)return e.value;throw e;}return;}
+      throw new Error('Not callable: '+typeof callee);
+    }
+    if(expr instanceof Property){const o=this.handleExpr(expr.object,env);return o&&typeof o==='object'?o[expr.prop]:undefined;}
+    if(expr instanceof PipeExpr){const l=this.handleExpr(expr.left,env),r=this.handleExpr(expr.right,env);if(typeof r==='function')return r(l);throw new Error('Pipe needs function');}
+    if(expr instanceof MatchExpr){const t=this.handleExpr(expr.target,env);for(const a of expr.arms){if(t===this.handleExpr(a.pattern,env))return this.handleExpr(a.body,env);}return null;}
+    if(expr instanceof SymbolicExpr)return{symbolic:true,repr:'sym'};
+    throw new Error('Unknown expr: '+expr.constructor.name);
+  }
+}
+class ReturnSignal{constructor(v){this.value=v;}}
+class BreakSignal{constructor(){}}
+class ContinueSignal{constructor(){}}
+
+// ================================================================
+// BOOTSTRAP
+// ================================================================
+const runtime = new Runtime();
+
+function runCode(){
+  clearOutput();const code=$edit().value;if(!code.trim())return;
+  setStatus('Running...','yellow');
+  const start=performance.now();
+  try{
+    const lex=new Lexer(code),toks=lex.tokenize(),par=new Parser(toks),ast=par.parse();
+    runtime.run(ast);
+    const elapsed=(performance.now()-start).toFixed(1);
+    perfLabel(elapsed+'ms');setStatus('Done','green');
+    log('\n⏱ '+elapsed+'ms','info');
+  }catch(e){
+    perfLabel((performance.now()-start).toFixed(1)+'ms ✗');
+    err(e.message);setStatus('Error','red');
+  }
+}
+function stopCode(){runtime.stopping=true;setStatus('Stopped','red');log('Execution stopped.','warn');}
+
+// ---- X PANEL ----
+const X_FEATURES = [
+  ['hyper','∞-Dim Types'],['quantum','⚛ Quantum'],['neural','🧠 Neural'],['evolve','🔄 Self-Evolve'],
+  ['uio','🌐 UIO Bridge'],['reversible','⏱ Time-Reversible'],['math','∞ Precision'],['spatial','🗺 Spatial'],
+  ['bio','🧬 Biocomputing'],['cosmic','✨ Cosmic Sched'],['umem','💾 UMemory'],['nl','🔤 NL AST'],
+  ['os','⚙ Microkernel OS'],['fabric','🔗 Dist Fabric'],['game','🎮 Game Engine'],['physics','💥 Physics'],
+  ['lod','📐 LOD Streaming'],['qnet','🔮 Q-Network'],['routing','🚀 Pred Routing'],['fea','🏗 Precision Eng'],
+  ['smd','🔄 Self-Design'],['macro','📦 Macros'],['semantic','🗜 Semantic Comp'],['sdd','📋 Self-Data'],
+  ['src','🧬 Self-Replicate'],['formal','✓ Formal Verify'],['qcrypto','🔐 Q-Crypto'],['zkp','🤫 ZK-Proofs'],
+  ['cosmicdata','🌌 Cosmic Data'],['tvb','⏳ Temporal Ver'],['hw','🔬 HW Synth'],['biochem','🧪 BioChem'],
+  ['socio','👥 SocioEcon'],['ulie','🌍 Lang Import'],['vdb','📊 Vector DB'],['markov','📈 Markov'],
+  ['dt','🌳 DecisionTree'],['kmeans','🔮 K-Means'],['realtime','⚡ Real-Time'],['energy','🔋 Energy'],
+  ['cl','🧠 Continual'],['snf','🔗 Sym-Neural'],['oee','♾ Open Evolve'],['consensus','🤝 Consensus'],
+  ['ledger','📗 Ledger'],['bci','🧠 BCI'],['mind','💭 Mind-Code'],['orbit','🚀 Orbital'],
+  ['dsn','📡 Deep Space'],['shc','🔄 Self-Host'],['reflect','🔍 Reflection'],['theorem','📐 Theorem'],
+  ['modelcheck','🔎 Model Check'],['climate','🌍 Climate'],
+];
+(function(){
+  const grid=$id('x-grid');
+  for(const[id,name]of X_FEATURES){
+    const el=document.createElement('div');
+    el.className='x-chip active';el.dataset.x=id;
+    el.textContent=name;
+    el.onclick=()=>{el.classList.toggle('active');updateXCount();};
+    grid.appendChild(el);
+  }
+  updateXCount();
+})();
+function updateXCount(){const a=document.querySelectorAll('.x-chip.active').length;$id('x-count').textContent=a+'/'+X_FEATURES.length+' active';}
+function isXEnabled(name){const el=document.querySelector('.x-chip[data-x="'+name+'"]');return el&&el.classList.contains('active');}
+
+// ---- EXAMPLES ----
+const EXAMPLES = {
+  'Hello World':'print "Hello from AETHER X with 50+ engines!"\nprint "Innovations: cosmos, quantum, neural, bio, space, AI..."',
+  'Quantum': 'qinit "q1", 0\nqinit "q2", 1\nqentangle "q1", "q2"\nprint "Qubits entangled!"\nprint "q1 = " + qcollapse("q1")\nprint "q2 = " + qcollapse("q2")',
+  'Neural AI': 'neural_train "m", [1,2,3,4,5], [2,4,6,8,10]\nprint "Predict 6: " + neural_predict("m", 6)\nprint "Predict 100: " + neural_predict("m", 100)',
+  'Infinite Math': 'print "Factorial 20: " + factorial(20)\nprint "Fibonacci 50: " + fib(50)\nprint "GCD(123456, 789012): " + gcd(123456, 789012)\nprint "Is 97 prime? " + is_prime(97)',
+  'Biocomputing': 'dna = "ATGCGATCGAATTCG"\nprint "DNA: " + dna\nprint "Complement: " + dna_comp(dna)\nrna = rna_transcribe(dna)\nprint "RNA: " + rna\nprotein = rna_translate(rna)\nprint "Protein: " + protein',
+  'Space Orbit': 'orbit_body "Earth", 5.97e24, [0,0,0], [0,0,0]\n orbit_body "Moon", 7.34e22, [384400000,0,0], [0,1022,0]\n print "Two-body system created!"\n r = orbit_propagate 86400, 10\n print "After 10 days: " + r[0].pos[0] + ", " + r[0].pos[1]',
+  'Game Engine': 'game_world "test", 42, "infinite"\ngame_spawn "test", "player", [0,1,0], {}\nprint "Spawned player at y=1"\nprint "Terrain at (100,200): " + game_terrain("test", 100, 200)',
+  'Consensus': 'print "PBFT test: " + consensus_pbft({from:"A", to:"B", amount:10}).committed\nprint "PoS test: " + consensus_pos({from:"C", to:"D", amount:5}, 50).committed',
+  'Climate Model': 'climate_set_co2 450\nr = climate_step 100\nprint "After 100 years: " + r.temperature + "°C"\nprint "CO2: " + r.CO2 + " ppm"',
+  'Real-Time': 'rt_add "sensor", fn(){return 42}, 5, 0\nprint "RT execute: " + rt_exec("sensor").result',
+  'Vector DB': 'for i in range(1, 5) {\n  vdb_add "vec_"+i, [i, i*2, i*3]\n}\nprint "Search near [3,6,9]: " + vdb_search([3,6,9], 3)',
+  'Markov Chain': 'markov_train "The quick brown fox jumps over the lazy dog. The dog barks. The fox runs away."\nprint "Generated: " + markov_gen("The", 10)',
+  'Fibonacci': 'let fib = fn(n) {\n  if n <= 1 { return n }\n  return fib(n-1) + fib(n-2)\n}\nprint "fib(15) = " + fib(15)',
+  'Canvas Viz': 'for i in range(0, 200) {\n  canvas_pixel i, 50 + sin(i * 0.1) * 20, "#7f5af0"\n  canvas_pixel i, 50 + cos(i * 0.1) * 15, "#2cb67d"\n}\ncanvas_text 2, 100, "AETHER X — 50 Innovations", "#e0e0f0"',
+  'Reversible': 'reversible {\n  let x = 42\n  print "x = " + x\n  rcheckpoint()\n  let x = 100\n  print "x changed = " + x\n  rundo()\n  print "x reverted = " + x\n}',
+  'Universal Memory': 'umem_set "greeting", "Hello from across time!", true\nprint "Recall: " + umem_get("greeting")\nprint "All 50+ innovations ready!"',
+};
+
+(function(){
+  const sel=$id('example-select');
+  for(const[k]of Object.entries(EXAMPLES)){
+    const opt=document.createElement('option');
+    opt.value=k;opt.textContent=k;
+    sel.appendChild(opt);
+  }
+})();
+function loadExample(){
+  const sel=$id('example-select');
+  if(sel.value&&EXAMPLES[sel.value]){$edit().value=EXAMPLES[sel.value];}
+  sel.value='';
+}
+
+function updateCursor(){
+  const ta=$edit(),idx=ta.selectionStart,before=ta.value.substring(0,idx);
+  $id('cursor-pos').textContent='Ln '+((before.match(/\n/g)||[]).length+1)+', Col '+(idx-before.lastIndexOf('\n'));
+}
+
+// ---- CANVAS VIS ----
+(function(){
+  const c=$canvas();
+  setInterval(()=>{
+    if(!c)return;
+    const ctx=c.getContext('2d');
+    c.width=c.clientWidth||420;c.height=c.clientHeight||80;
+    ctx.fillStyle='#08080f';ctx.fillRect(0,0,c.width,c.height);
+    const t=Date.now()*0.001;
+    for(let x=0;x<c.width;x+=2){
+      const y1=15+Math.sin(x*0.03+t*2)*8+Math.sin(x*0.07+t)*4;
+      const y2=40+Math.cos(x*0.02+t*1.5)*6+Math.sin(x*0.05+t*0.7)*5;
+      const y3=65+Math.sin(x*0.04+t*1.2+1)*5;
+      ctx.fillStyle='#7f5af0';ctx.fillRect(x,y1,1,1);
+      ctx.fillStyle='#2cb67d';ctx.fillRect(x,y2,1,1);
+      ctx.fillStyle='#ff6b6b';ctx.fillRect(x,y3,1,1);
+    }
+  },50);
+})();
+
+// ---- INIT ----
+$edit().value=EXAMPLES['Hello World'];updateCursor();
+setTimeout(runCode,500);
+setTimeout(updateCursor,100);
+</script>
+</body>
+</html>

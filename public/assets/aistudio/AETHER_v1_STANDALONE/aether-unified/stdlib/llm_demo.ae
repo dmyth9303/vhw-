@@ -1,0 +1,10 @@
+# llm_demo.ae — on-device LLM pattern: engines list + classify/generate bridge.
+# The heavy model is opt-in; the pattern below works offline via local engines.
+
+fn add(a, b) -> a + b
+
+print "═══ LLM demo ═══"
+print "engines: " + str(engines())
+print "logic: math.exact computes; llm_teach/gen/ask assist (host bridge)"
+print "add(20,22) = " + str(add(20, 22))
+print "LLM: teach locally, ground every answer, cite provenance"

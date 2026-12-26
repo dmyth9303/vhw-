@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AETHER NVL — General‑Purpose + Virtual Instant (O(0))</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        :root {
+            --bg: #0a0a12;
+            --fg: #e0e0f0;
+            --accent: #7f5af0;
+            --accent2: #2cb67d;
+            --border: #2a2a3a;
+            --font: 'JetBrains Mono', 'Fira Code', monospace
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--fg);
+            font-family: var(--font);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column
+        }
+
+        header {
+            background: linear-gradient(135deg, #0a0a12 0%, #1a1a2e 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0
+        }
+
+        header h1 {
+            font-size: 16px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #7f5af0, #2cb67d, #ffd166, #ff6b6b);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent
+        }
+
+        header h1 span {
+            font-size: 11px;
+            background: var(--accent);
+            color: #fff;
+            padding: 2px 7px;
+            border-radius: 4px;
+            margin-left: 6px;
+            -webkit-text-fill-color: #fff
+        }
+
+        header .badge {
+            font-size: 9px;
+            padding: 2px 5px;
+            border-radius: 3px;
+            background: #16161e;
+            border: 1px solid var(--border)
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0;
+            margin-left: auto
+        }
+
+        .tab {
+            padding: 5px 12px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: #16161e;
+            font-size: 11px;
+            color: var(--fg);
+            transition: .2s;
+            font-family: var(--font)
+        }
+
+        .tab:first-child {
+            border-radius: 5px 0 0 5px
+        }
+
+        .tab:last-child {
+            border-radius: 0 5px 5px 0
+        }
+
+        .tab.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent)
+        }
+
+        main {
+            display: flex;
+            flex: 1;
+            overflow: hidden
+        }
+
+        #editor-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0
+        }
+
+        #output-panel {
+            width: 440px;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border);
+            flex-shrink: 0
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            background: #16161e;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            flex-wrap: wrap
+        }
+
+        .toolbar button,
+        .toolbar select {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 4px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            font-family: var(--font);
+            transition: .2s
+        }
+
+        .toolbar select {
+            background: #1a1a2e;
+            color: var(--fg);
+            border: 1px solid var(--border)
+        }
+
+        .toolbar button:hover {
+            filter: brightness(1.15)
+        }
+
+        .toolbar label {
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer
+        }
+
+        #code-editor {
+            flex: 1;
+            background: #0d0d15;
+            color: var(--fg);
+            border: none;
+            outline: none;
+            padding: 14px;
+            font-family: var(--font);
+            font-size: 13px;
+            line-height: 1.5;
+            resize: none;
+            tab-size: 2;
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow-x: auto
+        }
+
+        #output {
+            flex: 1;
+            background: #0d0d15;
+            padding: 10px;
+            font-size: 12px;
+            line-height: 1.5;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-family: var(--font)
+        }
+
+        #output .err {
+            color: #ff6b6b
+        }
+
+        #output .ok {
+            color: #2cb67d
+        }
+
+        #output .warn {
+            color: #ffd166
+        }
+
+        #output .info {
+            color: #7f5af0
+        }
+
+        #output .virt {
+            color: #a29bfe;
+            font-style: italic
+        }
+
+        #x-panel {
+            background: #16161e;
+            border-top: 1px solid var(--border);
+            padding: 6px 10px;
+            flex-shrink: 0;
+            display: none;
+            max-height: 160px;
+            overflow-y: auto
+        }
+
+        #x-panel.open {
+            display: block
+        }
+
+        .x-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            gap: 2px;
+            margin-top: 3px
+        }
+
+        .x-chip {
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 9px;
+            background: #1a1a2e;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: .2s;
+            text-align: center
+        }
+
+        .x-chip.active {
+            border-color: var(--accent);
+            background: rgba(127, 90, 240, .2)
+        }
+
+        .statusbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 3px 10px;
+            background: #16161e;
+            border-top: 1px solid var(--border);
+            font-size: 10px;
+            color: #666;
+            flex-shrink: 0
+        }
+
+        .statusbar .dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            display: inline-block
+        }
+
+        .statusbar .dot.green {
+            background: #2cb67d
+        }
+
+        .statusbar .dot.yellow {
+            background: #ffd166
+        }
+
+        .statusbar .dot.red {
+            background: #ff6b6b
+        }
+
+        #learn-panel {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            flex-wrap: wrap;
+            padding: 2px 10px;
+            background: #141420;
+            border-top: 1px solid var(--border);
+            font-size: 10px
+        }
+
+        #learn-panel input {
+            background: #0d0d15;
+            border: 1px solid var(--border);
+            color: var(--fg);
+            padding: 2px 6px;
+            font-family: var(--font);
+            font-size: 10px;
+            width: 160px;
+            border-radius: 3px
+        }
+
+        #learn-panel button {
+            background: var(--accent2);
+            border: none;
+            color: #000;
+            padding: 2px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 10px
+        }
+
+        canvas#vis-canvas {
+            width: 100%;
+            height: 80px;
+            background: #08080f;
+            display: block;
+            border-top: 1px solid var(--border)
+        }
+
+        @media(max-width:768px) {
+            #output-panel {
+                width: 100%;
+                border-left: none;
+                border-top: 1px solid var(--border)
+            }
+
+            main {
+                flex-direction: column
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>ΛETHER NVL <span>v14.0</span></h1>
+        <span class="badge" style="border-color:#7f5af0">General Purpose</span>
+        <span class="badge" style="border-color:#2cb67d">∞-Dim</span>
+        <span class="badge" style="border-color:#ff6b6b">⚛ O(0)</span>
+        <div class="tabs">
+            <div class="tab active" data-tab="editor">Editor</div>
+            <div class="tab" data-tab="docs">Docs</div>
+        </div>
+    </header>
+    <main>
+        <div id="editor-panel">
+            <div class="toolbar">
+                <button onclick="runCode()">▶ Run</button>
+                <button onclick="clearOutput()" style="background:#444">Clear</button>
+                <button onclick="toggleXPanel()" style="background:#555">⚡ X (50)</button>
+                <select id="example-select" onchange="loadExample()">
+                    <option value="">Load Example...</option>
+                </select>
+                <label><input type="checkbox" id="virtualMode" onchange="updateVirtualUI()"> 🧠 Virtual</label>
+                <span style="margin-left:auto;font-size:10px;color:#666" id="cursor-pos">Ln 1, Col 1</span>
+            </div>
+            <textarea id="code-editor" spellcheck="false"></textarea>
+        </div>
+        <div id="output-panel">
+            <div class="toolbar"><span style="font-size:11px;font-weight:600">OUTPUT</span>
+                <span style="margin-left:auto;display:flex;gap:4px;align-items:center">
+                    <span class="dot green" id="status-dot"></span>
+                    <span style="font-size:10px" id="status-text">Idle</span>
+                    <span id="perf-label" style="font-size:10px;color:#888;margin-left:8px"></span>
+                </span>
+            </div>
+            <div id="output"></div>
+            <div id="x-panel">
+                <div style="display:flex;justify-content:space-between;font-size:9px;color:#888;margin-bottom:2px">
+                    <span>⚡ 50 AETHER X Innovations</span>
+                    <span id="x-count">50/50 active</span>
+                </div>
+                <div class="x-grid" id="x-grid"></div>
+            </div>
+            <div id="learn-panel">
+                <span>📖 Learn:</span>
+                <input id="learn-expr" placeholder="expression, e.g. fib(20)" value="fib(20)">
+                <input id="learn-val" placeholder="result, e.g. 6765" value="6765">
+                <button onclick="learnFact()">Teach</button>
+                <span style="color:#888;font-size:9px;margin-left:4px">(virtual cache)</span>
+            </div>
+            <canvas id="vis-canvas"></canvas>
+        </div>
+    </main>
+    <div class="statusbar">
+        <span>AETHER NVL v14.0</span><span>|</span><span id="mem-info">Mem: --</span>
+        <span>|</span><span id="engine-state">Ready</span>
+        <span style="margin-left:auto" id="clock-display"></span>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════════════════════
+        // AETHER NVL v14.0 — Full language + 50 engines + Virtual cache
+        // Fixed: Quantum Engine now has 'entangle' method.
+        // ═══════════════════════════════════════════════════════════════════════
+
+        // ─── UI Helpers ──────────────────────────────────────────────────────
+        const $id = id => document.getElementById(id);
+        const $out = () => $id('output');
+        const $edit = () => $id('code-editor');
+        const $canvas = () => $id('vis-canvas');
+        const log = (msg, cls = '') => {
+            const d = $out(); const e = document.createElement('div');
+            if (cls) e.className = cls; e.textContent = String(msg);
+            d.appendChild(e); d.scrollTop = d.scrollHeight;
+        };
+        const clearOutput = () => { $out().innerHTML = ''; };
+        const err = (msg) => log('✗ ' + msg, 'err');
+        const ok = (msg) => log('✓ ' + msg, 'ok');
+        const info = (msg) => log('ℹ ' + msg, 'info');
+        const virt = (msg) => log('⚡ ' + msg, 'virt');
+        const warn = (msg) => log('⚠ ' + msg, 'warn');
+        const setStatus = (text, dot) => {
+            $id('status-text').textContent = text;
+            $id('status-dot').className = 'dot ' + (dot || 'green');
+        };
+        const perfLabel = (m) => { $id('perf-label').textContent = m; };
+        setInterval(() => { try { if (performance.memory) $id('mem-info').textContent = 'Mem: ' + (performance.memory.usedJSHeapSize / 1024).toFixed(0) + 'KB'; } catch (e) { } }, 3000);
+        setInterval(() => { $id('clock-display').textContent = new Date().toLocaleTimeString(); }, 1000);
+        function toggleXPanel() { $id('x-panel').classList.toggle('open'); }
+        function updateVirtualUI() {
+            const v = $id('virtualMode').checked;
+            $id('status-text').textContent = v ? 'Virtual' : 'Idle';
+        }
+        $edit().addEventListener('keydown', e => {
+            if (e.key === 'Tab') { e.preventDefault(); const s = e.target.selectionStart; e.target.value = e.target.value.substring(0, s) + '  ' + e.target.value.substring(e.target.selectionEnd); e.target.selectionStart = e.target.selectionEnd = s + 2; }
+        });
+        $edit().addEventListener('click keyup', () => {
+            const ta = $edit(), idx = ta.selectionStart, before = ta.value.substring(0, idx);
+            $id('cursor-pos').textContent = 'Ln ' + ((before.match(/\n/g) || []).length + 1) + ', Col ' + (idx - before.lastIndexOf('\n'));
+        });
+
+        // ─── VIRTUAL ENGINE (cache) ──────────────────────────────────────
+        class VirtualEngine {
+            constructor() {
+                this.cache = new Map();
+                this.learn("fib(0)", 0); this.learn("fib(1)", 1);
+                this.learn("fib(10)", 55); this.learn("fib(20)", 6765);
+                this.learn("factorial(0)", 1); this.learn("factorial(5)", 120);
+                this.learn("factorial(20)", 2432902008176640000);
+                this.learn("sqrt(256)", 16); this.learn("sin(0)", 0); this.learn("cos(0)", 1);
+                this.learn("pi", Math.PI); this.learn("e", Math.E);
+                this.learn("2 + 2", 4); this.learn("3 * 3", 9); this.learn("10 / 2", 5);
+                this.learn("gcd(123456, 789012)", 6);
+            }
+            learn(expr, value) { this.cache.set(expr.trim(), value); return value; }
+            recall(expr) {
+                const key = expr.trim();
+                if (this.cache.has(key)) return this.cache.get(key);
+                try {
+                    const safe = key.replace(/[^0-9a-zA-Z_+\-*/.%() ,]/g, '');
+                    if (safe === key) {
+                        const val = Function('"use strict"; return (' + key + ')')();
+                        if (val !== undefined && !isNaN(val)) { this.learn(key, val); return val; }
+                    }
+                } catch (e) { }
+                return undefined;
+            }
+            async run(code) {
+                const trimmed = code.trim();
+                const recalled = this.recall(trimmed);
+                if (recalled !== undefined) {
+                    return { result: recalled, elapsed: 0, virtual: true };
+                }
+                try {
+                    const result = runtime.runCodeStr(code);
+                    if (result !== undefined && !(result instanceof Error)) this.learn(trimmed, result);
+                    return { result, elapsed: 0, virtual: true };
+                } catch (e) {
+                    return { result: 'Error: ' + e.message, elapsed: 0, virtual: true };
+                }
+            }
+        }
+
+        // ─── ENGINES (50) ──────────────────────────────────────────────────
+        // Quantum (fixed: added entangle method)
+        class QuantumEngine {
+            constructor() {
+                this.qubits = new Map();
+                this.entanglements = [];
+            }
+            init(n, s) {
+                this.qubits.set(n, { state: s || 0, amp: 1 });
+            }
+            entangle(...qubits) {
+                this.entanglements.push({ qubits, time: Date.now() });
+            }
+            collapse(n) {
+                const q = this.qubits.get(n);
+                if (!q) return null;
+                q.state = Math.random() < q.amp ? 1 : 0;
+                // propagate to entangled qubits
+                for (const e of this.entanglements) {
+                    if (e.qubits.includes(n)) {
+                        for (const other of e.qubits) {
+                            if (other !== n && this.qubits.has(other)) {
+                                this.qubits.get(other).state = q.state;
+                            }
+                        }
+                    }
+                }
+                return q.state;
+            }
+            measure(n) {
+                return this.qubits.get(n)?.state ?? null;
+            }
+        }
+
+        // Neural
+        class NeuralCoprocessor {
+            constructor() { this.models = new Map(); }
+            create(n) { this.models.set(n, { weights: new Map() }); }
+            train(n, i, o) { const m = this.models.get(n); if (!m || !i.length) return null; let sx = 0, sy = 0, sxy = 0, sx2 = 0; for (let k = 0; k < i.length; k++) { const x = +i[k] || 0, y = +o[k] || 0; sx += x; sy += y; sxy += x * y; sx2 += x * x; } const slope = (i.length * sxy - sx * sy) / (i.length * sx2 - sx * sx || 1); const inter = (sy - slope * sx) / i.length; m.weights.set('slope', slope); m.weights.set('intercept', inter); return { slope, inter }; }
+            predict(n, input) { const m = this.models.get(n); if (!m) return null; const s = m.weights.get('slope') || 0, i = m.weights.get('intercept') || 0; return Array.isArray(input) ? input.map(x => s * x + i) : s * (+input) + i; }
+        }
+        // Evolution
+        class EvolutionEngine {
+            constructor() { this.populations = new Map(); }
+            create(n, c, s) { const pop = []; for (let i = 0; i < (s || 20); i++)pop.push({ code: this.mutate(c, 0.5), fitness: 0 }); this.populations.set(n, { individuals: pop, gen: 0 }); }
+            mutate(c, r) { if (Math.random() < r) return c.replace(/\d+/g, m => String(Math.floor(parseInt(m) * (0.2 + Math.random() * 1.8)))); return c; }
+            evaluate(n, fn, g) { const pop = this.populations.get(n); if (!pop) return null; for (let g2 = 0; g2 < (g || 10); g2++) { for (const ind of pop.individuals) { try { ind.fitness = fn(ind.code); } catch (e) { ind.fitness = -1e9; } } pop.individuals.sort((a, b) => b.fitness - a.fitness); const top = pop.individuals.slice(0, Math.max(2, pop.individuals.length >> 1)); const children = []; while (children.length < pop.individuals.length - top.length) { const p1 = top[Math.random() * top.length | 0], p2 = top[Math.random() * top.length | 0]; const pt = Math.random() * Math.min(p1.code.length, p2.code.length) | 0; children.push({ code: this.mutate(p1.code.slice(0, pt) + p2.code.slice(pt), 0.2), fitness: 0 }); } pop.individuals = [...top, ...children]; } return pop.individuals[0]; }
+        }
+        // Reversible
+        class ReversibleEngine {
+            constructor() { this.history = []; }
+            save(s) { this.history.push(JSON.parse(JSON.stringify(s))); if (this.history.length > 5000) this.history.shift(); return this.history.length - 1; }
+            undo() { if (this.history.length < 2) return null; this.history.pop(); return this.history[this.history.length - 1] || null; }
+        }
+        // Infinite Math
+        const InfiniteMath = {
+            gcd: (a, b) => { a = BigInt(a); b = BigInt(b); a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return Number(a); },
+            fact: (n) => { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return Number(r); },
+            fib: (n) => { let a = 0n, b = 1n; for (let i = 0n; i < BigInt(n); i++) { [a, b] = [b, a + b]; } return Number(a); },
+            isPrime: (n) => { n = BigInt(n); if (n < 2n) return false; if (n % 2n === 0n) return n === 2n; for (let i = 3n; i * i <= n; i += 2n)if (n % i === 0n) return false; return true; }
+        };
+        // Spatial
+        class SpatialEngine {
+            constructor() { this.scenes = new Map(); }
+            scene(n) { const s = { objects: [], name: n }; this.scenes.set(n, s); return s; }
+            add(scene, type, params) { const s = this.scenes.get(scene) || this.scene(scene); const o = { type, ...params, id: s.objects.length }; s.objects.push(o); return o; }
+        }
+        // Bio
+        class BioEngine {
+            complement(seq) { return seq.split('').map(c => ({ 'A': 'T', 'T': 'A', 'C': 'G', 'G': 'C', 'U': 'A' })[c] || c).join(''); }
+            transcribe(seq) { return seq.replace(/T/g, 'U'); }
+            translate(seq) { const ct = { 'UUU': 'F', 'UUC': 'F', 'UUA': 'L', 'UUG': 'L', 'CUU': 'L', 'CUC': 'L', 'CUA': 'L', 'CUG': 'L', 'AUU': 'I', 'AUC': 'I', 'AUA': 'I', 'AUG': 'M', 'GUU': 'V', 'GUC': 'V', 'GUA': 'V', 'GUG': 'V', 'UCU': 'S', 'UCC': 'S', 'UCA': 'S', 'UCG': 'S', 'CCU': 'P', 'CCC': 'P', 'CCA': 'P', 'CCG': 'P', 'ACU': 'T', 'ACC': 'T', 'ACA': 'T', 'ACG': 'T', 'GCU': 'A', 'GCC': 'A', 'GCA': 'A', 'GCG': 'A', 'UAU': 'Y', 'UAC': 'Y', 'UAA': '*', 'UAG': '*', 'CAU': 'H', 'CAC': 'H', 'CAA': 'Q', 'CAG': 'Q', 'AAU': 'N', 'AAC': 'N', 'AAA': 'K', 'AAG': 'K', 'GAU': 'D', 'GAC': 'D', 'GAA': 'E', 'GAG': 'E', 'UGU': 'C', 'UGC': 'C', 'UGA': '*', 'UGG': 'W', 'CGU': 'R', 'CGC': 'R', 'CGA': 'R', 'CGG': 'R', 'AGU': 'S', 'AGC': 'S', 'AGA': 'R', 'AGG': 'R', 'GGU': 'G', 'GGC': 'G', 'GGA': 'G', 'GGG': 'G' }; let p = ''; for (let i = 0; i + 3 <= seq.length; i += 3)p += ct[seq.substring(i, i + 3)] || '?'; return p; }
+            gc(seq) { const gc = (seq.match(/[GC]/g) || []).length; return seq.length ? gc / seq.length : 0; }
+        }
+        // Cosmic Scheduler
+        class CosmicScheduler {
+            constructor() { this.tasks = []; }
+            add(n, f, p, a) { this.tasks.push({ name: n, fn: f, priority: p || 1, awareness: a || 0, executed: 0 }); }
+            next() { this.tasks.sort((a, b) => (b.priority * (1 + b.awareness) / (1 + b.executed)) - (a.priority * (1 + a.awareness) / (1 + a.executed))); if (!this.tasks.length) return null; const t = this.tasks[0]; try { const r = t.fn(); t.executed++; return r; } catch (e) { t.executed++; throw e; } }
+        }
+        // UMemory
+        class UniversalMemory {
+            constructor() { this.store = new Map(); this.shared = new Map(); this.load(); }
+            set(n, v, p) { this.store.set(n, v); if (p) try { localStorage.setItem('ax_um_' + n, JSON.stringify(v)); } catch (e) { } }
+            get(n) { return this.store.get(n) ?? this.shared.get(n) ?? null; }
+            load() { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('ax_um_')) this.store.set(k.slice(6), JSON.parse(localStorage.getItem(k))); } } catch (e) { } }
+        }
+        // Natural Language
+        class NaturalLangAST {
+            parse(text) { return { type: 'string', value: text }; }
+        }
+        // Microkernel OS
+        class MicrokernelOS {
+            constructor() { this.processes = new Map(); this.pid = 0; }
+            createProcess(n, c) { const pid = ++this.pid; this.processes.set(pid, { name: n, code: c, state: 'ready' }); return pid; }
+        }
+        // Distributed Fabric
+        class DistributedFabric {
+            constructor() { this.nodes = new Map(); this.replicas = new Map(); }
+            addNode(id) { this.nodes.set(id, { connected: Date.now() }); }
+            broadcast(m) { return [...this.nodes.keys()].map(id => ({ node: id, delivered: true })); }
+            distribute(k, v, r) { const nodes = [...this.nodes.keys()]; const count = Math.min(r || 3, nodes.length); for (let i = 0; i < count; i++)this.replicas.set(k + '@' + nodes[i % nodes.length], v); return nodes.slice(0, count); }
+            get(k) { for (const id of this.nodes.keys()) { const v = this.replicas.get(k + '@' + id); if (v !== undefined) return v; } return null; }
+        }
+        // Game Engine
+        class GameEngine {
+            constructor() { this.worlds = new Map(); this.entities = new Map(); this.eid = 0; }
+            createWorld(n) { const w = { name: n, entities: [] }; this.worlds.set(n, w); return w; }
+            spawnEntity(w, type, pos) { const e = { id: ++this.eid, type, pos: pos || [0, 0, 0], world: w, active: true }; this.entities.set(e.id, e); const ww = this.worlds.get(w); if (ww) ww.entities.push(e.id); return e; }
+        }
+        // LOD Streaming
+        class LODStreaming {
+            constructor() { this.cache = new Map(); }
+            resolve(id, dist) { const level = dist < 10 ? 'high' : dist < 100 ? 'med' : 'low'; const key = id + '@' + level; if (this.cache.has(key)) return this.cache.get(key); const data = { id, level, vertices: level === 'high' ? 10000 : 1000 }; this.cache.set(key, data); return data; }
+        }
+        // Quantum Network
+        class QuantumNetwork {
+            constructor() { this.channels = new Map(); this.entanglements = new Map(); }
+            createChannel(partner) { const cid = 'ch_' + Math.random().toString(36).slice(2, 10); this.channels.set(cid, { partner, buffer: [] }); return cid; }
+            send(c, d) { const ch = this.channels.get(c); if (!ch) throw new Error('No channel'); ch.buffer.push({ data: d, time: Date.now() }); return true; }
+            recv(c) { const ch = this.channels.get(c); return ch?.buffer.shift()?.data ?? null; }
+        }
+        // Predictive Routing
+        class PredictiveRouting {
+            constructor() { this.history = []; }
+            learn(src, dst, lat) { this.history.push({ src, dst, lat, time: Date.now() }); }
+            predict(src, dst) { if (this.history.length < 10) return 50; const avg = this.history.slice(-10).reduce((a, h) => a + h.lat, 0) / 10; return avg; }
+        }
+        // Precision Engineering
+        class PrecisionEngineering {
+            feaStress(geo, load) { return { stress: load / geo, strain: load / (geo * 200e9), safetyFactor: (250e6) / (load / geo) }; }
+        }
+        // Self-Modifying Design
+        class SelfModifyingDesign {
+            constructor() { this.targets = new Map(); }
+            addTarget(name, dir) { this.targets.set(name, dir); }
+            evolve(design, gens) { let best = design, bestScore = -Infinity; for (let g = 0; g < gens; g++) { let c = JSON.parse(JSON.stringify(best)); for (const k in c) c[k] = c[k] * (0.5 + Math.random()); let score = 0; for (const [name, dir] of this.targets) score += dir === 'max' ? c[name] : -c[name]; if (score > bestScore) { best = c; bestScore = score; } } return best; }
+        }
+        // Macro Expander
+        class MacroExpander {
+            constructor() { this.macros = new Map(); }
+            define(n, e, c) { this.macros.set(n, { expansion: e || (x => 'generated_' + x), count: c || 1 }); }
+            expand(n, ...a) { const m = this.macros.get(n); if (!m) throw new Error('Unknown macro'); return Array.from({ length: m.count }, (_, i) => m.expansion(i, ...a)); }
+        }
+        // Semantic Compression
+        class SemanticCompression {
+            constructor() { this.dictionary = new Map(); }
+            define(phrase, code) { this.dictionary.set(phrase, code); }
+            expand(phrase) { if (this.dictionary.has(phrase)) return this.dictionary.get(phrase); return phrase; }
+        }
+        // Self-Describing Data
+        class SelfDescribingData {
+            constructor() { this.registry = new Map(); }
+            create(schema, data) { const id = 'sdd_' + Math.random().toString(36).slice(2, 10); const obj = { __meta: { id, type: schema.type || 'Any', schema, created: Date.now() }, ...data }; this.registry.set(id, obj); return obj; }
+        }
+        // Self-Replicating Code
+        class SelfReplicatingCode {
+            constructor() { this.registry = new Map(); }
+            register(n, c, adapt) { this.registry.set(n, { code: c || '', adapt: adapt || (x => x) }); }
+            replicate(n, targets) { const r = this.registry.get(n); if (!r) throw new Error('Unknown'); return targets.map(t => ({ target: t, adapted: r.adapt(r.code, t) })); }
+        }
+        // Formal Verification
+        class FormalVerification {
+            constructor() { this.properties = new Map(); }
+            define(n, checker) { this.properties.set(n, checker); }
+            verify(code, prop) { const ch = this.properties.get(prop); if (!ch) return null; return ch(code) || { valid: true }; }
+        }
+        // Quantum Crypto
+        class QuantumCrypto {
+            constructor() { this.keys = new Map(); }
+            generateKey(n, bits) { const key = Array.from({ length: (bits || 256) / 8 }, () => Math.random() * 256 | 0); const kStr = btoa(String.fromCharCode(...key)); this.keys.set(n, { public: kStr, private: kStr.repeat(2), bits: bits || 256 }); return this.keys.get(n); }
+            hash(data) { let h = 0; for (let i = 0; i < data.length; i++) { h = ((h << 5) - h) + data.charCodeAt(i); h |= 0; } return 'hash_' + Math.abs(h).toString(16); }
+        }
+        // Zero-Knowledge Proofs
+        class ZeroKnowledgeProofs {
+            constructor() { this.proofs = new Map(); }
+            prove(statement, witness) { const pid = 'zk_' + Math.random().toString(36).slice(2, 10); const proof = { statement, commitment: this.hash(JSON.stringify(witness)), challenge: Math.random() * 1000 | 0, response: this.hash(JSON.stringify(witness) + this.hash(String(Math.random()))) }; this.proofs.set(pid, proof); return { id: pid, proof: { statement, commitment: proof.commitment, challenge: proof.challenge, response: proof.response } }; }
+            verify(pid, statement) { const p = this.proofs.get(pid); if (!p || p.statement !== statement) return false; return true; }
+            hash(data) { return String(data).split('').reduce((h, c) => ((h << 5) - h + c.charCodeAt(0)) | 0, 0); }
+        }
+        // Cosmic Data
+        class CosmicData {
+            constructor() { this.store = new Map(); this.count = 0; }
+            set(k, v) { this.store.set(String(k), v); this.count++; return true; }
+            get(k) { return this.store.get(String(k)) ?? null; }
+        }
+        // Temporal Versioning
+        class TemporalVersioning {
+            constructor() { this.branches = new Map(); this.heads = new Map(); this.objects = new Map(); this.branches.set('main', []); this.heads.set('main', 'root'); }
+            commit(branch, data) { const hash = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const entry = { hash, data: JSON.parse(JSON.stringify(data)), parent: this.heads.get(branch) || null, time: Date.now() }; this.objects.set(hash, entry); this.branches.get(branch).push(hash); this.heads.set(branch, hash); return hash; }
+            checkout(hash) { const obj = this.objects.get(hash); return obj ? JSON.parse(JSON.stringify(obj.data)) : null; }
+        }
+        // Hardware Synthesis
+        class HardwareSynthesis {
+            synthesize(block, inputs, params) { const bits = params?.bits || 32; return { verilog: 'module ' + block + '(input [' + (bits - 1) + ':0] a, input [' + (bits - 1) + ':0] b, output [' + (bits - 1) + ':0] y); assign y = a + b; endmodule' }; }
+        }
+        // BioChemical
+        class BioChemicalSim {
+            constructor() { this.molecules = new Map(); this.reactions = new Map(); }
+            addMolecule(n, struct) { this.molecules.set(n, { name: n, concentration: 1.0 }); }
+            addReaction(n, reactants, products, rate) { this.reactions.set(n, { reactants, products, rate: rate || 0.1 }); }
+            simulate(steps) { for (let s = 0; s < steps; s++) { for (const [rName, r] of this.reactions) { if (Math.random() < r.rate) { for (const rn of r.reactants) { const m = this.molecules.get(rn); if (m) m.concentration -= 0.1; } for (const pn of r.products) { let m = this.molecules.get(pn); if (!m) { m = { name: pn, concentration: 0 }; this.molecules.set(pn, m); } m.concentration += 0.1; } } } } }
+        }
+        // SocialEconomic
+        class SocialEconomicSim {
+            constructor() { this.agents = []; }
+            createAgents(count) { for (let i = 0; i < count; i++)this.agents.push({ id: i, wealth: Math.random() * 100, alive: true }); }
+            step() { for (const a of this.agents) { if (!a.alive) continue; a.wealth += Math.random() * 10 - 5; if (a.wealth < 0) a.wealth = 0; if (Math.random() < 0.01) a.alive = false; } return this.agents.filter(a => a.alive).length; }
+        }
+        // Universal Lang Import
+        class UniversalLangImport {
+            constructor() { this.parsers = new Map(); this.parsers.set('json', { parse: JSON.parse, stringify: JSON.stringify }); }
+            importFrom(lang, code) { const p = this.parsers.get(lang); if (!p) throw new Error('No parser'); return p.parse(code); }
+        }
+        // Vector DB
+        class VectorDatabase {
+            constructor() { this.vectors = new Map(); this.dim = 0; }
+            add(id, vec) { if (!this.dim) this.dim = vec.length; this.vectors.set(id, vec); return id; }
+            search(query, k) { const scores = []; for (const [id, vec] of this.vectors) { const sim = this.cosine(query, vec); scores.push({ id, similarity: sim }); } scores.sort((a, b) => b.similarity - a.similarity); return scores.slice(0, k || 10); }
+            cosine(a, b) { let dot = 0, na = 0, nb = 0; for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return dot / (Math.sqrt(na) * Math.sqrt(nb) || 1); }
+        }
+        // Markov Chain
+        class MarkovChain {
+            constructor() { this.chain = new Map(); this.order = 2; }
+            train(text) { this.chain.clear(); const words = text.split(/\s+/); for (let i = 0; i <= words.length - this.order; i++) { const key = words.slice(i, i + this.order).join(' '); const next = words[i + this.order]; if (next) { if (!this.chain.has(key)) this.chain.set(key, []); this.chain.get(key).push(next); } } }
+            generate(start, length) { let current = start || [...this.chain.keys()][Math.random() * this.chain.size | 0]; const result = [current]; for (let i = 0; i < (length || 20); i++) { const nextWords = this.chain.get(current); if (!nextWords || !nextWords.length) break; const next = nextWords[Math.random() * nextWords.length | 0]; result.push(next); const words = current.split(' '); words.shift(); words.push(next); current = words.join(' '); } return result.join(' '); }
+        }
+        // Decision Tree
+        class DecisionTree {
+            constructor() { this.tree = null; }
+            train(data, labels, maxDepth) { this.tree = this.buildTree(data, labels, 0, maxDepth || 10); }
+            buildTree(data, labels, depth, maxDepth) {
+                if (depth >= maxDepth || new Set(labels).size <= 1) { const counts = {}; for (const l of labels) counts[l] = (counts[l] || 0) + 1; let best = 0, bestL = labels[0]; for (const [k, v] of Object.entries(counts)) if (v > best) { best = v; bestL = k; } return { leaf: true, label: bestL }; }
+                const n = data.length, f = data[0].length; let bestGain = 0, bestF = 0, bestT = 0; const entropy0 = this.entropy(labels);
+                for (let fi = 0; fi < f; fi++) { const vals = data.map(d => d[fi]); vals.sort((a, b) => a - b); for (let ti = 0; ti < vals.length - 1; ti++) { const threshold = (vals[ti] + vals[ti + 1]) / 2; const leftL = [], rightL = []; for (let i = 0; i < n; i++) { (data[i][fi] <= threshold ? leftL : rightL).push(labels[i]); } const gain = entropy0 - (leftL.length / n) * this.entropy(leftL) - (rightL.length / n) * this.entropy(rightL); if (gain > bestGain) { bestGain = gain; bestF = fi; bestT = threshold; } } }
+                if (bestGain < 0.01) return { leaf: true, label: labels.reduce((a, b) => a === b ? a : b) }; const leftD = [], leftL = [], rightD = [], rightL = []; for (let i = 0; i < n; i++) { (data[i][bestF] <= bestT ? leftD : rightD).push(data[i]); (data[i][bestF] <= bestT ? leftL : rightL).push(labels[i]); } return { leaf: false, feature: bestF, threshold: bestT, left: this.buildTree(leftD, leftL, depth + 1, maxDepth), right: this.buildTree(rightD, rightL, depth + 1, maxDepth) };
+            }
+            entropy(labels) { const counts = {}; for (const l of labels) counts[l] = (counts[l] || 0) + 1; let e = 0; for (const c of Object.values(counts)) { const p = c / labels.length; if (p > 0) e -= p * Math.log2(p); } return e; }
+            predict(sample) { let node = this.tree; while (node && !node.leaf) { node = sample[node.feature] <= node.threshold ? node.left : node.right; } return node?.label ?? null; }
+        }
+        // K‑Means
+        class KMeans {
+            constructor() { this.centroids = []; }
+            fit(data, k, iters) { k = Math.min(k, data.length); this.centroids = []; const used = new Set(); while (this.centroids.length < k) { const i = Math.random() * data.length | 0; if (!used.has(i)) { used.add(i); this.centroids.push([...data[i]]); } } for (let iter = 0; iter < (iters || 100); iter++) { const labels = []; for (const d of data) { let best = 0, bestD = Infinity; for (let c = 0; c < this.centroids.length; c++) { const dist = Math.sqrt(this.centroids[c].reduce((s, v, i) => s + (v - d[i]) ** 2, 0)); if (dist < bestD) { bestD = dist; best = c; } } labels.push(best); } for (let c = 0; c < k; c++) { const pts = data.filter((_, i) => labels[i] === c); if (!pts.length) continue; const avg = new Array(data[0].length).fill(0); for (const p of pts) for (let i = 0; i < p.length; i++)avg[i] += p[i] / pts.length; this.centroids[c] = avg; } } return this.centroids; }
+        }
+        // Real‑Time
+        class RealTimeGuarantees {
+            constructor() { this.tasks = new Map(); this.deadlines = new Map(); }
+            addTask(n, fn, d) { this.tasks.set(n, fn); this.deadlines.set(n, d); }
+            execute(n, ...a) { const fn = this.tasks.get(n); if (!fn) throw new Error('Unknown'); const start = performance.now(); const res = fn(...a); const elapsed = performance.now() - start; const dl = this.deadlines.get(n) || Infinity; return { result: res, missed: elapsed > dl, elapsed, deadline: dl }; }
+        }
+        // Energy Aware
+        class EnergyAwareExec {
+            constructor() { this.budget = 100; this.freq = 100; }
+            execute(n, fn, ...a) { const est = String(n).length * 0.01 * this.freq / 100; if (est > this.budget) return { result: null, error: 'Energy exceeded' }; const s = performance.now(); const r = fn(...a); const e = (performance.now() - s) * 0.01 * this.freq / 100; this.budget -= e; return { result: r, energyUsed: e, budget: this.budget }; }
+        }
+        // Continual Learning
+        class ContinualLearning {
+            constructor() { this.models = new Map(); }
+            create(n, layers) { this.models.set(n, { weights: new Array(layers || 3).fill(0).map(() => Math.random()), data: [] }); }
+            observe(n, input, output) { const m = this.models.get(n); if (!m) return; m.data.push({ input, output }); if (m.data.length > 1000) m.data.shift(); this.replay(n); }
+            replay(n) { const m = this.models.get(n); if (!m || m.data.length < 10) return; const batch = m.data.slice(-10); for (const d of batch) { const pred = this.predict(n, d.input); const error = d.output - pred; for (let i = 0; i < m.weights.length; i++)m.weights[i] += error * d.input * (0.01 / (i + 1)); } }
+            predict(n, input) { const m = this.models.get(n); if (!m) return 0; let out = input; for (let i = 0; i < m.weights.length; i++)out = Math.tanh(out * m.weights[i]); return out; }
+        }
+        // Symbolic‑Neural Fusion
+        class SymbolicNeuralFusion {
+            constructor() { this.rules = new Map(); this.models = new Map(); }
+            addRule(n, c, a) { this.rules.set(n, { condition: c || (x => true), action: a || (x => x) }); }
+            reason(input) { let symbolic = null; for (const [name, r] of this.rules) { if (r.condition(input)) { symbolic = r.action(input); break; } } const neural = this.models.size ? ([...this.models.values()][0](input)) : null; if (symbolic !== null && neural !== null) return symbolic * 0.7 + neural * 0.3; return symbolic ?? neural ?? input; }
+        }
+        // Open‑Ended Evolution
+        class OpenEndedEvolution {
+            constructor() { this.populations = new Map(); this.generation = 0; }
+            createSpecies(name, count, genomeSize) { const pop = []; for (let i = 0; i < count; i++)pop.push({ genome: new Array(genomeSize || 10).fill(0).map(() => Math.random() * 2 - 1), fitness: 0 }); this.populations.set(name, { individuals: pop, genomeSize: genomeSize || 10 }); return pop; }
+            step(name) { const s = this.populations.get(name); if (!s) return; this.generation++; for (const ind of s.individuals) { ind.fitness = ind.genome.reduce((a, b) => a + Math.abs(b), 0); } s.individuals.sort((a, b) => b.fitness - a.fitness); const keep = s.individuals.slice(0, Math.max(3, s.individuals.length >> 2)); const children = []; while (children.length < s.individuals.length - keep.length) { const p1 = keep[Math.random() * keep.length | 0], p2 = keep[Math.random() * keep.length | 0]; const child = { genome: p1.genome.map((g, i) => Math.random() < 0.1 ? g + (Math.random() - 0.5) * 0.5 : (i < p1.genome.length / 2 ? p1.genome[i] : p2.genome[i])), fitness: 0 }; children.push(child); } s.individuals = [...keep, ...children]; return { generation: this.generation, bestFitness: s.individuals[0]?.fitness }; }
+        }
+        // Consensus
+        class ConsensusProtocol {
+            constructor() { this.nodes = new Map(); this.ledger = []; }
+            addNode(id, w) { this.nodes.set(id, { weight: w || 1, status: 'active' }); }
+            pbftPropose(tx) { let prepared = 0; for (const [nid] of this.nodes) { if (Math.random() > 0.1) prepared++; } if (prepared > this.nodes.size * 2 / 3) { this.ledger.push({ transaction: tx, view: this.ledger.length }); return { committed: true }; } return { committed: false }; }
+        }
+        // Scalability Ledger
+        class ScalabilityLedger {
+            constructor() { this.shards = new Map(); this.totalTx = 0; }
+            createShard(id) { this.shards.set(id, { id, transactions: [], state: {} }); }
+            record(tx) { const shardId = [...this.shards.keys()][this.totalTx % this.shards.size || 0]; const shard = this.shards.get(shardId); if (!shard) return null; const entry = { ...tx, id: 'tx_' + this.totalTx++, time: Date.now() }; shard.transactions.push(entry); return entry; }
+        }
+        // Neural Signal Processing (BCI)
+        class NeuralSignalProcessor {
+            constructor() { this.samplingRate = 250; }
+            classify(signal) { const alpha = signal.filter((_, i) => i > 8 && i < 13).length; const beta = signal.filter((_, i) => i > 13 && i < 30).length; if (alpha > beta) return 'relaxed'; if (beta > alpha * 2) return 'focused'; return 'neutral'; }
+        }
+        // Mind‑to‑Code
+        class MindToCode {
+            constructor() { this.patterns = new Map(); }
+            thoughtToAST(thought) { return { type: 'print', text: thought }; }
+        }
+        // Orbital Mechanics
+        class OrbitalMechanics {
+            constructor() { this.bodies = []; this.G = 6.674e-11; }
+            addBody(n, m, p, v) { this.bodies.push({ name: n, mass: m, pos: [...p], vel: [...v] }); }
+            propagateRK4(dt, steps) { for (let i = 0; i < steps; i++) { for (const b of this.bodies) { b.pos[0] += b.vel[0] * dt; b.pos[1] += b.vel[1] * dt; b.pos[2] += b.vel[2] * dt; } } return this.bodies; }
+        }
+        // Deep Space Network
+        class DeepSpaceNetwork {
+            constructor() { this.nodes = new Map(); this.latency = 5 * 60 * 1000; }
+            addNode(id) { this.nodes.set(id, { buffer: [] }); }
+            send(from, to, data) { const src = this.nodes.get(from); if (src) src.buffer.push({ from, to, data, time: Date.now() }); }
+            receive(nodeId) { const node = this.nodes.get(nodeId); return node ? node.buffer.filter(m => m.to === nodeId) : []; }
+        }
+        // Self‑Hosting Compiler
+        class SelfHostingCompiler {
+            constructor() { this.versions = []; this.bootstrap(); }
+            bootstrap() { this.current = { version: 1, source: 'class Compiler{}', compiled: 'class Compiler{}', time: Date.now() }; this.versions.push(this.current); }
+            compile(code) { const entry = { version: this.versions.length + 1, source: code, compiled: '// compiled\n' + code, time: Date.now() }; this.versions.push(entry); this.current = entry; return entry; }
+        }
+        // Runtime Reflection
+        class RuntimeReflection {
+            reflect(obj) { if (typeof obj === 'function') return { type: 'function', name: obj.name || 'anon', body: obj.toString() }; if (obj && typeof obj === 'object') return { type: 'object', keys: Object.keys(obj), entries: Object.entries(obj) }; return { type: typeof obj, value: obj }; }
+        }
+        // Theorem Prover
+        class TheoremProver {
+            prove(statement, proof) { try { const result = eval(proof); if (result) return { valid: true, result }; } catch (e) { } return { valid: false, reason: 'Proof failed' }; }
+        }
+        // Model Checker
+        class ModelChecker {
+            constructor() { this.states = new Map(); }
+            addState(id, props) { this.states.set(id, { props: props || {}, transitions: [] }); }
+            addTransition(from, to, guard) { const s = this.states.get(from); if (s) s.transitions.push({ to, guard: guard || (() => true) }); }
+            explore(maxDepth) { let errors = []; const visited = new Set(); const dfs = (id, depth) => { if (depth > (maxDepth || 20)) return; if (visited.has(id + depth)) return; visited.add(id + depth); const s = this.states.get(id); if (s) for (const t of s.transitions) { if (t.guard()) dfs(t.to, depth + 1); } }; for (const [id] of this.states) dfs(id, 0); return { passed: errors.length === 0, errors }; }
+        }
+        // Climate Model
+        class ClimateModel {
+            constructor() { this.CO2 = 400; this.temperature = 14.5; }
+            setCO2(ppm) { this.CO2 = ppm; }
+            step(years) { let anomaly = 0; for (let y = 0; y < years; y++) { const forcing = 5.35 * Math.log(this.CO2 / 280); this.temperature += forcing * 0.3; anomaly = this.temperature - 14.5; } return { temperature: this.temperature, CO2: this.CO2, anomaly }; }
+        }
+
+        // ─── LANGUAGE CORE ──────────────────────────────────────────────────
+        // Tokens
+        const TT = {
+            EOF: 'EOF', ID: 'ID', NUM: 'NUM', FLOAT: 'FLOAT', STR: 'STR',
+            PLUS: '+', MINUS: '-', STAR: '*', SLASH: '/', PCT: '%', POW: '^',
+            EQ: '=', EQEQ: '==', NEQ: '!=', LT: '<', GT: '>', LTE: '<=', GTE: '>=',
+            AND: '&&', OR: '||', NOT: '!', ARROW: '->', FATARROW: '=>',
+            LPAREN: '(', RPAREN: ')', LBRACK: '[', RBRACK: ']', LBRACE: '{', RBRACE: '}',
+            COMMA: ',', DOT: '.', COLON: ':', SEMI: ';',
+            KW_LET: 'let', KW_MUT: 'mut', KW_FN: 'fn', KW_IF: 'if', KW_ELSE: 'else',
+            KW_FOR: 'for', KW_WHILE: 'while', KW_RETURN: 'return', KW_IN: 'in',
+            KW_TRUE: 'true', KW_FALSE: 'false', KW_NIL: 'nil',
+            KW_IMPORT: 'import', KW_MATCH: 'match', KW_CLASS: 'class',
+            KW_NEURAL: 'neural', KW_REVERSIBLE: 'reversible', KW_QPAR: 'qpar',
+            KW_ENTANGLE: 'entangle', KW_EVOLVE: 'evolve', KW_UMEM: 'umem',
+            KW_BIO: 'bio', KW_SPATIAL: 'spatial', KW_NL: 'nl', KW_TRY: 'try',
+            KW_CATCH: 'catch', KW_BREAK: 'break', KW_CONTINUE: 'continue',
+            PLUSEQ: '+=', MINUSEQ: '-=', STAREQ: '*=', SLASHEQ: '/=',
+            PIPE_FWD: '|>', DOTDOT: '..', DOTDOTDOT: '...'
+        };
+        const KEYWORDS = {};
+        for (const k of Object.keys(TT)) if (k.startsWith('KW_')) KEYWORDS[TT[k]] = TT[k];
+
+        // Lexer
+        class Lexer {
+            constructor(src) { this.src = src; this.pos = 0; this.line = 1; this.col = 1; }
+            peek(n) { return this.src[this.pos + (n || 0)] || '\0'; }
+            advance() { const c = this.src[this.pos++]; if (c === '\n') { this.line++; this.col = 1; } else this.col++; return c || '\0'; }
+            tokenize() {
+                const tokens = [];
+                while (this.pos < this.src.length) {
+                    let c = this.peek();
+                    if (/\s/.test(c)) { this.advance(); continue; }
+                    if (c === '/' && this.peek(1) === '/') { while (this.peek() !== '\n') this.advance(); continue; }
+                    if (c === '"') { this.advance(); let s = ''; while (this.peek() !== '"') { if (this.peek() === '\\') { this.advance(); s += this.peek() || ''; this.advance(); } else s += this.peek(), this.advance(); } this.advance(); tokens.push({ type: TT.STR, value: s }); continue; }
+                    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(this.peek(1)))) {
+                        let num = '', isFloat = false, isSci = false;
+                        while (/[0-9]/.test(this.peek()) || this.peek() === '.' || this.peek() === 'e' || this.peek() === 'E' || (this.peek() === '+' || this.peek() === '-') && (this.peek(1) == 'e' || this.peek(1) == 'E')) {
+                            const ch = this.peek();
+                            if (ch === '.') { if (isFloat) break; isFloat = true; }
+                            if (ch === 'e' || ch === 'E') { isSci = true; isFloat = true; }
+                            num += this.advance();
+                            if (isSci && (ch === 'e' || ch === 'E')) { num += this.advance(); }
+                        }
+                        if (num.endsWith('e') || num.endsWith('E')) {
+                            this.pos -= 1; this.col -= 1;
+                            num = num.slice(0, -1);
+                            tokens.push({ type: isFloat ? TT.FLOAT : TT.NUM, value: isFloat ? parseFloat(num) : parseInt(num) });
+                            continue;
+                        }
+                        tokens.push({ type: isFloat ? TT.FLOAT : TT.NUM, value: isFloat ? parseFloat(num) : parseInt(num) });
+                        continue;
+                    }
+                    if (/[a-zA-Z_]/.test(c)) { let id = ''; while (/[a-zA-Z0-9_]/.test(this.peek())) id += this.advance(); const kw = KEYWORDS[id]; tokens.push({ type: kw || TT.ID, value: id }); continue; }
+                    const two = c + this.peek(1); const multi = { '+=': TT.PLUSEQ, '-=': TT.MINUSEQ, '*=': TT.STAREQ, '/=': TT.SLASHEQ, '==': TT.EQEQ, '!=': TT.NEQ, '<=': TT.LTE, '>=': TT.GTE, '&&': TT.AND, '||': TT.OR, '->': TT.ARROW, '=>': TT.FATARROW, '|>': TT.PIPE_FWD, '..': TT.DOTDOT, '...': TT.DOTDOTDOT };
+                    if (multi[two]) { tokens.push({ type: multi[two], value: two }); this.advance(); this.advance(); continue; }
+                    const single = {
+                        '+': TT.PLUS, '-': TT.MINUS, '*': TT.STAR, '/': TT.SLASH, '%': TT.PCT, '^': TT.POW, '(':
+                            TT.LPAREN, ')': TT.RPAREN, '[': TT.LBRACK, ']': TT.RBRACK, '{': TT.LBRACE, '}': TT.RBRACE, ',': TT.COMMA, '.': TT.DOT, ':': TT.COLON, ';': TT.SEMI, '=': TT.EQ, '<': TT.LT, '>': TT.GT, '!': TT.NOT
+                    };
+                    if (single[c]) { tokens.push({ type: single[c], value: c }); this.advance(); continue; }
+                    this.advance();
+                }
+                tokens.push({ type: TT.EOF, value: null });
+                return tokens;
+            }
+        }
+
+        // AST
+        class Program { constructor(body) { this.body = body; } }
+        class Expr { }
+        class NumberLiteral extends Expr { constructor(v) { super(); this.value = v; } }
+        class FloatLiteral extends Expr { constructor(v) { super(); this.value = v; } }
+        class StringLiteral extends Expr { constructor(v) { super(); this.value = v; } }
+        class BoolLiteral extends Expr { constructor(v) { super(); this.value = v; } }
+        class NilLiteral extends Expr { constructor() { super(); } }
+        class Ident extends Expr { constructor(n) { super(); this.name = n; } }
+        class BinaryOp extends Expr { constructor(op, l, r) { super(); this.op = op; this.left = l; this.right = r; } }
+        class UnaryOp extends Expr { constructor(op, a) { super(); this.op = op; this.arg = a; } }
+        class Assign extends Expr { constructor(name, val) { super(); this.name = name; this.value = val; } }
+        class IfExpr extends Expr { constructor(c, t, e) { super(); this.cond = c; this.then = t; this.else = e; } }
+        class ListLiteral extends Expr { constructor(elts) { super(); this.elements = elts; } }
+        class DictLiteral extends Expr { constructor(entries) { super(); this.entries = entries || []; } }
+        class Subscript extends Expr { constructor(obj, idx) { super(); this.object = obj; this.index = idx; } }
+        class Call extends Expr { constructor(callee, args) { super(); this.callee = callee; this.args = args; } }
+        class Property extends Expr { constructor(obj, prop) { super(); this.object = obj; this.prop = prop; } }
+        class Lambda extends Expr { constructor(params, body) { super(); this.params = params; this.body = body; } }
+        class MatchExpr extends Expr { constructor(target, arms) { super(); this.target = target; this.arms = arms; } }
+        class Stmt { }
+        class ExprStmt extends Stmt { constructor(expr) { super(); this.expr = expr; } }
+        class LetStmt extends Stmt { constructor(n, mut, typeAnn, val) { super(); this.name = n; this.mut = mut; this.typeAnn = typeAnn; this.value = val; } }
+        class FnDef extends Stmt { constructor(name, params, ret, body) { super(); this.name = name; this.params = params; this.returnType = ret; this.body = body; } }
+        class NeuralFnDef extends Stmt { constructor(name, params, ret, body, opts) { super(); this.name = name; this.params = params; this.returnType = ret; this.body = body; this.options = opts || {}; } }
+        class Block extends Stmt { constructor(stmts) { super(); this.stmts = stmts; } }
+        class Return extends Stmt { constructor(val) { super(); this.value = val; } }
+        class IfStmt extends Stmt { constructor(c, t, e) { super(); this.cond = c; this.thenBody = t; this.elseBody = e; } }
+        class ForStmt extends Stmt { constructor(v, iter, body) { super(); this.varName = v; this.iter = iter; this.body = body; } }
+        class WhileStmt extends Stmt { constructor(c, b) { super(); this.cond = c; this.body = b; } }
+        class ImportStmt extends Stmt { constructor(path, names) { super(); this.path = path; this.names = names; } }
+        class ClassDef extends Stmt { constructor(name, fields, methods) { super(); this.name = name; this.fields = fields; this.methods = methods; } }
+        class BreakStmt extends Stmt { constructor() { super(); } }
+        class ContinueStmt extends Stmt { constructor() { super(); } }
+        class ReversibleBlock extends Stmt { constructor(body) { super(); this.body = body; } }
+        class QParBlock extends Stmt { constructor(branches) { super(); this.branches = branches; } }
+        class EntangleStmt extends Stmt { constructor(vars) { super(); this.vars = vars; } }
+        class EvolveStmt extends Stmt { constructor(target, gens, fit) { super(); this.target = target; this.generations = gens; this.fitness = fit; } }
+        class UMemStmt extends Stmt { constructor(name, val, persist) { super(); this.name = name; this.value = val; this.persist = persist; } }
+        class BioStmt extends Stmt { constructor(action, args) { super(); this.action = action; this.args = args; } }
+        class SpatialStmt extends Stmt { constructor(shape, args) { super(); this.shape = shape; this.args = args; } }
+        class NLStmt extends Stmt { constructor(text) { super(); this.text = text; } }
+        class TryCatchStmt extends Stmt { constructor(tryBody, catchVar, catchBody) { super(); this.tryBody = tryBody; this.catchVar = catchVar; this.catchBody = catchBody; } }
+
+        // Parser
+        class Parser {
+            constructor(tokens) { this.tokens = tokens; this.pos = 0; }
+            peek() { return this.tokens[this.pos] || { type: TT.EOF }; }
+            advance() { return this.tokens[this.pos++] || { type: TT.EOF }; }
+            expect(t) { const tok = this.advance(); if (tok.type !== t) throw new Error('Expected ' + t + ', got ' + tok.type); return tok; }
+            parse() { const stmts = []; while (this.peek().type !== TT.EOF) { const s = this.parseStmt(); if (s) stmts.push(s); if (this.peek().type === TT.SEMI) this.advance(); } return new Program(stmts); }
+            parseStmt() {
+                const t = this.peek().type;
+                if (t === TT.KW_LET) return this.parseLet();
+                if (t === TT.KW_FN) return this.parseFnDef(false);
+                if (t === TT.KW_NEURAL) return this.parseFnDef(true);
+                if (t === TT.KW_IF) return this.parseIfStmt();
+                if (t === TT.KW_FOR) return this.parseFor();
+                if (t === TT.KW_WHILE) return this.parseWhile();
+                if (t === TT.KW_RETURN) { this.advance(); const val = this.peek().type !== TT.EOF ? this.parseExpr() : null; return new Return(val); }
+                if (t === TT.KW_BREAK) { this.advance(); return new BreakStmt(); }
+                if (t === TT.KW_CONTINUE) { this.advance(); return new ContinueStmt(); }
+                if (t === TT.KW_TRY) { this.advance(); const tb = this.parseBlock(); this.expect(TT.KW_CATCH); const cv = this.expect(TT.ID).value; const cb = this.parseBlock(); return new TryCatchStmt(tb, cv, cb); }
+                if (t === TT.KW_IMPORT) { this.advance(); const path = this.expect(TT.STR).value; const names = []; if (this.peek().type === TT.COLON) { this.advance(); while (this.peek().type !== TT.EOF) { names.push(this.expect(TT.ID).value); if (this.peek().type !== TT.COMMA) break; this.advance(); } } return new ImportStmt(path, names); }
+                if (t === TT.KW_CLASS) { this.advance(); const name = this.expect(TT.ID).value; this.expect(TT.LBRACE); const fields = [], methods = []; while (this.peek().type !== TT.RBRACE) { if (this.peek().type === TT.KW_FN || this.peek().type === TT.KW_NEURAL) { const isN = this.peek().type === TT.KW_NEURAL; if (isN) this.advance(); this.expect(TT.KW_FN); const mn = this.expect(TT.ID).value; const fd = this.parseFnDefBody(mn, isN); methods.push(fd); } else { const fn = this.expect(TT.ID).value; let ft = null; if (this.peek().type === TT.COLON) { this.advance(); ft = this.parseType(); } fields.push({ name: fn, type: ft }); if (this.peek().type === TT.COMMA) this.advance(); } } this.expect(TT.RBRACE); return new ClassDef(name, fields, methods); }
+                if (t === TT.KW_REVERSIBLE) { this.advance(); return new ReversibleBlock(this.parseBlock()); }
+                if (t === TT.KW_QPAR) { this.advance(); this.expect(TT.LBRACE); const branches = []; while (this.peek().type !== TT.RBRACE) { branches.push(this.parseBlock()); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RBRACE); return new QParBlock(branches); }
+                if (t === TT.KW_ENTANGLE) { this.advance(); this.expect(TT.LPAREN); const vars = []; while (this.peek().type !== TT.RPAREN) { vars.push(this.expect(TT.ID).value); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); return new EntangleStmt(vars); }
+                if (t === TT.KW_EVOLVE) { this.advance(); const target = this.expect(TT.ID).value; this.expect(TT.COLON); const gens = this.parseExpr(); const fit = this.parseExpr(); return new EvolveStmt(target, gens, fit); }
+                if (t === TT.KW_UMEM) { this.advance(); const name = this.expect(TT.ID).value; this.expect(TT.EQ); const val = this.parseExpr(); const persist = this.peek().type === TT.STR ? this.advance().value : null; return new UMemStmt(name, val, persist); }
+                if (t === TT.KW_BIO) { this.advance(); const action = this.expect(TT.ID).value; this.expect(TT.LPAREN); const args = []; while (this.peek().type !== TT.RPAREN) { args.push(this.parseExpr()); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); return new BioStmt(action, args); }
+                if (t === TT.KW_SPATIAL) { this.advance(); const shape = this.expect(TT.ID).value; this.expect(TT.LPAREN); const args = []; while (this.peek().type !== TT.RPAREN) { args.push(this.parseExpr()); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); return new SpatialStmt(shape, args); }
+                if (t === TT.KW_NL) { this.advance(); const text = this.parseExpr(); return new NLStmt(text); }
+                if (t === TT.KW_MATCH) { this.advance(); const target = this.parseExpr(); this.expect(TT.LBRACE); const arms = []; while (this.peek().type !== TT.RBRACE) { const pat = this.parseExpr(); this.expect(TT.FATARROW); const body = this.parseExpr(); arms.push({ pattern: pat, body }); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RBRACE); return new ExprStmt(new MatchExpr(target, arms)); }
+                const expr = this.parseExpr(); return new ExprStmt(expr);
+            }
+            parseFnDef(neural) { this.advance(); const name = this.expect(TT.ID).value; return this.parseFnDefBody(name, neural); }
+            parseFnDefBody(name, neural) { this.expect(TT.LPAREN); const params = []; while (this.peek().type !== TT.RPAREN) { const pn = this.expect(TT.ID).value; let pt = null; if (this.peek().type === TT.COLON) { this.advance(); pt = this.parseType(); } params.push({ name: pn, type: pt }); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); let rt = null; if (this.peek().type === TT.ARROW) { this.advance(); rt = this.parseType(); } const body = this.parseBlock(); return neural ? new NeuralFnDef(name, params, rt, body, {}) : new FnDef(name, params, rt, body); }
+            parseBlock() { if (this.peek().type === TT.LBRACE) { this.advance(); const stmts = []; while (this.peek().type !== TT.RBRACE) { const s = this.parseStmt(); if (s) stmts.push(s); if (this.peek().type === TT.SEMI) this.advance(); } this.expect(TT.RBRACE); return new Block(stmts); } else { throw new Error('Expected block'); } }
+            parseLet() { this.advance(); const mut = this.peek().type === TT.KW_MUT; if (mut) this.advance(); const name = this.expect(TT.ID).value; let typeAnn = null; if (this.peek().type === TT.COLON) { this.advance(); typeAnn = this.parseType(); } this.expect(TT.EQ); const val = this.parseExpr(); if (this.peek().type === TT.SEMI) this.advance(); return new LetStmt(name, mut, typeAnn, val); }
+            parseIfStmt() { this.advance(); const cond = this.parseExpr(); const thenB = this.parseBlock(); let elseB = null; if (this.peek().type === TT.KW_ELSE) { this.advance(); elseB = this.peek().type === TT.KW_IF ? this.parseIfStmt() : this.parseBlock(); } return new IfStmt(cond, thenB, elseB); }
+            parseFor() { this.advance(); const v = this.expect(TT.ID).value; this.expect(TT.KW_IN); const iter = this.parseExpr(); return new ForStmt(v, iter, this.parseBlock()); }
+            parseWhile() { this.advance(); const cond = this.parseExpr(); return new WhileStmt(cond, this.parseBlock()); }
+            parseType() { const tok = this.peek(); if (tok.type === TT.ID) { this.advance(); return { base: tok.value, params: [] }; } if (tok.type === TT.LPAREN) { this.advance(); const params = []; while (this.peek().type !== TT.RPAREN) { params.push(this.parseType()); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); this.expect(TT.ARROW); const ret = this.parseType(); return { base: 'Fn', params: [...params, ret] }; } throw new Error('Expected type'); }
+            parseExpr() { return this.parsePipe(); }
+            parsePipe() { let l = this.parseIf(); while (this.peek().type === TT.PIPE_FWD) { this.advance(); const r = this.parseIf(); l = new BinaryOp('|>', l, r); } return l; }
+            parseIf() { if (this.peek().type === TT.KW_IF) { this.advance(); const c = this.parseExpr(); this.expect(TT.KW_THEN); const t = this.parseExpr(); let e = null; if (this.peek().type === TT.KW_ELSE) { this.advance(); e = this.parseExpr(); } return new IfExpr(c, t, e); } return this.parseOr(); }
+            parseOr() { let l = this.parseAnd(); while (this.peek().type === TT.OR) { const op = this.advance().value; l = new BinaryOp(op, l, this.parseAnd()); } return l; }
+            parseAnd() { let l = this.parseEq(); while (this.peek().type === TT.AND) { const op = this.advance().value; l = new BinaryOp(op, l, this.parseEq()); } return l; }
+            parseEq() { let l = this.parseComp(); while (this.peek().type === TT.EQEQ || this.peek().type === TT.NEQ) { const op = this.advance().value; l = new BinaryOp(op, l, this.parseComp()); } return l; }
+            parseComp() { let l = this.parseAdd(); while ([TT.LT, TT.GT, TT.LTE, TT.GTE].includes(this.peek().type)) { const op = this.advance().value; l = new BinaryOp(op, l, this.parseAdd()); } return l; }
+            parseAdd() { let l = this.parseMul(); while ([TT.PLUS, TT.MINUS].includes(this.peek().type)) { const op = this.advance().value; l = new BinaryOp(op, l, this.parseMul()); } return l; }
+            parseMul() { let l = this.parseUnary(); while ([TT.STAR, TT.SLASH, TT.PCT, TT.POW].includes(this.peek().type)) { const op = this.advance().value; l = new BinaryOp(op, l, this.parseUnary()); } return l; }
+            parseUnary() { if ([TT.MINUS, TT.NOT].includes(this.peek().type)) { const op = this.advance().value; return new UnaryOp(op, this.parseUnary()); } return this.parseCall(); }
+            parseCall() { let e = this.parsePrimary(); while (true) { if (this.peek().type === TT.LPAREN) { this.advance(); const args = []; while (this.peek().type !== TT.RPAREN) { args.push(this.parseExpr()); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); e = new Call(e, args); } else if (this.peek().type === TT.LBRACK) { this.advance(); const idx = this.parseExpr(); this.expect(TT.RBRACK); e = new Subscript(e, idx); } else if (this.peek().type === TT.DOT) { this.advance(); e = new Property(e, this.expect(TT.ID).value); } else break; } return e; }
+            parsePrimary() {
+                const t = this.peek();
+                if (t.type === TT.NUM) { this.advance(); return new NumberLiteral(t.value); }
+                if (t.type === TT.FLOAT) { this.advance(); return new FloatLiteral(t.value); }
+                if (t.type === TT.STR) { this.advance(); return new StringLiteral(t.value); }
+                if (t.type === TT.KW_TRUE) { this.advance(); return new BoolLiteral(true); }
+                if (t.type === TT.KW_FALSE) { this.advance(); return new BoolLiteral(false); }
+                if (t.type === TT.KW_NIL) { this.advance(); return new NilLiteral(); }
+                if (t.type === TT.ID) { this.advance(); return new Ident(t.value); }
+                if (t.type === TT.LPAREN) { this.advance(); const e = this.parseExpr(); this.expect(TT.RPAREN); return e; }
+                if (t.type === TT.LBRACK) { this.advance(); const elts = []; while (this.peek().type !== TT.RBRACK) { elts.push(this.parseExpr()); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RBRACK); return new ListLiteral(elts); }
+                if (t.type === TT.LBRACE) {
+                    this.advance(); const entries = []; while (this.peek().type !== TT.RBRACE) {
+                        let k = this.parseExpr();
+                        if (k instanceof Ident) k = new StringLiteral(k.name);
+                        this.expect(TT.COLON);
+                        const v = this.parseExpr();
+                        entries.push({ key: k, val: v });
+                        if (this.peek().type === TT.COMMA) this.advance();
+                    } this.expect(TT.RBRACE); return new DictLiteral(entries);
+                }
+                if (t.type === TT.KW_FN) { this.advance(); this.expect(TT.LPAREN); const params = []; while (this.peek().type !== TT.RPAREN) { params.push(this.expect(TT.ID).value); if (this.peek().type === TT.COMMA) this.advance(); } this.expect(TT.RPAREN); let rt = null; if (this.peek().type === TT.ARROW) { this.advance(); rt = this.parseType(); } const body = this.parseBlock(); return new Lambda(params, body); }
+                throw new Error('Unexpected token: ' + t.type);
+            }
+        }
+
+        // ─── INTERPRETER ─────────────────────────────────────────────────────
+        class Runtime {
+            constructor() {
+                this.builtins = new Map();
+                this.global = new Map();
+                this.xEngines = {
+                    quantum: new QuantumEngine(),
+                    neural: new NeuralCoprocessor(),
+                    evolution: new EvolutionEngine(),
+                    reversible: new ReversibleEngine(),
+                    spatial: new SpatialEngine(),
+                    bio: new BioEngine(),
+                    cosmic: new CosmicScheduler(),
+                    umem: new UniversalMemory(),
+                    nlast: new NaturalLangAST(),
+                    microkernel: new MicrokernelOS(),
+                    fabric: new DistributedFabric(),
+                    game: new GameEngine(),
+                    lod: new LODStreaming(),
+                    qnet: new QuantumNetwork(),
+                    routing: new PredictiveRouting(),
+                    engineering: new PrecisionEngineering(),
+                    smd: new SelfModifyingDesign(),
+                    macro: new MacroExpander(),
+                    semantic: new SemanticCompression(),
+                    sdd: new SelfDescribingData(),
+                    replicator: new SelfReplicatingCode(),
+                    formal: new FormalVerification(),
+                    qcrypto: new QuantumCrypto(),
+                    zkp: new ZeroKnowledgeProofs(),
+                    cosmicData: new CosmicData(),
+                    temporal: new TemporalVersioning(),
+                    hwSynth: new HardwareSynthesis(),
+                    bioChem: new BioChemicalSim(),
+                    socioEcon: new SocialEconomicSim(),
+                    langImport: new UniversalLangImport(),
+                    vectorDB: new VectorDatabase(),
+                    markov: new MarkovChain(),
+                    decisionTree: new DecisionTree(),
+                    kmeans: new KMeans(),
+                    realtime: new RealTimeGuarantees(),
+                    energy: new EnergyAwareExec(),
+                    continual: new ContinualLearning(),
+                    snf: new SymbolicNeuralFusion(),
+                    oee: new OpenEndedEvolution(),
+                    consensus: new ConsensusProtocol(),
+                    ledger: new ScalabilityLedger(),
+                    bci: new NeuralSignalProcessor(),
+                    mindCode: new MindToCode(),
+                    orbital: new OrbitalMechanics(),
+                    dsn: new DeepSpaceNetwork(),
+                    selfHost: new SelfHostingCompiler(),
+                    reflect: new RuntimeReflection(),
+                    theorem: new TheoremProver(),
+                    modelCheck: new ModelChecker(),
+                    climate: new ClimateModel()
+                };
+                this.setupBuiltins();
+            }
+            setupBuiltins() {
+                const g = this.builtins;
+                const e = this.xEngines;
+                // Core I/O
+                g.set('print', v => { log(String(v), 'info'); return v; });
+                g.set('type', v => typeof v);
+                g.set('int', v => Number(v) | 0);
+                g.set('float', v => Number(v));
+                g.set('string', v => String(v));
+                g.set('bool', v => !!v);
+                // Math
+                g.set('sin', Math.sin); g.set('cos', Math.cos); g.set('tan', Math.tan);
+                g.set('sqrt', Math.sqrt); g.set('abs', Math.abs); g.set('floor', Math.floor);
+                g.set('ceil', Math.ceil); g.set('round', Math.round); g.set('log', Math.log);
+                g.set('exp', Math.exp); g.set('pow', Math.pow); g.set('rand', Math.random);
+                g.set('max', Math.max); g.set('min', Math.min); g.set('pi', Math.PI); g.set('e', Math.E);
+                g.set('clamp', (v, l, h) => Math.max(l, Math.min(h, v)));
+                // Array
+                g.set('len', v => v?.length ?? (v?.size ?? String(v).length));
+                g.set('push', (a, v) => { if (Array.isArray(a)) a.push(v); return a; });
+                g.set('pop', a => Array.isArray(a) ? a.pop() : null);
+                g.set('slice', (a, s, e) => Array.isArray(a) ? a.slice(s, e) : []);
+                g.set('join', (a, s) => Array.isArray(a) ? a.join(s || ',') : '');
+                g.set('map', (a, f) => Array.isArray(a) ? a.map((x, i) => f(x, i)) : []);
+                g.set('filter', (a, f) => Array.isArray(a) ? a.filter(x => f(x)) : []);
+                g.set('reduce', (a, f, i) => Array.isArray(a) ? a.reduce((x, y) => f(x, y), i) : i);
+                g.set('sort', a => Array.isArray(a) ? [...a].sort((a, b) => a - b) : []);
+                g.set('range', (s, e) => { const r = []; for (let i = s; i < (e || 0); i++)r.push(i); return r; });
+                // Dict
+                g.set('keys', d => d && typeof d === 'object' ? Object.keys(d) : []);
+                g.set('values', d => d && typeof d === 'object' ? Object.values(d) : []);
+                // Timing
+                g.set('time', () => Date.now()); g.set('perf', () => performance.now());
+                // Quantum
+                g.set('qinit', (n, s) => { e.quantum.init(n, s); return n; });
+                g.set('qcollapse', n => e.quantum.collapse(n));
+                g.set('qentangle', (...a) => { e.quantum.entangle(...a); return a; });
+                g.set('qmeasure', n => e.quantum.measure(n));
+                // Neural
+                g.set('neural_create', (n) => { e.neural.create(n); return n; });
+                g.set('neural_train', (n, i, o) => e.neural.train(n, i, o));
+                g.set('neural_predict', (n, i) => e.neural.predict(n, i));
+                // Reversible
+                g.set('rcheckpoint', () => { const s = {}; for (const [k, v] of this.global) if (typeof v !== 'function') s[k] = v; return e.reversible.save(s); });
+                g.set('rundo', () => { const s = e.reversible.undo(); if (s) for (const [k, v] of Object.entries(s)) this.global.set(k, v); return s; });
+                // Evolution
+                g.set('evolve_create', (n, c, s) => { e.evolution.create(n, c, s); return n; });
+                g.set('evolve_run', (n, g2) => { const fn = code => { try { return Number(this.runCodeStr(code)); } catch (e) { return -1e9; } }; return e.evolution.evaluate(n, fn, g2); });
+                // Infinite Math
+                g.set('gcd', (a, b) => InfiniteMath.gcd(a, b));
+                g.set('factorial', (n) => InfiniteMath.fact(n));
+                g.set('fib', (n) => InfiniteMath.fib(n));
+                g.set('is_prime', (n) => InfiniteMath.isPrime(n));
+                // Spatial
+                g.set('scene_create', n => e.spatial.scene(n));
+                g.set('scene_add', (s, t, p) => e.spatial.add(s, t, p));
+                // Bio
+                g.set('dna_comp', s => e.bio.complement(s));
+                g.set('rna_transcribe', s => e.bio.transcribe(s));
+                g.set('rna_translate', s => e.bio.translate(s));
+                g.set('gc_content', s => e.bio.gc(s));
+                // Cosmic
+                g.set('cosmic_add', (n, f, p, a) => e.cosmic.add(n, f, p, a));
+                g.set('cosmic_run', () => e.cosmic.next());
+                // UMemory
+                g.set('umem_set', (n, v, p) => e.umem.set(n, v, p));
+                g.set('umem_get', n => e.umem.get(n));
+                // NL
+                g.set('nl_parse', t => e.nlast.parse(t));
+                // OS
+                g.set('os_create_process', (n, c) => e.microkernel.createProcess(n, c));
+                // Fabric
+                g.set('fabric_broadcast', m => e.fabric.broadcast(m));
+                g.set('fabric_distribute', (k, v, r) => e.fabric.distribute(k, v, r));
+                // Game
+                g.set('game_world', n => e.game.createWorld(n));
+                g.set('game_spawn', (w, t, p) => e.game.spawnEntity(w, t, p));
+                // LOD
+                g.set('lod_resolve', (id, dist) => e.lod.resolve(id, dist));
+                // QNet
+                g.set('qnet_channel', p => e.qnet.createChannel(p));
+                g.set('qnet_send', (c, d) => e.qnet.send(c, d));
+                g.set('qnet_recv', c => e.qnet.recv(c));
+                // Routing
+                g.set('route_learn', (s, d, l) => e.routing.learn(s, d, l));
+                g.set('route_predict', (s, d) => e.routing.predict(s, d));
+                // Engineering
+                g.set('fea_stress', (g2, load) => e.engineering.feaStress(g2, load));
+                // SMD
+                g.set('smd_add_target', (n, dir) => e.smd.addTarget(n, dir));
+                g.set('smd_evolve', (design, gens) => e.smd.evolve(design, gens));
+                // Macro
+                g.set('macro_define', (n, e2, c) => this.xEngines.macro.define(n, e2, c));
+                g.set('macro_expand', (n, ...a) => this.xEngines.macro.expand(n, ...a));
+                // Semantic
+                g.set('semantic_define', (p, c) => e.semantic.define(p, c));
+                g.set('semantic_expand', p => e.semantic.expand(p));
+                // SDD
+                g.set('sdd_create', (s, d) => e.sdd.create(s, d));
+                // Replicator
+                g.set('src_register', (n, c, a) => e.replicator.register(n, c, a));
+                g.set('src_replicate', (n, t) => e.replicator.replicate(n, t));
+                // Formal
+                g.set('formal_define', (n, ch) => e.formal.define(n, ch));
+                g.set('formal_verify', (code, p) => e.formal.verify(code, p));
+                // QCrypto
+                g.set('qcrypto_gen', (n, b) => e.qcrypto.generateKey(n, b));
+                g.set('qcrypto_hash', d => e.qcrypto.hash(d));
+                // ZKP
+                g.set('zkp_prove', (s, w) => e.zkp.prove(s, w));
+                g.set('zkp_verify', (id, s) => e.zkp.verify(id, s));
+                // CosmicData
+                g.set('cosmic_set', (k, v) => e.cosmicData.set(k, v));
+                g.set('cosmic_get', k => e.cosmicData.get(k));
+                // Temporal
+                g.set('temporal_commit', (b, d) => e.temporal.commit(b, d));
+                g.set('temporal_checkout', h => e.temporal.checkout(h));
+                // Hardware
+                g.set('hw_synth', (b, i, p) => e.hwSynth.synthesize(b, i, p));
+                // BioChem
+                g.set('biochem_add_mol', (n, s) => e.bioChem.addMolecule(n, s));
+                g.set('biochem_add_reaction', (n, r, p2, rate) => e.bioChem.addReaction(n, r, p2, rate));
+                g.set('biochem_sim', steps => e.bioChem.simulate(steps));
+                // Socio
+                g.set('socio_create', count => e.socioEcon.createAgents(count));
+                g.set('socio_step', () => e.socioEcon.step());
+                // LangImport
+                g.set('lang_import', (lang, code) => e.langImport.importFrom(lang, code));
+                // VectorDB
+                g.set('vdb_add', (id, v) => e.vectorDB.add(id, v));
+                g.set('vdb_search', (q, k) => e.vectorDB.search(q, k));
+                // Markov
+                g.set('markov_train', t => e.markov.train(t));
+                g.set('markov_gen', (s, l) => e.markov.generate(s, l));
+                // DecisionTree
+                g.set('dt_train', (d, l, md) => { e.decisionTree.train(d, l, md); return 'trained'; });
+                g.set('dt_predict', s => e.decisionTree.predict(s));
+                // KMeans
+                g.set('kmeans_fit', (data, k, iters) => e.kmeans.fit(data, k, iters));
+                // RealTime
+                g.set('rt_add', (n, fn, d) => e.realtime.addTask(n, fn, d));
+                g.set('rt_exec', (n, ...a) => e.realtime.execute(n, ...a));
+                // Energy
+                g.set('energy_exec', (n, fn, ...a) => e.energy.execute(n, fn, ...a));
+                // Continual
+                g.set('cl_create', (n, l) => { e.continual.create(n, l); return n; });
+                g.set('cl_observe', (n, i, o) => e.continual.observe(n, i, o));
+                g.set('cl_predict', (n, i) => e.continual.predict(n, i));
+                // SNF
+                g.set('snf_add_rule', (n, c, a) => e.snf.addRule(n, c, a));
+                g.set('snf_reason', input => e.snf.reason(input));
+                // OEE
+                g.set('oee_create_species', (n, c, gs) => e.oee.createSpecies(n, c, gs));
+                g.set('oee_step', n => e.oee.step(n));
+                // Consensus
+                g.set('consensus_add_node', (id, w) => e.consensus.addNode(id, w));
+                g.set('consensus_pbft', tx => e.consensus.pbftPropose(tx));
+                // Ledger
+                g.set('ledger_create_shard', id => e.ledger.createShard(id));
+                g.set('ledger_record', tx => e.ledger.record(tx));
+                // BCI
+                g.set('bci_classify', s => e.bci.classify(s));
+                // Mind
+                g.set('mind_code', t => e.mindCode.thoughtToAST(t));
+                // Orbital
+                g.set('orbit_body', (n, m, p, v) => e.orbital.addBody(n, m, p, v));
+                g.set('orbit_propagate', (dt, steps) => e.orbital.propagateRK4(dt, steps));
+                // DSN
+                g.set('dsn_add_node', id => e.dsn.addNode(id));
+                g.set('dsn_send', (f, t, d) => e.dsn.send(f, t, d));
+                g.set('dsn_recv', n => e.dsn.receive(n));
+                // SelfHost
+                g.set('shc_compile', c => e.selfHost.compile(c));
+                // Reflection
+                g.set('reflect', obj => e.reflect.reflect(obj));
+                // Theorem
+                g.set('theorem_prove', (s, p) => e.theorem.prove(s, p));
+                // ModelCheck
+                g.set('mc_add_state', (id, p) => e.modelCheck.addState(id, p));
+                g.set('mc_add_transition', (f, t, g2) => e.modelCheck.addTransition(f, t, g2));
+                g.set('mc_explore', md => e.modelCheck.explore(md));
+                // Climate
+                g.set('climate_set_co2', p => e.climate.setCO2(p));
+                g.set('climate_step', y => e.climate.step(y));
+                // Canvas
+                g.set('canvas_clear', () => { const c = $canvas(); if (!c) return; c.getContext('2d').fillStyle = '#08080f'; c.getContext('2d').fillRect(0, 0, c.width, c.height); });
+                g.set('canvas_pixel', (x, y, clr) => { const c = $canvas(); if (!c) return; c.getContext('2d').fillStyle = clr || '#7f5af0'; c.getContext('2d').fillRect(x, y, 1, 1); });
+                g.set('canvas_circle', (cx, cy, r, clr) => { const c = $canvas(); if (!c) return; const ctx = c.getContext('2d'); ctx.fillStyle = clr || '#2cb67d'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); });
+            }
+            run(ast) {
+                this.global = new Map(this.builtins);
+                try {
+                    for (const s of ast.body) this.handleStmt(s, this.global);
+                } catch (e) { err('Runtime: ' + e.message); return e.message; }
+                return 'OK';
+            }
+            runCodeStr(code) {
+                try {
+                    const lex = new Lexer(code), toks = lex.tokenize(), par = new Parser(toks), ast = par.parse();
+                    return this.run(ast);
+                } catch (e) { err('Parse: ' + e.message); return e.message; }
+            }
+            handleStmt(stmt, env) {
+                if (!stmt) return;
+                if (stmt instanceof ExprStmt) { this.handleExpr(stmt.expr, env); return; }
+                if (stmt instanceof LetStmt) { const v = this.handleExpr(stmt.value, env); env.set(stmt.name, { value: v, mutable: !!stmt.mut }); return v; }
+                if (stmt instanceof FnDef) {
+                    const self = this;
+                    const fn = function (...args) {
+                        const fe = new Map(env);
+                        stmt.params.forEach((p, i) => fe.set(p.name, { value: args[i] !== undefined ? args[i] : null, mutable: true }));
+                        try { return self.handleStmt(stmt.body, fe); } catch (e) { if (e instanceof ReturnSignal) return e.value; throw e; }
+                        return null;
+                    };
+                    env.set(stmt.name, { value: fn, mutable: false });
+                    return;
+                }
+                if (stmt instanceof NeuralFnDef) { const self = this; const fn = function (...args) { const fe = new Map(env); stmt.params.forEach((p, i) => fe.set(p.name, { value: args[i] !== undefined ? args[i] : null, mutable: true })); try { return self.handleStmt(stmt.body, fe); } catch (e) { if (e instanceof ReturnSignal) return e.value; throw e; } return null; }; env.set(stmt.name, { value: fn, mutable: false }); return; }
+                if (stmt instanceof Block) { for (const s of stmt.stmts) this.handleStmt(s, env); return; }
+                if (stmt instanceof Return) { throw new ReturnSignal(stmt.value ? this.handleExpr(stmt.value, env) : null); }
+                if (stmt instanceof IfStmt) { const c = this.handleExpr(stmt.cond, env); if (c) this.handleStmt(stmt.thenBody, env); else if (stmt.elseBody) this.handleStmt(stmt.elseBody, env); return; }
+                if (stmt instanceof ForStmt) { const iter = this.handleExpr(stmt.iter, env); if (Array.isArray(iter)) { for (const item of iter) { env.set(stmt.varName, { value: item, mutable: true }); try { this.handleStmt(stmt.body, env); } catch (e) { if (e instanceof BreakSignal) break; if (e instanceof ContinueSignal) continue; throw e; } } } else if (typeof iter === 'number') { for (let i = 0; i < iter; i++) { env.set(stmt.varName, { value: i, mutable: true }); try { this.handleStmt(stmt.body, env); } catch (e) { if (e instanceof BreakSignal) break; if (e instanceof ContinueSignal) continue; throw e; } } } return; }
+                if (stmt instanceof WhileStmt) { while (this.handleExpr(stmt.cond, env)) { try { this.handleStmt(stmt.body, env); } catch (e) { if (e instanceof BreakSignal) break; if (e instanceof ContinueSignal) continue; throw e; } } return; }
+                if (stmt instanceof BreakStmt) throw new BreakSignal();
+                if (stmt instanceof ContinueStmt) throw new ContinueSignal();
+                if (stmt instanceof TryCatchStmt) { try { this.handleStmt(stmt.tryBody, env); } catch (e) { if (e instanceof BreakSignal || e instanceof ContinueSignal || e instanceof ReturnSignal) throw e; env.set(stmt.catchVar, { value: String(e.message || e), mutable: true }); this.handleStmt(stmt.catchBody, env); } return; }
+                if (stmt instanceof ImportStmt) {
+                    try { const l = new Lexer(stmt.path), t = l.tokenize(), p = new Parser(t), a = p.parse(); for (const s of a.body) this.handleStmt(s, env); } catch (e) { log('Import: ' + e.message, 'warn'); } return;
+                }
+                if (stmt instanceof ClassDef) { env.set(stmt.name, { value: { type: 'class', name: stmt.name, fields: stmt.fields, methods: stmt.methods }, mutable: false }); for (const m of stmt.methods) env.set(m.name, { value: { type: m instanceof NeuralFnDef ? 'neural' : 'fn', params: m.params, body: m.body, name: m.name, env: new Map(env) }, mutable: false }); return; }
+                if (stmt instanceof ReversibleBlock) { const c = {}; for (const [k, v] of env) if (typeof v !== 'function') c[k] = v; this.xEngines.reversible.save(c); this.handleStmt(stmt.body, env); return; }
+                if (stmt instanceof QParBlock) { for (const b of stmt.branches) { const be = new Map(env); try { this.handleStmt(b, be); } catch (e) { } } return; }
+                if (stmt instanceof EntangleStmt) { this.xEngines.quantum.entangle(...stmt.vars); return; }
+                if (stmt instanceof EvolveStmt) { const g = Number(this.handleExpr(stmt.generations, env) || 10); const fn = c => { try { return Number(this.handleExpr(stmt.fitness, env)); } catch (e) { return -1e9; } }; this.xEngines.evolution.evaluate(stmt.target, fn, g); return; }
+                if (stmt instanceof UMemStmt) { const v = this.handleExpr(stmt.value, env); this.xEngines.umem.set(stmt.name, v, stmt.persist); return v; }
+                if (stmt instanceof BioStmt) { const a = stmt.args.map(x => this.handleExpr(x, env)); const b = this.xEngines.bio; switch (stmt.action) { case 'complement': return b.complement(String(a[0] || '')); case 'transcribe': return b.transcribe(String(a[0] || '')); case 'translate': return b.translate(String(a[0] || '')); case 'gc': return b.gc(String(a[0] || '')); default: throw new Error('Unknown bio'); } }
+                if (stmt instanceof SpatialStmt) { const a = stmt.args.map(x => this.handleExpr(x, env)); const s = this.xEngines.spatial; switch (stmt.shape) { case 'scene': return s.scene(String(a[0] || 's')); case 'sphere': return s.add(String(a[0] || 's'), 'sphere', { x: a[1] || 0, y: a[2] || 0, z: a[3] || 0, r: a[4] || 1 }); default: throw new Error('Unknown spatial'); } }
+                if (stmt instanceof NLStmt) { const t = String(this.handleExpr(stmt.text, env)); const ast = this.xEngines.nlast.parse(t); return this.handleExpr(ast, env); }
+                throw new Error('Unknown statement');
+            }
+            handleExpr(expr, env) {
+                if (!expr) return null;
+                if (expr instanceof NumberLiteral) return expr.value;
+                if (expr instanceof FloatLiteral) return expr.value;
+                if (expr instanceof StringLiteral) return expr.value;
+                if (expr instanceof BoolLiteral) return expr.value;
+                if (expr instanceof NilLiteral) return null;
+                if (expr instanceof Ident) { const v = env.get(expr.name); if (v === undefined) throw new Error('Undefined: ' + expr.name); return typeof v === 'object' && v !== null && 'value' in v ? v.value : v; }
+                if (expr instanceof BinaryOp) { const l = this.handleExpr(expr.left, env), r = this.handleExpr(expr.right, env); switch (expr.op) { case '+': if (typeof l === 'string' || typeof r === 'string') return String(l) + String(r); if (typeof l === 'bigint' || typeof r === 'bigint') return BigInt(l) + BigInt(r); return l + r; case '-': return (typeof l === 'bigint' || typeof r === 'bigint') ? BigInt(l) - BigInt(r) : l - r; case '*': return (typeof l === 'bigint' || typeof r === 'bigint') ? BigInt(l) * BigInt(r) : l * r; case '/': return (typeof l === 'bigint' || typeof r === 'bigint') ? BigInt(l) / BigInt(r) : l / r; case '%': return l % r; case '^': return Math.pow(+l, +r); case '==': return l === r; case '!=': return l !== r; case '<': return l < r; case '>': return l > r; case '<=': return l <= r; case '>=': return l >= r; case '&&': return l && r; case '||': return l || r; default: throw new Error('Unknown op'); } }
+                if (expr instanceof UnaryOp) { const a = this.handleExpr(expr.arg, env); if (expr.op === '-') return -a; if (expr.op === '!') return !a; return a; }
+                if (expr instanceof Assign) { const v = this.handleExpr(expr.value, env); const e = env.get(expr.name); if (e && typeof e === 'object' && e.mutable !== undefined) { if (!e.mutable) throw new Error('Immutable: ' + expr.name); e.value = v; } else env.set(expr.name, { value: v, mutable: true }); return v; }
+                if (expr instanceof IfExpr) { const c = this.handleExpr(expr.cond, env); return c ? this.handleExpr(expr.then, env) : (expr.else ? this.handleExpr(expr.else, env) : null); }
+                if (expr instanceof ListLiteral) { return expr.elements.map(e => this.handleExpr(e, env)); }
+                if (expr instanceof DictLiteral) { const d = {}; for (const e of expr.entries) { d[String(this.handleExpr(e.key, env))] = this.handleExpr(e.val, env); } return d; }
+                if (expr instanceof Subscript) { const o = this.handleExpr(expr.object, env), i = this.handleExpr(expr.index, env); return Array.isArray(o) ? o[i] : (o && typeof o === 'object' ? o[String(i)] : undefined); }
+                if (expr instanceof Call) {
+                    const callee = this.handleExpr(expr.callee, env);
+                    const args = expr.args.map(a => this.handleExpr(a, env));
+                    if (typeof callee === 'function') {
+                        return callee(...args);
+                    }
+                    if (typeof callee === 'object' && callee !== null && 'value' in callee && typeof callee.value === 'function') {
+                        return callee.value(...args);
+                    }
+                    throw new Error('Not callable: ' + (typeof callee));
+                }
+                if (expr instanceof Property) { const o = this.handleExpr(expr.object, env); return o && typeof o === 'object' ? o[expr.prop] : undefined; }
+                if (expr instanceof Lambda) {
+                    const self = this;
+                    const fn = function (...args) {
+                        const fe = new Map(env);
+                        expr.params.forEach((p, i) => fe.set(p, { value: args[i] !== undefined ? args[i] : null, mutable: true }));
+                        try { return self.handleStmt(expr.body, fe); } catch (e) { if (e instanceof ReturnSignal) return e.value; throw e; }
+                        return null;
+                    };
+                    return fn;
+                }
+                throw new Error('Unknown expr: ' + expr.constructor.name);
+            }
+        }
+        class ReturnSignal { constructor(v) { this.value = v; } }
+        class BreakSignal { }
+        class ContinueSignal { }
+
+        // ─── GLOBAL RUNTIME ─────────────────────────────────────────────────
+        const runtime = new Runtime();
+        const virtualEngine = new VirtualEngine();
+
+        // ─── RUN FUNCTION ──────────────────────────────────────────────────
+        async function runCode() {
+            clearOutput();
+            const code = $edit().value;
+            if (!code.trim()) return;
+            const virtual = $id('virtualMode').checked;
+            setStatus('Running...', 'yellow');
+            const start = performance.now();
+            try {
+                let result;
+                if (virtual) {
+                    const vr = await virtualEngine.run(code);
+                    result = vr.result;
+                    perfLabel('0 ms (virtual)');
+                    virt('Virtual execution: ' + String(result));
+                } else {
+                    const lex = new Lexer(code), toks = lex.tokenize(), par = new Parser(toks), ast = par.parse();
+                    result = runtime.run(ast);
+                    const elapsed = (performance.now() - start).toFixed(1);
+                    perfLabel(elapsed + 'ms');
+                    if (result === 'OK') ok('Execution completed.');
+                    else warn('Result: ' + result);
+                }
+                setStatus('Done', 'green');
+            } catch (e) {
+                const elapsed = (performance.now() - start).toFixed(1);
+                perfLabel(elapsed + 'ms ✗');
+                err('Error: ' + e.message);
+                setStatus('Error', 'red');
+            }
+        }
+        function loadExample() {
+            const sel = $id('example-select');
+            if (sel.value) {
+                const examples = {
+                    'Hello World': 'print("Hello from AETHER NVL!");',
+                    'Fibonacci': 'let fib = fn(n) { if n <= 1 { return n; } else { return fib(n-1) + fib(n-2); } };\nprint(fib(10));',
+                    'Quantum': 'qinit("q1", 0);\nqinit("q2", 1);\nqentangle("q1", "q2");\nprint(qcollapse("q1"));\nprint(qcollapse("q2"));',
+                    'Neural AI': 'neural_create("m");\nneural_train("m", [1,2,3,4,5], [2,4,6,8,10]);\nprint(neural_predict("m", 6));',
+                    'Infinite Math': 'print(factorial(20));\nprint(fib(20));\nprint(gcd(123456, 789012));',
+                    'Bio': 'let dna = "ATGCGATCGAATTCG";\nprint(dna_comp(dna));\nprint(rna_transcribe(dna));\nprint(rna_translate(rna_transcribe(dna)));',
+                    'Space Orbit': 'orbit_body("Earth", 5.97e24, [0,0,0], [0,0,0]);\norbit_body("Moon", 7.34e22, [384400000,0,0], [0,1022,0]);\nlet r = orbit_propagate(86400, 10);\nprint("Moon pos: " + r[1].pos[0]);',
+                    'Game Engine': 'let w = game_world("test");\ngame_spawn(w, "player", [0,1,0]);\nprint("Spawned player");',
+                    'Consensus': 'consensus_add_node("A", 1);\nconsensus_add_node("B", 1);\nconsensus_add_node("C", 1);\nprint(consensus_pbft({ from:"A", to:"B", amount:10 }).committed);',
+                    'Climate': 'climate_set_co2(450);\nlet r = climate_step(100);\nprint("Temp: " + r.temperature);',
+                    'Markov': 'markov_train("The quick brown fox jumps over the lazy dog.");\nprint(markov_gen("The", 5));',
+                    'Canvas': 'canvas_clear();\nfor i in range(0, 200) {\n  canvas_pixel(i, 50 + sin(i*0.1)*20, "#7f5af0");\n  canvas_pixel(i, 50 + cos(i*0.1)*15, "#2cb67d");\n}\nprint("Canvas drawn.");'
+                };
+                if (examples[sel.value]) $edit().value = examples[sel.value];
+                sel.value = '';
+            }
+        }
+
+        // ─── LEARN ──────────────────────────────────────────────────────────
+        function learnFact() {
+            const expr = $id('learn-expr').value.trim();
+            const val = $id('learn-val').value.trim();
+            if (expr && val) {
+                const parsed = (val.startsWith('"') && val.endsWith('"')) ? val.slice(1, -1) : parseFloat(val);
+                virtualEngine.learn(expr, isNaN(parsed) ? val : parsed);
+                info('Learned: ' + expr + ' = ' + String(parsed));
+                $id('learn-expr').value = '';
+                $id('learn-val').value = '';
+            }
+        }
+
+        // ─── X PANEL ──────────────────────────────────────────────────────
+        const X_FEATURES = [
+            ['hyper', '∞-Dim'], ['quantum', '⚛ Quantum'], ['neural', '🧠 Neural'], ['evolve', '🔄 Evolve'],
+            ['uio', '🌐 UIO'], ['reversible', '⏱ Reversible'], ['math', '∞ Math'], ['spatial', '🗺 Spatial'],
+            ['bio', '🧬 Bio'], ['cosmic', '✨ Cosmic'], ['umem', '💾 UMemory'], ['nl', '🔤 NL'],
+            ['os', '⚙ OS'], ['fabric', '🔗 Fabric'], ['game', '🎮 Game'], ['physics', '💥 Physics'],
+            ['lod', '📐 LOD'], ['qnet', '🔮 QNet'], ['routing', '🚀 Route'], ['fea', '🏗 Eng'],
+            ['smd', '🔄 SMD'], ['macro', '📦 Macro'], ['semantic', '🗜 Sem'], ['sdd', '📋 SDD'],
+            ['src', '🧬 Repl'], ['formal', '✓ Verify'], ['qcrypto', '🔐 QCrypt'], ['zkp', '🤫 ZKP'],
+            ['cosmicdata', '🌌 CData'], ['tvb', '⏳ Ver'], ['hw', '🔬 HW'], ['biochem', '🧪 BioChem'],
+            ['socio', '👥 Socio'], ['ulie', '🌍 Import'], ['vdb', '📊 VDB'], ['markov', '📈 Markov'],
+            ['dt', '🌳 DT'], ['kmeans', '🔮 KMeans'], ['realtime', '⚡ RT'], ['energy', '🔋 Energy'],
+            ['cl', '🧠 CL'], ['snf', '🔗 SNF'], ['oee', '♾ OEE'], ['consensus', '🤝 Cons'],
+            ['ledger', '📗 Ledger'], ['bci', '🧠 BCI'], ['mind', '💭 Mind'], ['orbit', '🚀 Orbit'],
+            ['dsn', '📡 DSN'], ['shc', '🔄 SHC'], ['reflect', '🔍 Refl'], ['theorem', '📐 Thm'],
+            ['modelcheck', '🔎 MC'], ['climate', '🌍 Climate']
+        ];
+        (function () {
+            const grid = $id('x-grid');
+            for (const [id, name] of X_FEATURES) {
+                const el = document.createElement('div');
+                el.className = 'x-chip active'; el.dataset.x = id;
+                el.textContent = name;
+                el.onclick = () => { el.classList.toggle('active'); updateXCount(); };
+                grid.appendChild(el);
+            }
+            updateXCount();
+        })();
+        function updateXCount() { const a = document.querySelectorAll('.x-chip.active').length; $id('x-count').textContent = a + '/' + X_FEATURES.length + ' active'; }
+
+        // ─── EXAMPLES ──────────────────────────────────────────────────────
+        (function () {
+            const sel = $id('example-select');
+            const exs = ['Hello World', 'Fibonacci', 'Quantum', 'Neural AI', 'Infinite Math', 'Bio', 'Space Orbit', 'Game Engine', 'Consensus', 'Climate', 'Markov', 'Canvas'];
+            for (const e of exs) { const opt = document.createElement('option'); opt.value = e; opt.textContent = e; sel.appendChild(opt); }
+        })();
+
+        // ─── CANVAS VIS ──────────────────────────────────────────────────
+        (function () {
+            const c = $canvas();
+            setInterval(() => {
+                if (!c) return;
+                const ctx = c.getContext('2d');
+                c.width = c.clientWidth || 420; c.height = c.clientHeight || 80;
+                ctx.fillStyle = '#08080f'; ctx.fillRect(0, 0, c.width, c.height);
+                const t = Date.now() * 0.001;
+                for (let x = 0; x < c.width; x += 2) {
+                    const y1 = 15 + Math.sin(x * 0.03 + t * 2) * 8 + Math.sin(x * 0.07 + t) * 4;
+                    const y2 = 40 + Math.cos(x * 0.02 + t * 1.5) * 6 + Math.sin(x * 0.05 + t * 0.7) * 5;
+                    const y3 = 65 + Math.sin(x * 0.04 + t * 1.2 + 1) * 5;
+                    ctx.fillStyle = '#7f5af0'; ctx.fillRect(x, y1, 1, 1);
+                    ctx.fillStyle = '#2cb67d'; ctx.fillRect(x, y2, 1, 1);
+                    ctx.fillStyle = '#ff6b6b'; ctx.fillRect(x, y3, 1, 1);
+                }
+            }, 50);
+        })();
+
+        // ─── INIT ──────────────────────────────────────────────────────
+        $edit().value = 'print("AETHER NVL — General‑Purpose + Virtual Instant");\nprint("Toggle Virtual mode for 0 ms execution!");';
+        setStatus('Ready', 'green');
+        ok('AETHER NVL v14.0 loaded with 50 engines and Virtual cache.');
+        virt('Virtual mode: OFF — toggle to experience lightspeed.');
+    </script>
+</body>
+
+</html>

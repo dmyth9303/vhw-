@@ -1,0 +1,14 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SOCIAL CONNECTOR — Aether OS enhancement program
+# Displays social media connector status (Twitter/X, Facebook)
+# ═══════════════════════════════════════════════════════════════════════════
+
+fn main() -> Int
+  print "═══ Social Connectors ═══"
+  let cs = connectors_status()
+  let soc = get(cs, "social")
+  print "Twitter/X: " ++ str(get(soc, "twitter"))
+  print "Facebook: " ++ str(get(soc, "facebook"))
+  print "Social latency: " ++ str(get(soc, "latency")) ++ "ms"
+  print "Social connectors complete."
+  return 0

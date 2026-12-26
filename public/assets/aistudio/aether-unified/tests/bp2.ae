@@ -1,0 +1,11 @@
+fn tryPath(g, start, goal)
+  mut found = false
+  while len(g) > 0
+    if start == goal
+      found = true
+      break
+  if not found
+    return "NO PATH"
+  return "PATH"
+
+print tryPath({"a", "b"}, "a", "a")

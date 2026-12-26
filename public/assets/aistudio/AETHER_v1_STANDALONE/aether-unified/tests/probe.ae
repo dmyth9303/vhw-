@@ -1,0 +1,24 @@
+fn fib(n)
+  if n < 2 then
+    return n
+  end
+  return fib(n - 1) + fib(n - 2)
+
+fn sq(n) -> n * n
+
+fn sqb(n)
+  return n * n
+
+print "fib: " + str(fib(10))
+print "sq: " + str(sq(5))
+print "sqb: " + str(sqb(6))
+print "ternary: " + str(7 > 5 ? 100 : 200)
+print "mod: " + str(17 % 5)
+let q = put({}, "x", 9)
+print "kv: " + str(get(q, "x"))
+print "lenstr: " + str(len("hello"))
+print "push: " + str(push([], 7))
+print "join2: " + str(join(["a", "b"], "+"))
+print "band: " + str(band(6, 3))
+print "shl: " + str(shl(1, 4))
+print "max: " + str(max(3, 9))
